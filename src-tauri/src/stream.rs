@@ -858,7 +858,7 @@ pub fn stop<R: Runtime>(app: &AppHandle<R>) -> Result<StreamDto, String> {
 pub async fn stream_start<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || start(&app))
         .await
-        .map_err(|err| format!("stream start task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("stream start", err))?
 }
 
 /// CAP-N49: Go Live (rehearsal) — the full pipeline against the owned
@@ -867,7 +867,7 @@ pub async fn stream_start<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 pub async fn stream_start_rehearsal<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || start_rehearsal(&app))
         .await
-        .map_err(|err| format!("rehearsal start task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("rehearsal start", err))?
 }
 
 /// End the stream. Off the UI thread — the lane joins flush the RTMP
@@ -876,13 +876,31 @@ pub async fn stream_start_rehearsal<R: Runtime>(app: AppHandle<R>) -> Result<(),
 pub async fn stream_stop<R: Runtime>(app: AppHandle<R>) -> Result<StreamDto, String> {
     tauri::async_runtime::spawn_blocking(move || stop(&app))
         .await
-        .map_err(|err| format!("stream stop task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("stream stop", err))?
 }
 
 /// The current stream status (the `stream` event pushes the same shape).
 #[tauri::command]
 pub fn stream_status(state: tauri::State<'_, StreamBridgeState>) -> StreamDto {
     state.status()
+}
+
+/// ⛔ A stream that ended because its **encoder** failed is the app's fault:
+/// the failure banner offers a bug report beside its words. One that the
+/// network, the ingest or a rejected key ended is the world's, and never does.
+/// The banner names the first failed target (`StreamBridgeState::status`), so
+/// that target's own error is the one classified — never the label-prefixed
+/// sentence, whose service name could read as a network sign.
+#[track_caller]
+fn report_encoder_failure(dto: &StreamDto) {
+    let blamed = dto
+        .targets
+        .iter()
+        .find_map(|target| target.error.as_deref())
+        .is_some_and(|raw| fcap_encode::classify_fault(raw) == fcap_encode::Blame::Encoder);
+    if let (true, Some(shown)) = (blamed, &dto.error) {
+        crate::bugreport::fault(crate::bugreport::faults::ENCODER_FAILED, shown.clone());
+    }
 }
 
 /// ~1 Hz status while a session runs (the elapsed clock + honest per-target
@@ -909,6 +927,9 @@ pub fn spawn_status_thread<R: Runtime>(app: AppHandle<R>) {
                 if all_ended {
                     let dto = state.status();
                     let terminal = (dto.state == "failed").then_some(dto);
+                    if let Some(failed) = &terminal {
+                        report_encoder_failure(failed);
+                    }
                     teardown(&app, terminal);
                 } else if app.emit("stream", &state.status()).is_err() {
                     return;
@@ -959,5 +980,47 @@ mod tests {
         state.set_frame_geometry(None, None);
         assert!(state.frame_fits(0, main_bytes));
         assert!(state.frame_fits(0, 12_345));
+    }
+
+    /// A failed stream as the banner shows it: one target, ended with `raw`.
+    fn failed(label: &str, raw: &str) -> StreamDto {
+        StreamDto {
+            state: "failed".to_string(),
+            error: Some(format!("{label}: {raw}")),
+            targets: vec![StreamTargetDto {
+                id: 0,
+                label: label.to_string(),
+                state: "failed".to_string(),
+                error: Some(raw.to_string()),
+                reconnects: 3,
+                frames_dropped: 0,
+                kbps: 0,
+                shared: 0,
+            }],
+            ..StreamDto::idle()
+        }
+    }
+
+    /// ⛔ The encoder taking a stream down offers a bug report beside the
+    /// banner's words; the network, the ingest or a rejected key never does.
+    #[test]
+    fn only_an_encoder_that_failed_offers_a_report() {
+        use crate::bugreport::{faults, global, tests::made};
+
+        let encoder = failed("Twitch", "Cannot open encoder h264_nvenc (report test)");
+        report_encoder_failure(&encoder);
+        let shown = encoder.error.as_deref().unwrap();
+        assert_eq!(made(shown).facts.error_type, faults::ENCODER_FAILED);
+
+        for world in [
+            failed("Twitch", "Connection refused (report test)"),
+            failed("YouTube", "the ingest rejected the stream key (report test)"),
+            // a service name that reads like a network sign changes nothing
+            failed("Custom RTMP", "handshake timed out (report test)"),
+        ] {
+            report_encoder_failure(&world);
+            let shown = world.error.as_deref().unwrap();
+            assert_eq!(global().find(shown), None, "{shown} is the world's");
+        }
     }
 }

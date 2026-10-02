@@ -1504,6 +1504,35 @@ fn error_code(err: &CaptureError) -> &'static str {
     }
 }
 
+/// Whether a capture failure is the app's own (a bug report), not the world's
+/// or the person's. ⛔ Only the OS capture pipeline failing under a source is;
+/// a source that is gone (no camera connected, a closed window), a denied
+/// permission, a cancelled picker, an unsupported platform and a capture that
+/// simply ended are not. Exhaustive on purpose: a new variant must be decided.
+fn capture_is_the_apps_failure(err: &CaptureError) -> bool {
+    match err {
+        CaptureError::Backend(_) => true,
+        CaptureError::PermissionDenied
+        | CaptureError::Cancelled
+        | CaptureError::NotFound(_)
+        | CaptureError::Unsupported(_)
+        | CaptureError::Stopped => false,
+    }
+}
+
+/// A capture source's failure as its status, with `message` as the words the
+/// UI shows — made a [`crate::bugreport::faults::CAPTURE_FAILED`] fault at the
+/// caller's line when it is the app's own ([`capture_is_the_apps_failure`]).
+#[track_caller]
+fn capture_failure(err: &CaptureError, message: String) -> SourceRuntime {
+    let message = if capture_is_the_apps_failure(err) {
+        crate::bugreport::fault(crate::bugreport::faults::CAPTURE_FAILED, message)
+    } else {
+        message
+    };
+    SourceRuntime::error(error_code(err), message)
+}
+
 // ---------------------------------------------------------------------------
 // The render thread
 // ---------------------------------------------------------------------------
@@ -2766,7 +2795,7 @@ fn run_studio<R: Runtime>(app: AppHandle<R>, core: Arc<Mutex<StudioCore>>) {
                 }
                 Ok(session) => session.stop(),
                 Err(err) if wanted => {
-                    statuses.insert(id, SourceRuntime::error(error_code(&err), err.to_string()));
+                    statuses.insert(id, capture_failure(&err, err.to_string()));
                     statuses_changed = true;
                 }
                 Err(_) => {}
@@ -2953,7 +2982,7 @@ fn run_studio<R: Runtime>(app: AppHandle<R>, core: Arc<Mutex<StudioCore>>) {
                 CaptureError::Stopped => "The source ended.".to_string(),
                 other => other.to_string(),
             };
-            statuses.insert(id, SourceRuntime::error(error_code(&err), message));
+            statuses.insert(id, capture_failure(&err, message));
             statuses_changed = true;
         }
 
@@ -6083,5 +6112,44 @@ mod tests {
             amount: 1.0
         })
         .is_none());
+    }
+
+    /// ⛔ The OS capture pipeline breaking under a source is the app's fault —
+    /// a bug report, at the render loop's own line. A source that is gone (no
+    /// camera connected), denied, cancelled, unsupported or simply ended is
+    /// the world's or the person's, and never is.
+    #[test]
+    fn only_a_broken_capture_pipeline_offers_a_report() {
+        use crate::bugreport::{faults, global, tests::made};
+        use fcap_capture::CaptureError;
+
+        let broken = CaptureError::Backend("the session would not start (report test)".into());
+        let line = line!() + 1;
+        let status = super::capture_failure(&broken, broken.to_string());
+        assert_eq!(status.state, "error");
+        assert_eq!(status.error_code, Some("backend"));
+        let fault = made(&broken.to_string());
+        assert_eq!(fault.facts.error_type, faults::CAPTURE_FAILED);
+        assert!(
+            fault
+                .facts
+                .location
+                .starts_with(&format!("src-tauri/src/studio.rs:{line}:")),
+            "{}",
+            fault.facts.location
+        );
+
+        for world in [
+            CaptureError::PermissionDenied,
+            CaptureError::Cancelled,
+            CaptureError::NotFound("no camera connected".into()),
+            CaptureError::Unsupported("not on this desktop".into()),
+            CaptureError::Stopped,
+        ] {
+            let message = format!("{world} (report test)");
+            let status = super::capture_failure(&world, message.clone());
+            assert_eq!(status.error_message.as_deref(), Some(message.as_str()));
+            assert_eq!(global().find(&message), None, "{world} is not the app's");
+        }
     }
 }

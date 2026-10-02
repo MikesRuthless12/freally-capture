@@ -202,7 +202,7 @@ pub async fn salvage_repair<R: Runtime>(app: AppHandle<R>, path: String) -> Resu
         Ok::<PathBuf, String>(repaired)
     })
     .await
-    .map_err(|err| format!("repair task failed: {err}"))??;
+    .map_err(|err| crate::bugreport::task_failed("repair", err))??;
     Ok(repaired.display().to_string())
 }
 

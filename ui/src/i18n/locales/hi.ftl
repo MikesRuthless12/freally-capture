@@ -1039,29 +1039,12 @@ pickershell-close = बंद करें
 # --- dialogs ---
 # =============================================================
 
-# --- BugReport.tsx ---
-bugreport-title = एक बग रिपोर्ट करें
-bugreport-intro = रिपोर्ट गुमनाम और ऑप्ट-इन होती हैं — कुछ भी स्वचालित रूप से नहीं भेजा जाता। आप नीचे दिए गए सटीक टेक्स्ट की समीक्षा करेंगे, फिर इसे एक पहले से भरे GitHub issue या अपने ईमेल ऐप के माध्यम से सबमिट करेंगे। कोई व्यक्तिगत डेटा नहीं (आपका home path और username छिपा दिया जाता है); कोई अकाउंट नहीं, कोई सर्वर नहीं।
-bugreport-crash-notice = Freally Capture पिछली बार अप्रत्याशित रूप से बंद हो गया — गुमनाम क्रैश विवरण नीचे शामिल हैं। इन्हें रिपोर्ट करने से इसे जल्दी ठीक करने में मदद मिलती है।
-bugreport-description-label = जब यह हुआ तब आप क्या कर रहे थे? (वैकल्पिक)
-bugreport-description-placeholder = जैसे दूसरा वेबकैम जोड़ने पर प्रीव्यू फ़्रीज़ हो गया
-bugreport-include-crash = पिछले रन के गुमनाम क्रैश विवरण शामिल करें
-bugreport-preview-label = बिल्कुल क्या भेजा जाएगा
-bugreport-open-github = GitHub issue खोलें
-bugreport-gmail-title = आपके ब्राउज़र में Gmail की compose विंडो खोलता है, पहले से भरी हुई। साइन आउट हैं? Google पहले अपनी लॉगिन स्क्रीन दिखाता है।
-bugreport-compose-gmail = Gmail में लिखें
-bugreport-email-title = इस PC के डिफ़ॉल्ट मेल ऐप (Outlook, Thunderbird, Mail…) में एक ड्राफ़्ट खोलता है
-bugreport-send-email = ईमेल भेजें
-bugreport-copied = कॉपी हो गया ✓
-bugreport-copy-report = रिपोर्ट कॉपी करें
-bugreport-dismiss-crash = क्रैश खारिज करें
-bugreport-copy-failed = कॉपी नहीं हो सका — टेक्स्ट चुनें और मैन्युअल रूप से कॉपी करें
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = क्या हुआ
-bugreport-preview-no-description = (कोई विवरण नहीं दिया गया)
-bugreport-preview-diagnostics = गुमनाम डायग्नोस्टिक्स (कोई व्यक्तिगत डेटा नहीं)
-bugreport-preview-from = प्रेषक: Freally Capture
-bugreport-preview-crash-excerpt = --- क्रैश अंश ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = रिपोर्ट
+report-crashed = पिछली बार Freally Capture अचानक बंद हो गया था।
+report-dismiss = खारिज करें
+report-unavailable = रिपोर्ट पेज नहीं खुल सका।
 
 # --- Updates.tsx ---
 updates-title = सॉफ़्टवेयर अपडेट
@@ -2002,7 +1985,7 @@ panic-slate-image-placeholder = वैकल्पिक छवि पथ
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = निदान बंडल
-diag-intro = GitHub इश्यू में हाथ से जोड़ने के लिए एक संपादित .zip निर्यात करें (कॉन्फ़िग स्नैपशॉट, एन्कोडर जांच, हाल के आँकड़े — रहस्य, पथ और नाम कभी शामिल नहीं)। कुछ भी कहीं नहीं भेजा जाता।
+diag-intro = एक संपादित .zip निर्यात करें (कॉन्फ़िग स्नैपशॉट, एन्कोडर जांच, हाल के आँकड़े — रहस्य, पथ और नाम कभी शामिल नहीं) — अपने पास रखने या हाथ से साझा करने के लिए। कुछ भी कहीं नहीं भेजा जाता।
 diag-preview = सामग्री देखें
 diag-hide-preview = पूर्वावलोकन छिपाएँ
 diag-export = .zip निर्यात करें
@@ -2540,7 +2523,7 @@ menu-tools-panel = LAN पैनल और टैली…
 menu-help-portal = सहायता पोर्टल
 menu-help-website = वेबसाइट देखें
 menu-help-discord = Discord सर्वर से जुड़ें
-menu-help-bug = एक बग रिपोर्ट करें…
+menu-help-diagnostics = निदान निर्यात करें…
 menu-help-updates = अपडेट जाँचें…
 menu-help-whats-new = नया क्या है
 menu-help-about = ऐप के बारे में…

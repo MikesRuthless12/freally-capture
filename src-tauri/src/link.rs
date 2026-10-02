@@ -536,7 +536,7 @@ pub async fn link_discover() -> Result<Vec<LinkPeerDto>, String> {
         Ok(peers)
     })
     .await
-    .map_err(|err| format!("link scan task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("link scan", err))?
 }
 
 /// The output's address for the Settings UI, or `None` while off.

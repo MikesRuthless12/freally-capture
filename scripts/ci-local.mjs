@@ -6,8 +6,9 @@
 // the repo root — no cd into ui/):
 //   Rust: cargo fmt --check · clippy -D warnings · test  (+ cargo-deny /
 //         cargo-audit when installed)
-//   UI:   prettier (format:check) · eslint · i18n:lint · theme:lint · vitest
-//         (test:ui) · build (tsc --noEmit && vite build) · Playwright e2e
+//   UI:   prettier (format:check) · eslint · i18n:lint · theme:lint · the
+//         scripts' own tests (test:scripts) · vitest (test:ui) · build
+//         (tsc --noEmit && vite build) · Playwright e2e
 //   Tauri: debug compile smoke  (npm run tauri -- build --debug --no-bundle)
 //
 // Speed: the Rust lane and the UI lane share no toolchain and no build lock, so
@@ -125,6 +126,8 @@ if (!rustOnly && hasUi) {
     { name: "ui: lint", cmd: "npm run lint", cwd: repoRoot },
     { name: "ui: i18n:lint", cmd: "npm run i18n:lint", cwd: repoRoot },
     { name: "ui: theme:lint", cmd: "npm run theme:lint", cwd: repoRoot },
+    // The repo scripts' own tests (node:test) — the release build's report key.
+    { name: "scripts: test", cmd: "npm run test:scripts", cwd: repoRoot },
   );
   // build runs `tsc --noEmit` first, so there's no separate typecheck (as in CI).
   uiSeqSteps.push(

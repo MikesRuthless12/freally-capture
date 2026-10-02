@@ -9,6 +9,19 @@
   const params = new URLSearchParams(location.search);
   const eulaAccepted = params.get("eula") !== "0";
 
+  // The bug report (owner, 2026-10-01), as a build WITH a report key answers:
+  //   ?crash=1        — the last run crashed, so a crash is kept to offer;
+  //   ?fault=<words>  — Start Recording fails with <words>, which the app made
+  //                     a fault (`bug_report_find` answers its id);
+  //   ?refusal=<words> — Start Recording fails with <words>, a refusal (no id).
+  // Every report page the UI asks for is recorded in `window.__reports`; the
+  // mock opens nothing.
+  const fault = params.get("fault");
+  const refusal = params.get("refusal");
+  let crashKept = params.get("crash") === "1";
+  const reports = { opened: [], crashes: [] };
+  window.__reports = reports;
+
   const EULA_TEXT =
     "# Freally Capture — End User License Agreement (EULA)\n\n" +
     "By installing or using the Software you agree to this Agreement. You are " +
@@ -293,18 +306,44 @@
       arch: "x86_64",
       target: "x86_64-pc-windows-msvc",
     },
-    bug_report_context: {
-      appVersion: "0.95.0",
-      os: "windows",
-      arch: "x86_64",
-      diagnostics: "Freally Capture 0.95.0 · windows x86_64",
-      githubUrl: "https://github.com/MikesRuthless12/freally-capture/issues/new",
-      email: "freallyproducts@gmail.com",
-      pendingCrash: null,
-    },
+    diagnostics_preview: "===== report.txt =====\nApp: Freally Capture 0.95.0\n",
   };
 
-  function respond(cmd) {
+  /** The report commands, as a keyed build behind an accepted EULA answers. */
+  function report(cmd, args) {
+    switch (cmd) {
+      case "bug_report_find":
+        return fault !== null && args?.message === fault ? 7 : null;
+      case "bug_report_open":
+        reports.opened.push(args);
+        return null;
+      case "bug_report_pending":
+        return crashKept
+          ? {
+              message: "the len is 3 but the index is 7",
+              location: "src-tauri/src/studio.rs:212:17",
+              time: 1759300000,
+            }
+          : null;
+      case "bug_report_crash":
+        reports.crashes.push(args);
+        crashKept = false;
+        return null;
+      default:
+        return undefined;
+    }
+  }
+
+  function respond(cmd, args) {
+    if (cmd === "recording_start" && (fault ?? refusal) !== null) {
+      return Promise.reject(fault ?? refusal);
+    }
+    const answer = report(cmd, args);
+    if (answer !== undefined) return Promise.resolve(answer);
+    return Promise.resolve(respondWith(cmd));
+  }
+
+  function respondWith(cmd) {
     if (cmd in RESP) return RESP[cmd];
     // Event plugin: let listen()/emit() resolve to a no-op.
     if (cmd.startsWith("plugin:event|")) return 0;
@@ -313,7 +352,7 @@
 
   let cbId = 0;
   window.__TAURI_INTERNALS__ = {
-    invoke: (cmd) => Promise.resolve(respond(cmd)),
+    invoke: (cmd, args) => respond(cmd, args),
     transformCallback: (cb) => {
       const id = ++cbId;
       window[`_${id}`] = cb;

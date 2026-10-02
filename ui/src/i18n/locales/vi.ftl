@@ -1046,29 +1046,12 @@ pickershell-close = Đóng
 # --- dialogs ---
 # =============================================================
 
-# --- BugReport.tsx ---
-bugreport-title = Báo lỗi
-bugreport-intro = Báo cáo là ẩn danh và tự nguyện — không gì được gửi tự động. Bạn sẽ xem lại chính xác nội dung bên dưới, rồi gửi qua một issue GitHub điền sẵn hoặc ứng dụng email của bạn. Không có dữ liệu cá nhân (đường dẫn nhà và tên người dùng được ẩn); không tài khoản, không máy chủ.
-bugreport-crash-notice = Freally Capture đã đóng bất ngờ ở lần chạy trước — chi tiết sự cố ẩn danh được đính kèm bên dưới. Báo cáo chúng giúp sửa nhanh.
-bugreport-description-label = Bạn đang làm gì khi nó xảy ra? (tùy chọn)
-bugreport-description-placeholder = ví dụ bản xem trước bị đơ khi tôi thêm webcam thứ hai
-bugreport-include-crash = Bao gồm chi tiết sự cố ẩn danh từ lần chạy trước
-bugreport-preview-label = Chính xác những gì sẽ được gửi
-bugreport-open-github = Mở issue GitHub
-bugreport-gmail-title = Mở cửa sổ soạn thư của Gmail trong trình duyệt, điền sẵn. Chưa đăng nhập? Google hiển thị màn hình đăng nhập trước.
-bugreport-compose-gmail = Soạn trong Gmail
-bugreport-email-title = Mở bản nháp trong ứng dụng thư mặc định của PC này (Outlook, Thunderbird, Mail…)
-bugreport-send-email = Gửi email
-bugreport-copied = Đã sao chép ✓
-bugreport-copy-report = Sao chép báo cáo
-bugreport-dismiss-crash = Bỏ qua sự cố
-bugreport-copy-failed = không sao chép được — chọn văn bản và sao chép thủ công
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = ĐÃ XẢY RA GÌ
-bugreport-preview-no-description = (không có mô tả)
-bugreport-preview-diagnostics = CHẨN ĐOÁN ẨN DANH (không có dữ liệu cá nhân)
-bugreport-preview-from = Từ: Freally Capture
-bugreport-preview-crash-excerpt = --- trích đoạn sự cố ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = Báo cáo
+report-crashed = Lần trước Freally Capture đã dừng đột ngột.
+report-dismiss = Bỏ qua
+report-unavailable = Không thể mở trang báo cáo.
 
 
 # --- Updates.tsx ---
@@ -2015,7 +1998,7 @@ panic-slate-image-placeholder = Đường dẫn ảnh tùy chọn
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = Gói chẩn đoán
-diag-intro = Xuất một tệp .zip đã ẩn thông tin nhạy cảm (ảnh chụp cấu hình, thăm dò bộ mã hóa, thống kê gần đây — bí mật, đường dẫn và tên không bao giờ được đưa vào) để đính kèm thủ công vào issue GitHub. Không gửi gì đi đâu cả.
+diag-intro = Xuất một tệp .zip đã ẩn thông tin nhạy cảm (ảnh chụp cấu hình, thăm dò bộ mã hóa, thống kê gần đây — bí mật, đường dẫn và tên không bao giờ được đưa vào) để lưu giữ hoặc chia sẻ thủ công. Không gửi gì đi đâu cả.
 diag-preview = Xem nội dung
 diag-hide-preview = Ẩn xem trước
 diag-export = Xuất .zip
@@ -2553,7 +2536,7 @@ menu-tools-panel = Bảng LAN & tally…
 menu-help-portal = Cổng trợ giúp
 menu-help-website = Truy cập trang web
 menu-help-discord = Tham gia máy chủ Discord
-menu-help-bug = Báo lỗi…
+menu-help-diagnostics = Xuất chẩn đoán…
 menu-help-updates = Kiểm tra cập nhật…
 menu-help-whats-new = Có gì mới
 menu-help-about = Giới thiệu…

@@ -1046,29 +1046,12 @@ pickershell-close = 닫기
 # --- dialogs ---
 # =============================================================
 
-# --- BugReport.tsx ---
-bugreport-title = 버그 신고
-bugreport-intro = 신고는 익명이며 선택형입니다 — 자동으로 전송되는 것은 없습니다. 아래의 정확한 내용을 검토한 다음 미리 채워진 GitHub 이슈나 이메일 앱으로 제출합니다. 개인 데이터는 없습니다 (홈 경로와 사용자 이름은 가려집니다). 계정도, 서버도 없습니다.
-bugreport-crash-notice = Freally Capture가 이전 실행에서 예기치 않게 종료되었습니다 — 익명 크래시 세부 정보가 아래에 포함되어 있습니다. 신고하면 빠르게 고치는 데 도움이 됩니다.
-bugreport-description-label = 문제가 발생했을 때 무엇을 하고 있었나요? (선택 사항)
-bugreport-description-placeholder = 예: 두 번째 웹캠을 추가했을 때 미리 보기가 멈췄습니다
-bugreport-include-crash = 마지막 실행의 익명 크래시 세부 정보 포함
-bugreport-preview-label = 전송될 정확한 내용
-bugreport-open-github = GitHub 이슈 열기
-bugreport-gmail-title = 브라우저에서 Gmail 작성 창을 미리 채워서 엽니다. 로그아웃 상태인가요? Google이 먼저 로그인 화면을 표시합니다.
-bugreport-compose-gmail = Gmail에서 작성
-bugreport-email-title = 이 PC의 기본 메일 앱(Outlook, Thunderbird, Mail…)에서 초안을 엽니다
-bugreport-send-email = 이메일 보내기
-bugreport-copied = 복사됨 ✓
-bugreport-copy-report = 신고 내용 복사
-bugreport-dismiss-crash = 크래시 닫기
-bugreport-copy-failed = 복사하지 못했습니다 — 텍스트를 선택해 직접 복사하세요
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = 무슨 일이 있었나
-bugreport-preview-no-description = (설명이 제공되지 않음)
-bugreport-preview-diagnostics = 익명 진단 정보 (개인 데이터 없음)
-bugreport-preview-from = 보낸 곳: Freally Capture
-bugreport-preview-crash-excerpt = --- 크래시 발췌 ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = 보고
+report-crashed = 지난번에 Freally Capture가 예기치 않게 종료되었습니다.
+report-dismiss = 닫기
+report-unavailable = 보고 페이지를 열 수 없습니다.
 
 
 # --- Updates.tsx ---
@@ -2015,7 +1998,7 @@ panic-slate-image-placeholder = 선택적 이미지 경로
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = 진단 번들
-diag-intro = GitHub 이슈에 직접 첨부할 수정된 .zip(설정 스냅샷, 인코더 프로브, 최근 통계 — 비밀, 경로, 이름은 절대 포함되지 않음)을 내보냅니다. 아무것도 전송되지 않습니다.
+diag-intro = 보관하거나 직접 공유할 수정된 .zip(설정 스냅샷, 인코더 프로브, 최근 통계 — 비밀, 경로, 이름은 절대 포함되지 않음)을 내보냅니다. 아무것도 전송되지 않습니다.
 diag-preview = 내용 보기
 diag-hide-preview = 미리보기 숨기기
 diag-export = .zip 내보내기
@@ -2553,7 +2536,7 @@ menu-tools-panel = LAN 패널 및 탈리…
 menu-help-portal = 도움말 포털
 menu-help-website = 웹사이트 방문
 menu-help-discord = Discord 서버 참여
-menu-help-bug = 버그 신고…
+menu-help-diagnostics = 진단 정보 내보내기…
 menu-help-updates = 업데이트 확인…
 menu-help-whats-new = 새로운 기능
 menu-help-about = 정보…

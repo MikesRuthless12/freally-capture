@@ -408,7 +408,12 @@ pub fn save<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     let stem = crate::filename::resolve_template(&recording.replay_template, &naming);
     let out = crate::recording::unique_recording_path(&folder, &stem, "mkv", false);
 
-    concat_copy(&ready, &picked, &out)?;
+    // A replay the app could not stitch is its own failure — a bug report —
+    // unless the disk is full.
+    concat_copy(&ready, &picked, &out).map_err(|err| {
+        use crate::bugreport::{fault_unless_disk_full, faults};
+        fault_unless_disk_full(faults::RECORDING_FAILED, err)
+    })?;
     *state
         .last_saved
         .lock()
@@ -553,7 +558,7 @@ pub fn roll_one<R: Runtime>(
 pub async fn replay_arm<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || arm(&app))
         .await
-        .map_err(|err| format!("replay arm task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("replay arm", err))?
 }
 
 /// Disarm the replay buffer (drops the un-saved history).
@@ -561,7 +566,7 @@ pub async fn replay_arm<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 pub async fn replay_disarm<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || disarm(&app))
         .await
-        .map_err(|err| format!("replay disarm task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("replay disarm", err))?
 }
 
 /// Save the last N seconds to the recordings folder; returns the path.
@@ -569,7 +574,7 @@ pub async fn replay_disarm<R: Runtime>(app: AppHandle<R>) -> Result<(), String> 
 pub async fn replay_save<R: Runtime>(app: AppHandle<R>) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || save(&app).map(|path| path.display().to_string()))
         .await
-        .map_err(|err| format!("replay save task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("replay save", err))?
 }
 
 /// The current replay-buffer status (the `replay` event pushes the same).
@@ -587,7 +592,7 @@ pub async fn replay_roll_source<R: Runtime>(
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || roll_one(&app, source_id))
         .await
-        .map_err(|err| format!("replay roll task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("replay roll", err))?
 }
 
 /// ~1 Hz status while armed (buffer health + honest failure); winds down

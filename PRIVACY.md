@@ -14,7 +14,8 @@ share, or export them — and when you stream, your broadcast goes **directly** 
 the platforms you configured, not through any server of ours.
 
 ## What we collect
-**Nothing.** The Licensor does not collect, receive, store, or transmit:
+**Nothing** — unless you choose to send a bug report (see *Bug reports* below).
+Otherwise the Licensor does not collect, receive, store, or transmit:
 
 - your screen, window, game, webcam, audio, or recorded files;
 - your scenes, sources, filters, profiles, or settings;
@@ -65,12 +66,40 @@ Freally Capture works **fully offline** for building scenes, composing, recordin
   about you, your machine, or your content is sent** — no version, no identifier,
   no usage data. GitHub, like any web server, sees the IP address and user-agent
   of the request itself. Nothing is downloaded or installed unless you answer the
-  prompt.
+  prompt;
+- **a bug report you choose to send** (see *Bug reports* below) — the Software
+  itself sends nothing: it asks your operating system to open the report page in
+  your browser, and only that page, when you press Send, sends the report.
 
 Apart from that update check, these transfers move data **to** your machine and are
 initiated by your action, and **no personal data or content is sent** as part of
 them beyond the standard network request needed to fetch the file. The streaming
 services and third-party distributors have their own privacy practices.
+
+## Bug reports (only if you send one)
+Freally Capture offers a bug report in exactly two places: beside an error the
+app itself made (a **Report** button), and after it crashed (a banner the next
+time it starts). A refusal — no camera connected, a stream key a service
+rejected, a full disk — never offers one, and a build made without the report
+key offers none at all.
+
+Pressing **Report** opens Freally Capture's report page
+(`https://freallyproducts.com/freally-capture/report/`) in your browser. The app
+puts what it knows into the page's address (after the `#`, which a browser never
+sends to the web server): the product, version and build, your operating system
+and processor type, what kind of error it was, its message (your home folder is
+written as `~`), where in the app's code it happened, a random report id, and
+the time. The page shows you all of it, read-only, and lets you add what
+happened and, if you want a reply, an email address. **Nothing is sent unless you
+press Send on that page.** If you do, the report goes to the developer's own bug
+tracker, a copy reaches the developer by email, and the report is deleted from
+the server once it has been dealt with. No account, no identifier of you or your
+machine, and none of your content (scenes, recordings, stream keys) is ever part
+of a report.
+
+The **diagnostics bundle** (Help → *Export Diagnostics…*) is separate and stays
+local: a redacted .zip you can read before it is written, saved to your
+Downloads folder for you to keep or share by hand. It is never sent anywhere.
 
 ## Stream keys and service credentials
 Your stream keys are stored **locally** on your device, shown masked in the

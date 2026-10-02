@@ -19,6 +19,8 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use fcap_encode::ffmpeg::{self, FetchPhase, FetchProgress};
 use fcap_encode::Catalog;
 
+use crate::bugreport::{fault, fault_unless_disk_full, faults};
+
 /// The pinned-build info the panel shows before anything is fetched.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -155,7 +157,7 @@ pub fn ensure_catalog<R: Runtime>(app: &AppHandle<R>) -> Result<Catalog, String>
 pub async fn encoders_list<R: Runtime>(app: AppHandle<R>) -> Result<Catalog, String> {
     tauri::async_runtime::spawn_blocking(move || ensure_catalog(&app))
         .await
-        .map_err(|err| format!("encoder detection task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("encoder detection", err))?
 }
 
 /// The ffmpeg component's current status.
@@ -238,7 +240,10 @@ pub fn ffmpeg_install<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
         // never started, so clear it here or the panel is wedged at "an
         // install is already in progress" for the rest of the session.
         state.installing.store(false, Ordering::SeqCst);
-        return Err(format!("could not start the fetch thread: {err}"));
+        return Err(fault(
+            faults::TASK_FAILED,
+            format!("could not start the fetch thread: {err}"),
+        ));
     }
     Ok(())
 }
@@ -277,7 +282,7 @@ pub fn ffmpeg_remove<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 pub async fn recording_start<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || crate::recording::start(&app))
         .await
-        .map_err(|err| format!("recording start task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("recording start", err))?
 }
 
 /// Stop + finalize; returns the finished file paths.
@@ -285,7 +290,7 @@ pub async fn recording_start<R: Runtime>(app: AppHandle<R>) -> Result<(), String
 pub async fn recording_stop<R: Runtime>(app: AppHandle<R>) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || crate::recording::stop(&app))
         .await
-        .map_err(|err| format!("recording stop task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("recording stop", err))?
 }
 
 /// Drop a chapter marker at the current recording position (TASK-610).
@@ -324,7 +329,7 @@ pub fn recording_status(
 pub async fn audiorec_start<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || crate::audiorec::start(&app))
         .await
-        .map_err(|err| format!("audio recording start task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("audio recording start", err))?
 }
 
 /// Stop + finalize the audio-only recording; returns the finished file paths.
@@ -332,7 +337,7 @@ pub async fn audiorec_start<R: Runtime>(app: AppHandle<R>) -> Result<(), String>
 pub async fn audiorec_stop<R: Runtime>(app: AppHandle<R>) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || crate::audiorec::stop(&app))
         .await
-        .map_err(|err| format!("audio recording stop task failed: {err}"))?
+        .map_err(|err| crate::bugreport::task_failed("audio recording stop", err))?
 }
 
 /// The audio-only recording status.
@@ -428,7 +433,7 @@ pub async fn recordings_list<R: Runtime>(
         Ok(files)
     })
     .await
-    .map_err(|err| format!("recordings listing task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("recordings listing", err))?
 }
 
 /// Reject a webview-supplied path that resolves off the local disk (UNC/SMB
@@ -458,10 +463,12 @@ pub async fn recording_remux<R: Runtime>(
             .state::<EncodeState>()
             .ready_ffmpeg()
             .ok_or("remuxing needs the ffmpeg component — install it from Components")?;
-        fcap_encode::remux::remux_to_mp4(&ready, &input).map(|out| out.display().to_string())
+        fcap_encode::remux::remux_to_mp4(&ready, &input)
+            .map(|out| out.display().to_string())
+            .map_err(|err| fault_unless_disk_full(faults::EXPORT_FAILED, err))
     })
     .await
-    .map_err(|err| format!("remux task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("remux", err))?
 }
 
 /// CAP-N34: normalize a wire recording to the app's loudness target via ffmpeg
@@ -486,9 +493,10 @@ pub async fn recording_normalize<R: Runtime>(
             settings.loudness.ceiling_db,
         )
         .map(|out| out.display().to_string())
+        .map_err(|err| fault_unless_disk_full(faults::EXPORT_FAILED, err))
     })
     .await
-    .map_err(|err| format!("normalize task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("normalize", err))?
 }
 
 // --- .frec → MP4/MKV export (decode + re-encode) ---------------------------
@@ -652,7 +660,9 @@ pub(crate) fn start_frec_export<R: Runtime>(
                     path: out.display().to_string(),
                 },
                 Err(err) if err.contains("cancelled") => ExportStatusDto::Cancelled,
-                Err(err) => ExportStatusDto::Error { message: err },
+                Err(err) => ExportStatusDto::Error {
+                    message: fault_unless_disk_full(faults::EXPORT_FAILED, err),
+                },
             };
             let _ = handle.emit("recording-export", status);
             handle
@@ -664,7 +674,10 @@ pub(crate) fn start_frec_export<R: Runtime>(
         app.state::<ExportState>()
             .running
             .store(false, Ordering::SeqCst);
-        return Err(format!("could not start the export: {err}"));
+        return Err(fault(
+            faults::TASK_FAILED,
+            format!("could not start the export: {err}"),
+        ));
     }
     Ok(())
 }
@@ -738,7 +751,7 @@ pub async fn recording_verify<R: Runtime>(
         }
     })
     .await
-    .map_err(|err| format!("verify task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("verify", err))?
 }
 
 // --- CAP-N41: the replay & clip trimmer -------------------------------------
@@ -822,7 +835,7 @@ pub async fn recording_trim_info<R: Runtime>(
         })
     })
     .await
-    .map_err(|err| format!("trim probe task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("trim probe", err))?
 }
 
 /// One preview frame at `at_secs`, as a bounded JPEG data URL.
@@ -846,7 +859,7 @@ pub async fn recording_trim_preview<R: Runtime>(
         ))
     })
     .await
-    .map_err(|err| format!("trim preview task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("trim preview", err))?
 }
 
 /// CAP-N42: export an alpha `.frec` to an alpha-preserving `.mov` master —
@@ -924,7 +937,9 @@ pub fn recording_export_alpha<R: Runtime>(
                     path: out.display().to_string(),
                 },
                 Err(err) if err.contains("cancelled") => ExportStatusDto::Cancelled,
-                Err(err) => ExportStatusDto::Error { message: err },
+                Err(err) => ExportStatusDto::Error {
+                    message: fault_unless_disk_full(faults::EXPORT_FAILED, err),
+                },
             };
             let _ = handle.emit("recording-export", status);
             handle
@@ -936,7 +951,10 @@ pub fn recording_export_alpha<R: Runtime>(
         app.state::<ExportState>()
             .running
             .store(false, Ordering::SeqCst);
-        return Err(format!("could not start the alpha export: {err}"));
+        return Err(fault(
+            faults::TASK_FAILED,
+            format!("could not start the alpha export: {err}"),
+        ));
     }
     Ok(())
 }
@@ -1067,7 +1085,9 @@ pub fn recording_trim<R: Runtime>(
                     path: out.display().to_string(),
                 },
                 Err(err) if err.contains("cancelled") => ExportStatusDto::Cancelled,
-                Err(err) => ExportStatusDto::Error { message: err },
+                Err(err) => ExportStatusDto::Error {
+                    message: fault_unless_disk_full(faults::EXPORT_FAILED, err),
+                },
             };
             let _ = handle.emit("recording-export", status);
             handle
@@ -1079,7 +1099,10 @@ pub fn recording_trim<R: Runtime>(
         app.state::<ExportState>()
             .running
             .store(false, Ordering::SeqCst);
-        return Err(format!("could not start the trim export: {err}"));
+        return Err(fault(
+            faults::TASK_FAILED,
+            format!("could not start the trim export: {err}"),
+        ));
     }
     Ok(())
 }

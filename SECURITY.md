@@ -122,6 +122,18 @@ remediate before any public disclosure.
 - **Third-party components** (see [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)) carry their own
   advisories; `cargo audit` and `cargo deny` run in CI on every push, and documented-ignore entries in
   `deny.toml` are limited to unmaintained-class advisories with no reachable vulnerability.
+- **Bug reports (owner, 2026-10-01):** offered only beside an error the app itself made, or after a
+  crash — never for a refusal (a missing device, a rejected key, a full disk). The app has **no network
+  code for them**: it asks the OS to open `https://freallyproducts.com/freally-capture/report/` in the
+  browser, with the facts (where the code failed, the error type and message with the home folder as
+  `~`, version, build, OS, a random id, the time) in the URL **fragment**, signed with HMAC-SHA-256
+  (the shared `freally-report` crate). The opener refuses every address but the report site's, and
+  `open_external` is **https-only** (`mailto:` went with the old emailed report). The page holds an
+  id, never the facts: where the app failed is kept in a bounded in-process ledger and signed by the
+  app, so a page cannot forge a location. The signing key ships inside release builds (a reverser
+  could sign a report; the backend's rate limit and crash-id dedupe cover that); it is read from the
+  owner's local keys file at build time only (`scripts/release-build.mjs`), never printed or committed,
+  and a build without it offers no report. Nothing is offered before the EULA is accepted.
 - **No secrets** are bundled or logged; `.env` and config files are treated as sensitive.
 
 Thank you for helping keep Freally Capture and its users safe.

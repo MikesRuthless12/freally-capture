@@ -1,7 +1,7 @@
 //! Redacted diagnostics bundle (CAP-M24): a user-initiated "Export
 //! diagnostics" zip — config snapshot, encoder/device probes, recent stats,
-//! recent (already-scrubbed) crash reports — for attaching to a GitHub
-//! issue by hand. **Strictly local**: nothing is sent anywhere (charter),
+//! the newest (already-scrubbed) crash text — for the person to keep or share
+//! by hand. **Strictly local**: nothing is sent anywhere (charter),
 //! the exact content is previewable before export, and every section is
 //! built by an **allowlist** — fields are copied out by name, never "the
 //! settings minus the secrets". Stream keys, tokens, passwords, URLs, file
@@ -222,7 +222,7 @@ pub fn build_bundle<R: Runtime>(app: &AppHandle<R>) -> Vec<BundleFile> {
     // (already scrubbed when written) is the closest thing to logs.
     files.push(BundleFile {
         name: "logs.txt",
-        content: match crate::bugreport::pending_crash() {
+        content: match crate::bugreport::latest_crash_text() {
             Some(crash) => {
                 // Bounded by CHARS (a byte cut can split UTF-8) + rescrubbed.
                 let bounded: String = crash.chars().take(16_384).collect();
@@ -278,7 +278,7 @@ pub async fn diagnostics_export<R: Runtime>(app: AppHandle<R>) -> Result<String,
         Ok(path.display().to_string())
     })
     .await
-    .map_err(|err| format!("diagnostics task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("diagnostics", err))?
 }
 
 #[cfg(test)]

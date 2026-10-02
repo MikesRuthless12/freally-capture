@@ -1063,34 +1063,17 @@ pickershell-close = Sluiten
 # =============================================================
 # dialogs
 # Extracted user-visible strings from the dialog panels:
-#   BugReport, Updates, Models, Recordings, OpenedFrec,
+#   Updates, Models, Recordings, OpenedFrec,
 #   VerticalCanvasDialog, EulaGate.
 # Brand names, technical tokens, and Fluent placeables are preserved verbatim.
 
 
-# --- BugReport.tsx ---
-bugreport-title = Meld een bug
-bugreport-intro = Meldingen zijn anoniem en opt-in — er wordt niets automatisch verzonden. Je beoordeelt de exacte tekst hieronder en verzendt deze via een vooraf ingevulde GitHub-issue of je e-mailapp. Geen persoonlijke gegevens (je thuispad en gebruikersnaam worden geredigeerd); geen account, geen server.
-bugreport-crash-notice = Freally Capture is bij een vorige run onverwacht gesloten — de anonieme crashdetails staan hieronder. Ze melden helpt het snel te verhelpen.
-bugreport-description-label = Wat was je aan het doen toen het gebeurde? (optioneel)
-bugreport-description-placeholder = bijv. het voorbeeld bevroor toen ik een tweede webcam toevoegde
-bugreport-include-crash = De anonieme crashdetails van de laatste run meesturen
-bugreport-preview-label = Precies wat er verzonden wordt
-bugreport-open-github = GitHub-issue openen
-bugreport-gmail-title = Opent Gmails opstelvenster in je browser, vooraf ingevuld. Afgemeld? Google toont eerst het inlogscherm.
-bugreport-compose-gmail = Opstellen in Gmail
-bugreport-email-title = Opent een concept in de mailapp die deze pc standaard gebruikt (Outlook, Thunderbird, Mail…)
-bugreport-send-email = E-mail verzenden
-bugreport-copied = Gekopieerd ✓
-bugreport-copy-report = Rapport kopiëren
-bugreport-dismiss-crash = Crash negeren
-bugreport-copy-failed = kopiëren mislukt — selecteer de tekst en kopieer handmatig
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = WAT ER GEBEURDE
-bugreport-preview-no-description = (geen beschrijving opgegeven)
-bugreport-preview-diagnostics = ANONIEME DIAGNOSTIEK (geen persoonlijke gegevens)
-bugreport-preview-from = Van: Freally Capture
-bugreport-preview-crash-excerpt = --- crashfragment ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = Melden
+report-crashed = Freally Capture is de vorige keer onverwacht gestopt.
+report-dismiss = Negeren
+report-unavailable = De meldpagina kon niet worden geopend.
 
 
 # --- Updates.tsx ---
@@ -2038,7 +2021,7 @@ panic-slate-image-placeholder = Optioneel afbeeldingspad
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = Diagnosebundel
-diag-intro = Exporteert een geredigeerde .zip (configuratiesnapshot, encoderprobe, recente statistieken — geheimen, paden en namen zitten er nooit in) om handmatig aan een GitHub-issue te hangen. Er wordt niets verzonden.
+diag-intro = Exporteert een geredigeerde .zip (configuratiesnapshot, encoderprobe, recente statistieken — geheimen, paden en namen zitten er nooit in) om te bewaren of handmatig te delen. Er wordt niets verzonden.
 diag-preview = Inhoud bekijken
 diag-hide-preview = Voorbeeld verbergen
 diag-export = .zip exporteren
@@ -2576,7 +2559,7 @@ menu-tools-panel = LAN-paneel & tally…
 menu-help-portal = Helpportaal
 menu-help-website = Website bezoeken
 menu-help-discord = Word lid van de Discord-server
-menu-help-bug = Meld een bug…
+menu-help-diagnostics = Diagnose exporteren…
 menu-help-updates = Controleren op updates…
 menu-help-whats-new = Wat is er nieuw
 menu-help-about = Over…

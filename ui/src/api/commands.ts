@@ -17,7 +17,6 @@ import type {
   AudioFilterKind,
   BackdropSplit,
   BlendMode,
-  BugReportContext,
   CalibrationResult,
   CalibrationStatus,
   CameraControl,
@@ -1801,22 +1800,6 @@ export function openFrecExport(path: string, container: string): Promise<void> {
   return invoke("open_frec_export", { path, container });
 }
 
-/** The anonymous bug-report context: app/OS info + any pending crash. */
-export function bugReportContext(): Promise<BugReportContext> {
-  return invoke<BugReportContext>("bug_report_context");
-}
-
-/** Open a pre-filled GitHub issue ("github"), Gmail web compose ("gmail"), or
- * the OS mail client ("email") with the anonymous report — the user still
- * clicks send. Nothing auto-sends. */
-export function bugReportSubmit(
-  target: "github" | "gmail" | "email",
-  description: string,
-  includeCrash: boolean,
-): Promise<void> {
-  return invoke("bug_report_submit", { target, description, includeCrash });
-}
-
 /** Probe the machine and suggest encoder/fps/bitrate. Reads hardware; changes nothing. */
 export function autoconfigSuggest(): Promise<AutoConfig> {
   return invoke<AutoConfig>("autoconfig_suggest");
@@ -1841,11 +1824,6 @@ export function buildInfo(): Promise<BuildInfo> {
 /** The running version's changelog section, for Help → What's New. */
 export function releaseNotes(): Promise<ReleaseNotes> {
   return invoke<ReleaseNotes>("release_notes");
-}
-
-/** Dismiss + delete the pending crash report. */
-export function bugReportClearCrash(): Promise<void> {
-  return invoke("bug_report_clear_crash");
 }
 
 // -- Telestrator (CAP-N57) ----------------------------------------------------

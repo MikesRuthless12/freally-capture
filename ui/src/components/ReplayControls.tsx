@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { replayArm, replayDisarm, replaySave, replayStatus } from "../api/commands";
 import { onReplay, onReplaySaved } from "../api/events";
 import type { ReplayStatus } from "../api/types";
+import { ReportButton } from "./ReportButton";
 import { useT } from "../i18n/t";
 
 const buttonBase =
@@ -151,6 +152,7 @@ export function ReplayControls({
       {shownError && (
         <p role="alert" className="m-0 text-[11px] leading-snug break-words text-red-300">
           {shownError}
+          <ReportButton message={shownError} />
         </p>
       )}
     </>

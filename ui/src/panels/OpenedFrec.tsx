@@ -4,6 +4,7 @@ import { openFrecExport } from "../api/commands";
 import { onRecordingExport } from "../api/events";
 import type { ExportStatus } from "../api/types";
 import { PickerShell } from "../components/PickerShell";
+import { ReportButton } from "../components/ReportButton";
 import { useT } from "../i18n/t";
 
 /**
@@ -101,6 +102,7 @@ export function OpenedFrecDialog({ path, onClose }: { path: string; onClose: () 
         {error && (
           <p role="alert" className="m-0 text-[11px] text-red-300">
             {error}
+            <ReportButton message={error} />
           </p>
         )}
       </div>

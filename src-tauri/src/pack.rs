@@ -399,7 +399,7 @@ pub async fn pack_export<R: Runtime>(
         Ok(report)
     })
     .await
-    .map_err(|err| format!("pack export task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("pack export", err))?
 }
 
 /// Import a `.fcappack` as a NEW scene collection and switch to it (the outgoing
@@ -431,7 +431,7 @@ pub async fn pack_import<R: Runtime>(
         read_pack(std::io::BufReader::new(file))
     })
     .await
-    .map_err(|err| format!("pack import task failed: {err}"))??;
+    .map_err(|err| crate::bugreport::task_failed("pack import", err))??;
 
     let name = crate::profiles::make_import_name(&base, &pack.manifest.collection_name);
     let asset_dir = base.join("collections").join("assets").join(&name);

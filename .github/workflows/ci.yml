@@ -96,6 +96,9 @@ jobs:
       # Dark mode looks perfect without one, so this is invisible in review and
       # renders white-on-white for anyone running the light theme.
       - run: npm run theme:lint
+      # The repo scripts' own tests (node:test): the release build carries the
+      # bug-report key from the owner's keys file, never printed.
+      - run: npm run test:scripts
       # `npm run build` runs `tsc --noEmit` first, so no separate typecheck.
       - run: npm run test:ui
       - run: npm run build

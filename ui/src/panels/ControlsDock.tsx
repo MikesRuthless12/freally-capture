@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { check } from "@tauri-apps/plugin-updater";
 
 import {
-  bugReportContext,
   openFrecPending,
   recordingAddMarker,
   studioSendReaction,
@@ -22,9 +21,10 @@ import { LiveButton } from "../components/LiveButton";
 import { Panel } from "../components/Panel";
 import { RecDot } from "../components/RecDot";
 import { ReplayControls } from "../components/ReplayControls";
+import { ReportButton } from "../components/ReportButton";
 import { useT } from "../i18n/t";
 import { BrowserDockDialog } from "./BrowserDock";
-import { BugReportDialog } from "./BugReport";
+import { DiagnosticsDialog } from "./Diagnostics";
 import { UpdatesDialog } from "./Updates";
 import { WhatsNewDialog } from "./WhatsNew";
 import { AboutDialog } from "./About";
@@ -69,7 +69,7 @@ export type ControlsDialogKind =
   | "teleprompter"
   | "quickActions"
   | "midi"
-  | "bug"
+  | "diagnostics"
   | "updates"
   | "whatsnew"
   | "settings"
@@ -129,26 +129,18 @@ export function ControlsDock({
     };
   }, [menuOpenRef]);
 
-  // Auto-surface the bug-report dialog on startup when the app crashed on a
-  // previous run — this is the "relaunch → report" half of the loop. If there is
-  // no crash to report, check once for a new version instead and surface it, so
-  // a user learns about an update without going looking for it. A crash always
-  // wins the one dialog slot; the update keeps until next launch.
+  // Check once for a new version at startup and surface it, so a user learns
+  // about an update without going looking for it. (A crash from the last run is
+  // the crash banner's, not a dialog's — `CrashBanner`, in the studio shell.)
   //
   // The check is a single GET of the signed `latest.json`; nothing downloads
   // without the user answering. This runs after the EULA gate, because the whole
   // studio (and therefore this dock) is blocked behind it.
   useEffect(() => {
     let alive = true;
-    bugReportContext()
-      .then(async (ctx) => {
-        if (!alive) return;
-        if (ctx.pendingCrash) {
-          setDialog("bug");
-          return;
-        }
-        // Offline, rate-limited, or no release yet: stay silent, never nag.
-        const update = await check().catch(() => null);
+    // Offline, rate-limited, or no release yet: stay silent, never nag.
+    check()
+      .then((update) => {
         if (alive && update) setDialog("updates");
       })
       .catch(() => undefined);
@@ -365,16 +357,18 @@ export function ControlsDock({
         {vcam?.error && (
           <p role="alert" className="m-0 text-[10px] leading-snug break-words text-red-300">
             {vcam.error}
+            <ReportButton message={vcam.error} />
           </p>
         )}
         {/* The dialog LAUNCHERS moved to the menu bar (File/Tools/Help/…);
             only the live-operation controls stay down here. The dialogs
             themselves still render below — the menus open them through
-            `menuOpenRef`, and the crash-report / update-available auto-surface
-            keeps working. The removed buttons' i18n keys are left in place. */}
+            `menuOpenRef`, and the update-available auto-surface keeps
+            working. The removed buttons' i18n keys are left in place. */}
         {shownError && (
           <p role="alert" className="m-0 text-[11px] leading-snug break-words text-red-300">
             {shownError}
+            <ReportButton message={shownError} />
           </p>
         )}
         {rec?.state === "idle" && rec.lastPaths.length > 0 && !shownError && (
@@ -476,7 +470,7 @@ export function ControlsDock({
       )}
       {dialog === "teleprompter" && <TeleprompterDialog onClose={() => setDialog(null)} />}
       {dialog === "quickActions" && <QuickActionsDialog onClose={() => setDialog(null)} />}
-      {dialog === "bug" && <BugReportDialog onClose={() => setDialog(null)} />}
+      {dialog === "diagnostics" && <DiagnosticsDialog onClose={() => setDialog(null)} />}
       {dialog === "updates" && <UpdatesDialog onClose={() => setDialog(null)} />}
       {dialog === "whatsnew" && <WhatsNewDialog onClose={() => setDialog(null)} />}
       {dialog === "settings" && settings && (

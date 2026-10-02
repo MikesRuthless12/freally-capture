@@ -357,7 +357,7 @@ pub async fn backup_export<R: Runtime>(
         Ok(report)
     })
     .await
-    .map_err(|err| format!("backup task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("backup", err))?
 }
 
 /// Read a backup's manifest (for the restore picker's preview).

@@ -32,6 +32,7 @@ mod filename;
 mod forensic;
 mod hotkey_audit;
 mod hotkeys;
+mod identity;
 mod link;
 mod merge;
 mod midi;
@@ -107,11 +108,20 @@ fn main() {
         println!("PANIC: {info}");
         default_panic_hook(info);
     }));
-    // Opt-in bug reporting: capture a SCRUBBED crash report locally so the
-    // next launch can offer to report it. Nothing is ever sent automatically
-    // (charter: no telemetry) — this only writes a local file. Chains the
+    // The crash loop: keep a SCRUBBED crash text locally (the diagnostics
+    // bundle's log) and spawn the "stopped unexpectedly" notice. Chains the
     // hook above (write → print → default backtrace).
     bugreport::install_panic_hook();
+    // The bug report (owner, 2026-10-01): in a build with a report key, keep
+    // every panic for the next launch, which offers to report it on the
+    // report page. Nothing is ever sent from here (charter: no telemetry).
+    // Chains both hooks above, so it runs first.
+    bugreport::keep_crashes();
+    // The identifier moved to com.freallyproducts.capture (owner, 2026-10-02:
+    // "move all of them to com.freallyproducts"). The folders the old one left
+    // (the webview profile, holding the remote-guest ban list) move to the new
+    // name before the builder makes them afresh; see `identity.rs`.
+    identity::migrate_identifier_folders();
 
     // Version banner on launch (visible in dev consoles and CI logs; the
     // release Windows build has no console by design).
@@ -288,9 +298,10 @@ fn main() {
             commands::settings_complete_onboarding,
             buildinfo::build_info,
             buildinfo::release_notes,
-            bugreport::bug_report_context,
-            bugreport::bug_report_submit,
-            bugreport::bug_report_clear_crash,
+            bugreport::bug_report_find,
+            bugreport::bug_report_open,
+            bugreport::bug_report_pending,
+            bugreport::bug_report_crash,
             bugreport::open_external,
             diagnostics::diagnostics_preview,
             diagnostics::diagnostics_export,

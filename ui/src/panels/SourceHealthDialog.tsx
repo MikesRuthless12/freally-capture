@@ -1,6 +1,7 @@
 import { studioRetrySource } from "../api/commands";
 import type { ProgramStatus, SourceId, SourceRuntime, StudioDto } from "../api/types";
 import { PickerShell } from "../components/PickerShell";
+import { ReportButton } from "../components/ReportButton";
 import { useT } from "../i18n/t";
 
 /**
@@ -81,6 +82,7 @@ export function SourceHealthDialog({
                           {runtime.errorMessage}
                         </span>
                       )}
+                      <ReportButton message={runtime?.errorMessage} />
                     </td>
                     <td className="px-2 py-1.5">{stateChip(state)}</td>
                     <td className="px-2 py-1.5 tabular-nums">

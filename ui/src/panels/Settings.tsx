@@ -10,6 +10,7 @@ import type {
   WebPanelSettings,
 } from "../api/types";
 import { PickerShell } from "../components/PickerShell";
+import { ReportButton } from "../components/ReportButton";
 import { AUTO_LOCALE, LOCALES, isLocaleCode } from "../i18n/locales";
 import { initLocale, setLocale, useT } from "../i18n/t";
 import { DEFAULT_METER_COLORS, meterGradient, resolveMeterColors } from "../lib/meters";
@@ -386,6 +387,8 @@ export function SettingsDialog({
               {error}
             </p>
           )}
+          {/* Beside the truncated line, never inside it, so it is never clipped. */}
+          {error && <ReportButton message={error} />}
           <div className="ml-auto flex shrink-0 gap-2">
             <button
               type="button"

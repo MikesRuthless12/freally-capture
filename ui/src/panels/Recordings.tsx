@@ -27,6 +27,7 @@ import type {
   VerifyReport,
 } from "../api/types";
 import { PickerShell } from "../components/PickerShell";
+import { ReportButton } from "../components/ReportButton";
 import { TrimDialog } from "../components/TrimDialog";
 import { useT } from "../i18n/t";
 import { formatBytes } from "../lib/format";
@@ -431,6 +432,7 @@ export function RecordingsDialog({ onClose }: { onClose: () => void }) {
         {error && (
           <p role="alert" className="m-0 text-[11px] break-words text-red-300">
             {error}
+            <ReportButton message={error} />
           </p>
         )}
       </div>

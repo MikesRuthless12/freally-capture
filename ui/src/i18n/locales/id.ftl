@@ -1063,34 +1063,17 @@ pickershell-close = Tutup
 # =============================================================
 # dialogs
 # Extracted user-visible strings from the dialog panels:
-#   BugReport, Updates, Models, Recordings, OpenedFrec,
+#   Updates, Models, Recordings, OpenedFrec,
 #   VerticalCanvasDialog, EulaGate.
 # Brand names, technical tokens, and Fluent placeables are preserved verbatim.
 
 
-# --- BugReport.tsx ---
-bugreport-title = Laporkan bug
-bugreport-intro = Laporan bersifat anonim dan opt-in — tidak ada yang dikirim otomatis. Anda akan meninjau teks persis di bawah, lalu mengirimkannya lewat isu GitHub yang sudah terisi atau aplikasi email Anda. Tanpa data pribadi (path home dan nama pengguna Anda disamarkan); tanpa akun, tanpa server.
-bugreport-crash-notice = Freally Capture tertutup tak terduga pada jalannya sebelumnya — detail crash anonim disertakan di bawah. Melaporkannya membantu memperbaikinya cepat.
-bugreport-description-label = Apa yang sedang Anda lakukan saat itu terjadi? (opsional)
-bugreport-description-placeholder = mis. pratinjau membeku saat saya menambah webcam kedua
-bugreport-include-crash = Sertakan detail crash anonim dari jalannya terakhir
-bugreport-preview-label = Persis apa yang akan dikirim
-bugreport-open-github = Buka isu GitHub
-bugreport-gmail-title = Membuka jendela tulis Gmail di browser Anda, sudah terisi. Belum masuk? Google menampilkan layar login-nya dulu.
-bugreport-compose-gmail = Tulis di Gmail
-bugreport-email-title = Membuka draf di aplikasi email default PC ini (Outlook, Thunderbird, Mail…)
-bugreport-send-email = Kirim email
-bugreport-copied = Tersalin ✓
-bugreport-copy-report = Salin laporan
-bugreport-dismiss-crash = Abaikan crash
-bugreport-copy-failed = tidak bisa menyalin — pilih teks dan salin manual
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = APA YANG TERJADI
-bugreport-preview-no-description = (tidak ada deskripsi diberikan)
-bugreport-preview-diagnostics = DIAGNOSTIK ANONIM (tanpa data pribadi)
-bugreport-preview-from = Dari: Freally Capture
-bugreport-preview-crash-excerpt = --- kutipan crash ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = Laporkan
+report-crashed = Terakhir kali, Freally Capture berhenti secara tak terduga.
+report-dismiss = Abaikan
+report-unavailable = Halaman laporan tidak dapat dibuka.
 
 
 # --- Updates.tsx ---
@@ -2037,7 +2020,7 @@ panic-slate-image-placeholder = Jalur gambar opsional
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = Bundel diagnostik
-diag-intro = Ekspor .zip tersunting (snapshot konfigurasi, probe encoder, statistik terbaru — rahasia, jalur, dan nama tidak pernah disertakan) untuk dilampirkan manual ke issue GitHub. Tidak ada yang dikirim.
+diag-intro = Ekspor .zip tersunting (snapshot konfigurasi, probe encoder, statistik terbaru — rahasia, jalur, dan nama tidak pernah disertakan) untuk disimpan atau dibagikan secara manual. Tidak ada yang dikirim.
 diag-preview = Lihat isi
 diag-hide-preview = Sembunyikan pratinjau
 diag-export = Ekspor .zip
@@ -2575,7 +2558,7 @@ menu-tools-panel = Panel LAN & tally…
 menu-help-portal = Portal bantuan
 menu-help-website = Kunjungi situs web
 menu-help-discord = Gabung server Discord
-menu-help-bug = Laporkan bug…
+menu-help-diagnostics = Ekspor Diagnostik…
 menu-help-updates = Periksa pembaruan…
 menu-help-whats-new = Yang baru
 menu-help-about = Tentang…

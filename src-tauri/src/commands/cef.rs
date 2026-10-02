@@ -171,7 +171,10 @@ pub fn cef_install<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 
     if let Err(err) = spawned {
         state.installing.store(false, Ordering::SeqCst);
-        return Err(format!("could not start the fetch thread: {err}"));
+        return Err(crate::bugreport::fault(
+            crate::bugreport::faults::TASK_FAILED,
+            format!("could not start the fetch thread: {err}"),
+        ));
     }
     Ok(())
 }

@@ -1063,34 +1063,17 @@ pickershell-close = 閉じる
 # =============================================================
 # dialogs
 # Extracted user-visible strings from the dialog panels:
-#   BugReport, Updates, Models, Recordings, OpenedFrec,
+#   Updates, Models, Recordings, OpenedFrec,
 #   VerticalCanvasDialog, EulaGate.
 # Brand names, technical tokens, and Fluent placeables are preserved verbatim.
 
 
-# --- BugReport.tsx ---
-bugreport-title = バグを報告
-bugreport-intro = レポートは匿名でオプトインです — 自動送信は一切ありません。下の正確なテキストを確認してから、事前入力済みのGitHub issueまたはメールアプリで送信します。個人データはありません（ホームパスとユーザー名は伏せられます）。アカウント不要、サーバー不要。
-bugreport-crash-notice = Freally Capture が前回の実行で予期せず終了しました — 匿名のクラッシュ詳細を下に含めています。報告すると素早い修正に役立ちます。
-bugreport-description-label = 発生時に何をしていましたか？（任意）
-bugreport-description-placeholder = 例: 2台目のウェブカメラを追加したらプレビューが固まった
-bugreport-include-crash = 前回の実行の匿名クラッシュ詳細を含める
-bugreport-preview-label = 送信される内容の正確な表示
-bugreport-open-github = GitHub issue を開く
-bugreport-gmail-title = ブラウザでGmailの作成ウィンドウを事前入力済みで開きます。サインアウト中の場合、Googleはまずログイン画面を表示します。
-bugreport-compose-gmail = Gmailで作成
-bugreport-email-title = このPCがデフォルトで使うメールアプリ（Outlook、Thunderbird、Mailなど）で下書きを開きます
-bugreport-send-email = メールを送信
-bugreport-copied = コピーしました ✓
-bugreport-copy-report = レポートをコピー
-bugreport-dismiss-crash = クラッシュを閉じる
-bugreport-copy-failed = コピーできませんでした — テキストを選択して手動でコピーしてください
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = 何が起きたか
-bugreport-preview-no-description = （説明なし）
-bugreport-preview-diagnostics = 匿名診断情報（個人データなし）
-bugreport-preview-from = 送信元: Freally Capture
-bugreport-preview-crash-excerpt = --- クラッシュ抜粋 ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = 報告
+report-crashed = 前回、Freally Capture が予期せず終了しました。
+report-dismiss = 閉じる
+report-unavailable = 報告ページを開けませんでした。
 
 
 # --- Updates.tsx ---
@@ -2038,7 +2021,7 @@ panic-slate-image-placeholder = 任意の画像パス
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = 診断バンドル
-diag-intro = GitHub Issue に手動で添付するための赤入れ済み .zip（設定スナップショット、エンコーダープローブ、最近の統計 — 機密・パス・名前は決して含まれません）をエクスポートします。どこにも送信されません。
+diag-intro = 手元に保存したり手動で共有したりするための赤入れ済み .zip（設定スナップショット、エンコーダープローブ、最近の統計 — 機密・パス・名前は決して含まれません）をエクスポートします。どこにも送信されません。
 diag-preview = 内容を確認
 diag-hide-preview = プレビューを隠す
 diag-export = .zip をエクスポート
@@ -2576,7 +2559,7 @@ menu-tools-panel = LANパネルとタリー…
 menu-help-portal = ヘルプポータル
 menu-help-website = ウェブサイトを開く
 menu-help-discord = Discord サーバーに参加
-menu-help-bug = バグを報告…
+menu-help-diagnostics = 診断情報をエクスポート…
 menu-help-updates = アップデートを確認…
 menu-help-whats-new = 新機能
 menu-help-about = このアプリについて…

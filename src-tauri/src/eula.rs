@@ -30,14 +30,20 @@ pub struct EulaStatus {
     pub accepted: bool,
 }
 
+/// Whether the person has accepted this exact [`EULA_VERSION`] — the gate the
+/// studio sits behind, and that the bug report (`bugreport.rs`) honours too:
+/// nothing is offered before it.
+pub fn accepted(store: &SettingsStore) -> bool {
+    store.get().accepted_eula_version.as_deref() == Some(EULA_VERSION)
+}
+
 /// The EULA status: the text + whether the current version is already accepted.
 #[tauri::command]
 pub fn eula_status(store: State<'_, SettingsStore>) -> EulaStatus {
-    let accepted = store.get().accepted_eula_version.as_deref() == Some(EULA_VERSION);
     EulaStatus {
         version: EULA_VERSION.to_string(),
         text: EULA_TEXT.to_string(),
-        accepted,
+        accepted: accepted(&store),
     }
 }
 

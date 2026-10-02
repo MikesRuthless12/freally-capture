@@ -40,7 +40,7 @@ pub async fn audio_input_devices() -> Result<Vec<AudioDeviceDto>, String> {
             .map_err(|err| err.to_string())
     })
     .await
-    .map_err(|err| format!("audio device listing task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("audio device listing", err))?
 }
 
 /// One discovered CLAP/VST3 plugin (CAP-N33).
@@ -77,7 +77,7 @@ pub async fn audio_clap_plugins() -> Result<ClapScanDto, String> {
         status: fcap_audio::claphost::CLAP_STATUS.to_string(),
     })
     .await
-    .map_err(|err| format!("clap scan task failed: {err}"))
+    .map_err(|err| crate::bugreport::task_failed("clap scan", err))
 }
 
 /// Playback devices (the monitor picker).
@@ -89,7 +89,7 @@ pub async fn audio_output_devices() -> Result<Vec<AudioDeviceDto>, String> {
             .map_err(|err| err.to_string())
     })
     .await
-    .map_err(|err| format!("audio device listing task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("audio device listing", err))?
 }
 
 /// One application currently producing audio (the App Audio picker rows).
@@ -139,7 +139,7 @@ pub async fn app_audio_apps() -> Result<AppAudioListDto, String> {
         }
     })
     .await
-    .map_err(|err| format!("app audio listing task failed: {err}"))
+    .map_err(|err| crate::bugreport::task_failed("app audio listing", err))
 }
 
 /// What the Audio Output Capture picker offers + the per-OS honest guidance.
@@ -164,7 +164,7 @@ pub async fn audio_loopback_devices() -> Result<LoopbackDevicesDto, String> {
             .map_err(|err| err.to_string())
     })
     .await
-    .map_err(|err| format!("audio device listing task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("audio device listing", err))?
 }
 
 // ---------------------------------------------------------------------------

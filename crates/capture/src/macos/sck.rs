@@ -325,7 +325,7 @@ fn run_inner(target: Target, sender: &FrameSender, stop: &AtomicBool) -> Result<
         )
     };
 
-    let queue = dispatch2::DispatchQueue::new("com.freally.capture.sck-frames", None);
+    let queue = dispatch2::DispatchQueue::new("com.freallyproducts.capture.sck-frames", None);
     let output_proto = ProtocolObject::from_ref(&*output);
     // SAFETY: registers the output on our serial queue; SCK retains both.
     unsafe {

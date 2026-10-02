@@ -208,7 +208,12 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let writer_join = std::thread::Builder::new()
         .name("audiorec-writer".to_owned())
         .spawn(move || run_writer(rx, writers, thread_stop))
-        .map_err(|err| format!("could not start the recording writer: {err}"))?;
+        .map_err(|err| {
+            crate::bugreport::fault(
+                crate::bugreport::faults::TASK_FAILED,
+                format!("could not start the recording writer: {err}"),
+            )
+        })?;
 
     let paused = Arc::new(AtomicBool::new(false));
     let silence = Arc::new(Mutex::new(Silence::new()));

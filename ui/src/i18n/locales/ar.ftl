@@ -1039,29 +1039,12 @@ pickershell-close = إغلاق
 # --- dialogs ---
 # =============================================================
 
-# --- BugReport.tsx ---
-bugreport-title = الإبلاغ عن خطأ
-bugreport-intro = التقارير مجهولة واختيارية — لا يُرسَل شيء تلقائيًا. ستراجع النص الدقيق أدناه، ثم تُرسله عبر مشكلة GitHub مُعبّأة مسبقًا أو تطبيق بريدك. لا بيانات شخصية (يُحجَب مسار منزلك واسم المستخدم)؛ لا حساب، لا خادم.
-bugreport-crash-notice = أُغلق Freally Capture بشكل غير متوقّع في تشغيل سابق — تفاصيل التعطّل المجهولة مُضمَّنة أدناه. الإبلاغ عنها يساعد في إصلاحه بسرعة.
-bugreport-description-label = ماذا كنت تفعل حين حدث؟ (اختياري)
-bugreport-description-placeholder = مثال: تجمّدت المعاينة عندما أضفت كاميرا ويب ثانية
-bugreport-include-crash = تضمين تفاصيل التعطّل المجهولة من التشغيل الأخير
-bugreport-preview-label = ما سيُرسَل بالضبط
-bugreport-open-github = فتح مشكلة GitHub
-bugreport-gmail-title = يفتح نافذة إنشاء رسالة Gmail في متصفحك، مُعبّأة مسبقًا. غير مسجّل الدخول؟ يعرض Google شاشة تسجيل الدخول أولًا.
-bugreport-compose-gmail = إنشاء في Gmail
-bugreport-email-title = يفتح مسودة في أي تطبيق بريد يستخدمه هذا الجهاز افتراضيًا (Outlook، Thunderbird، Mail…)
-bugreport-send-email = إرسال بريد إلكتروني
-bugreport-copied = تم النسخ ✓
-bugreport-copy-report = نسخ التقرير
-bugreport-dismiss-crash = تجاهل التعطّل
-bugreport-copy-failed = تعذّر النسخ — حدّد النص وانسخه يدويًا
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = ما الذي حدث
-bugreport-preview-no-description = (لم يُقدَّم وصف)
-bugreport-preview-diagnostics = تشخيصات مجهولة (بلا بيانات شخصية)
-bugreport-preview-from = من: Freally Capture
-bugreport-preview-crash-excerpt = --- مقتطف التعطّل ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = الإبلاغ
+report-crashed = توقّف Freally Capture بشكل غير متوقع في المرة السابقة.
+report-dismiss = تجاهل
+report-unavailable = تعذّر فتح صفحة الإبلاغ.
 
 # --- Updates.tsx ---
 updates-title = تحديث البرنامج
@@ -2002,7 +1985,7 @@ panic-slate-image-placeholder = مسار صورة اختياري
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = حزمة التشخيص
-diag-intro = تصدير ملف .zip منقّح (لقطة الإعدادات، فحص المُرمِّزات، إحصاءات حديثة — لا تُضمَّن الأسرار والمسارات والأسماء أبدًا) لإرفاقه يدويًا بمشكلة على GitHub. لا يُرسَل شيء إلى أي مكان.
+diag-intro = تصدير ملف .zip منقّح (لقطة الإعدادات، فحص المُرمِّزات، إحصاءات حديثة — لا تُضمَّن الأسرار والمسارات والأسماء أبدًا) للاحتفاظ به أو لمشاركته يدويًا. لا يُرسَل شيء إلى أي مكان.
 diag-preview = عرض المحتوى
 diag-hide-preview = إخفاء المعاينة
 diag-export = تصدير .zip
@@ -2540,7 +2523,7 @@ menu-tools-panel = لوحة الشبكة وتالي…
 menu-help-portal = بوابة المساعدة
 menu-help-website = زيارة الموقع الإلكتروني
 menu-help-discord = الانضمام إلى خادم Discord
-menu-help-bug = أبلِغ عن خطأ…
+menu-help-diagnostics = تصدير بيانات التشخيص…
 menu-help-updates = تحقّق من التحديثات…
 menu-help-whats-new = ما الجديد
 menu-help-about = حول…

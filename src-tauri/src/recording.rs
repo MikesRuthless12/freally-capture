@@ -23,6 +23,7 @@ use fcap_encode::VideoCodec;
 use fcap_scene::SourceId;
 
 use crate::audio::AudioRuntime;
+use crate::bugreport::{fault, fault_unless_disk_full, faults};
 use crate::commands::recording::EncodeState;
 use crate::settings::{RecordingSettings, SettingsStore};
 use crate::studio::StudioState;
@@ -558,13 +559,18 @@ fn make_sink<R: Runtime>(
     event_splits: bool,
 ) -> Result<Box<dyn RecordSink>, String> {
     match container {
-        Container::Frec => Ok(Box::new(FrecSink::create_with_options(
-            spec.clone(),
-            path.to_path_buf(),
-            split,
-            alpha,
-            event_splits,
-        )?)),
+        // The owned writer could not create its file: the app's failure (a
+        // bug report), unless the disk is full.
+        Container::Frec => Ok(Box::new(
+            FrecSink::create_with_options(
+                spec.clone(),
+                path.to_path_buf(),
+                split,
+                alpha,
+                event_splits,
+            )
+            .map_err(|err| fault_unless_disk_full(faults::RECORDING_FAILED, err))?,
+        )),
         wire => {
             let ready = app.state::<EncodeState>().ready_ffmpeg().ok_or_else(|| {
                 "recording to this container needs the ffmpeg component — install it from \
@@ -582,7 +588,12 @@ fn make_sink<R: Runtime>(
                 scale,
                 path: path.to_path_buf(),
             };
-            Ok(Box::new(FfmpegSink::spawn(&ready, spec, &plan)?))
+            // The encoder child would not start: the app's failure (a bug
+            // report). The person's choices were refused above already.
+            Ok(Box::new(
+                FfmpegSink::spawn(&ready, spec, &plan)
+                    .map_err(|err| fault(faults::ENCODER_FAILED, err))?,
+            ))
         }
     }
 }
@@ -1244,7 +1255,11 @@ pub fn stop<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<String>, String> {
     app.state::<AudioRuntime>().engine.set_iso_tap(None);
     emit_status(app);
 
-    let result = recorder.stop();
+    // A recording the app could not finalize (or whose sink died under it) is
+    // its own failure — a bug report — unless the disk was full.
+    let result = recorder
+        .stop()
+        .map_err(|err| fault_unless_disk_full(faults::RECORDING_FAILED, err));
     // The vertical file finalizes too — its failure is reported but never
     // discards the finished main recording.
     let vertical_result = vertical_recorder.map(|recorder| recorder.stop());
@@ -1362,6 +1377,13 @@ pub fn stop<R: Runtime>(app: &AppHandle<R>) -> Result<Vec<String>, String> {
             crate::pipeline::enqueue_auto_export(app, frec_masters, Some(total_ms as f64 / 1000.0));
         }
         crate::pipeline::enqueue(app, main_files, Some(total_ms as f64 / 1000.0));
+    }
+    // The sticky note the idle status shows. When a vertical or ISO lane added
+    // its own words, the note *as shown* is the fault a Report button finds.
+    if let Some(note) = &error {
+        if result.as_ref().err() != Some(note) {
+            fault_unless_disk_full(faults::RECORDING_FAILED, note.clone());
+        }
     }
     {
         let mut last = state

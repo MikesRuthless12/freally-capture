@@ -1046,29 +1046,12 @@ pickershell-close = Zamknij
 # --- dialogs ---
 # =============================================================
 
-# --- BugReport.tsx ---
-bugreport-title = Zgłoś błąd
-bugreport-intro = Zgłoszenia są anonimowe i dobrowolne — nic nie jest wysyłane automatycznie. Sprawdzisz dokładny tekst poniżej, a następnie prześlesz go przez wstępnie wypełnione zgłoszenie na GitHubie lub swoją aplikację e-mail. Żadnych danych osobowych (Twoja ścieżka domowa i nazwa użytkownika są ukryte); żadnego konta, żadnego serwera.
-bugreport-crash-notice = Freally Capture nieoczekiwanie zamknął się podczas poprzedniego uruchomienia — anonimowe szczegóły awarii znajdują się poniżej. Ich zgłoszenie pomaga szybko to naprawić.
-bugreport-description-label = Co robiłeś, gdy to się stało? (opcjonalnie)
-bugreport-description-placeholder = np. podgląd zamarł, gdy dodałem drugą kamerę
-bugreport-include-crash = Dołącz anonimowe szczegóły awarii z ostatniego uruchomienia
-bugreport-preview-label = Dokładnie to, co zostanie wysłane
-bugreport-open-github = Otwórz zgłoszenie na GitHubie
-bugreport-gmail-title = Otwiera okno tworzenia wiadomości Gmail w przeglądarce, wstępnie wypełnione. Wylogowany? Google najpierw pokaże ekran logowania.
-bugreport-compose-gmail = Utwórz w Gmailu
-bugreport-email-title = Otwiera roboczą wiadomość w domyślnej aplikacji pocztowej tego komputera (Outlook, Thunderbird, Mail…)
-bugreport-send-email = Wyślij e-mail
-bugreport-copied = Skopiowano ✓
-bugreport-copy-report = Kopiuj zgłoszenie
-bugreport-dismiss-crash = Odrzuć awarię
-bugreport-copy-failed = nie udało się skopiować — zaznacz tekst i skopiuj ręcznie
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = CO SIĘ STAŁO
-bugreport-preview-no-description = (nie podano opisu)
-bugreport-preview-diagnostics = ANONIMOWA DIAGNOSTYKA (brak danych osobowych)
-bugreport-preview-from = Od: Freally Capture
-bugreport-preview-crash-excerpt = --- fragment awarii ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = Zgłoś
+report-crashed = Ostatnim razem Freally Capture nieoczekiwanie przestał działać.
+report-dismiss = Odrzuć
+report-unavailable = Nie udało się otworzyć strony zgłoszenia.
 
 
 # --- Updates.tsx ---
@@ -2015,7 +1998,7 @@ panic-slate-image-placeholder = Opcjonalna ścieżka obrazu
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = Pakiet diagnostyczny
-diag-intro = Eksportuje oczyszczony .zip (migawka konfiguracji, sonda enkoderów, ostatnie statystyki — sekrety, ścieżki i nazwy nigdy nie są dołączane) do ręcznego załączenia do zgłoszenia na GitHubie. Nic nie jest wysyłane.
+diag-intro = Eksportuje oczyszczony .zip (migawka konfiguracji, sonda enkoderów, ostatnie statystyki — sekrety, ścieżki i nazwy nigdy nie są dołączane) do zachowania lub ręcznego udostępnienia. Nic nie jest wysyłane.
 diag-preview = Zobacz zawartość
 diag-hide-preview = Ukryj podgląd
 diag-export = Eksportuj .zip
@@ -2553,7 +2536,7 @@ menu-tools-panel = Panel LAN i tally…
 menu-help-portal = Portal pomocy
 menu-help-website = Odwiedź stronę internetową
 menu-help-discord = Dołącz do serwera Discord
-menu-help-bug = Zgłoś błąd…
+menu-help-diagnostics = Eksportuj diagnostykę…
 menu-help-updates = Sprawdź aktualizacje…
 menu-help-whats-new = Co nowego
 menu-help-about = O programie…

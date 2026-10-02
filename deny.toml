@@ -83,3 +83,8 @@ wildcards = "warn"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+allow-git = [
+  # The shared Freally crates, at a pinned tag: `freally-report` (the signed
+  # bug report) from Freally MIDI Master's `shared-v7`. Owned, not third-party.
+  "https://github.com/MikesRuthless12/freally-midi-master",
+]

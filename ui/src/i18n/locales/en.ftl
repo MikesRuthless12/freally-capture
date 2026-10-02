@@ -1284,34 +1284,17 @@ pickershell-close = Close
 # =============================================================
 # dialogs
 # Extracted user-visible strings from the dialog panels:
-#   BugReport, Updates, Models, Recordings, OpenedFrec,
+#   Updates, Models, Recordings, OpenedFrec,
 #   VerticalCanvasDialog, EulaGate.
 # Brand names, technical tokens, and Fluent placeables are preserved verbatim.
 
 
-# --- BugReport.tsx ---
-bugreport-title = Report a bug
-bugreport-intro = Reports are anonymous and opt-in — nothing is sent automatically. You'll review the exact text below, then submit it via a pre-filled GitHub issue or your email app. No personal data (your home path and username are redacted); no account, no server.
-bugreport-crash-notice = Freally Capture closed unexpectedly on a previous run — the anonymous crash details are included below. Reporting them helps fix it fast.
-bugreport-description-label = What were you doing when it happened? (optional)
-bugreport-description-placeholder = e.g. the preview froze when I added a second webcam
-bugreport-include-crash = Include the anonymous crash details from the last run
-bugreport-preview-label = Exactly what will be sent
-bugreport-open-github = Open GitHub issue
-bugreport-gmail-title = Opens Gmail's compose window in your browser, pre-filled. Signed out? Google shows its login screen first.
-bugreport-compose-gmail = Compose in Gmail
-bugreport-email-title = Opens a draft in whatever mail app this PC uses by default (Outlook, Thunderbird, Mail…)
-bugreport-send-email = Send email
-bugreport-copied = Copied ✓
-bugreport-copy-report = Copy report
-bugreport-dismiss-crash = Dismiss crash
-bugreport-copy-failed = couldn't copy — select the text and copy manually
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = WHAT HAPPENED
-bugreport-preview-no-description = (no description provided)
-bugreport-preview-diagnostics = ANONYMOUS DIAGNOSTICS (no personal data)
-bugreport-preview-from = From: Freally Capture
-bugreport-preview-crash-excerpt = --- crash excerpt ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = Report
+report-crashed = Freally Capture stopped unexpectedly last time.
+report-dismiss = Dismiss
+report-unavailable = The report page could not be opened.
 
 
 # --- Updates.tsx ---
@@ -2268,7 +2251,7 @@ panic-slate-image-placeholder = Optional image path
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = Diagnostics bundle
-diag-intro = Export a redacted .zip (config snapshot, encoder probe, recent stats — secrets, paths and names are never included) to attach to a GitHub issue by hand. Nothing is sent anywhere.
+diag-intro = Export a redacted .zip (config snapshot, encoder probe, recent stats — secrets, paths and names are never included) to keep, or to share by hand. Nothing is sent anywhere.
 diag-preview = Preview contents
 diag-hide-preview = Hide preview
 diag-export = Export .zip
@@ -2622,7 +2605,7 @@ transition-rules-remove = Remove rule
 menu-help-portal = Help Portal
 menu-help-website = Visit Website
 menu-help-discord = Join Discord Server
-menu-help-bug = Report a Bug…
+menu-help-diagnostics = Export Diagnostics…
 menu-help-updates = Check for Updates…
 menu-help-whats-new = What's New
 menu-help-about = About…

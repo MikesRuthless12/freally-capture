@@ -1063,34 +1063,17 @@ pickershell-close = Fermer
 # =============================================================
 # dialogs
 # Extracted user-visible strings from the dialog panels:
-#   BugReport, Updates, Models, Recordings, OpenedFrec,
+#   Updates, Models, Recordings, OpenedFrec,
 #   VerticalCanvasDialog, EulaGate.
 # Brand names, technical tokens, and Fluent placeables are preserved verbatim.
 
 
-# --- BugReport.tsx ---
-bugreport-title = Signaler un bug
-bugreport-intro = Les rapports sont anonymes et sur adhésion — rien n'est envoyé automatiquement. Vous relirez le texte exact ci-dessous, puis vous le soumettrez via un ticket GitHub pré-rempli ou votre application de messagerie. Aucune donnée personnelle (votre chemin personnel et votre nom d'utilisateur sont masqués) ; aucun compte, aucun serveur.
-bugreport-crash-notice = Freally Capture s'est fermé inopinément lors d'une exécution précédente — les détails anonymes du plantage sont inclus ci-dessous. Les signaler aide à corriger rapidement.
-bugreport-description-label = Que faisiez-vous quand c'est arrivé ? (facultatif)
-bugreport-description-placeholder = ex. l'aperçu s'est figé quand j'ai ajouté une deuxième webcam
-bugreport-include-crash = Inclure les détails anonymes du plantage de la dernière exécution
-bugreport-preview-label = Exactement ce qui sera envoyé
-bugreport-open-github = Ouvrir un ticket GitHub
-bugreport-gmail-title = Ouvre la fenêtre de rédaction de Gmail dans votre navigateur, pré-remplie. Déconnecté ? Google affiche d'abord son écran de connexion.
-bugreport-compose-gmail = Rédiger dans Gmail
-bugreport-email-title = Ouvre un brouillon dans l'application de messagerie par défaut de ce PC (Outlook, Thunderbird, Mail…)
-bugreport-send-email = Envoyer un e-mail
-bugreport-copied = Copié ✓
-bugreport-copy-report = Copier le rapport
-bugreport-dismiss-crash = Ignorer le plantage
-bugreport-copy-failed = copie impossible — sélectionnez le texte et copiez-le manuellement
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = CE QUI S'EST PASSÉ
-bugreport-preview-no-description = (aucune description fournie)
-bugreport-preview-diagnostics = DIAGNOSTICS ANONYMES (aucune donnée personnelle)
-bugreport-preview-from = De : Freally Capture
-bugreport-preview-crash-excerpt = --- extrait du plantage ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = Signaler
+report-crashed = Freally Capture s’est arrêté de façon inattendue la dernière fois.
+report-dismiss = Ignorer
+report-unavailable = La page de signalement n’a pas pu être ouverte.
 
 
 # --- Updates.tsx ---
@@ -2038,7 +2021,7 @@ panic-slate-image-placeholder = Chemin d'image facultatif
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = Paquet de diagnostic
-diag-intro = Exporte un .zip expurgé (instantané de configuration, sonde d'encodeurs, statistiques récentes — jamais de secrets, chemins ni noms) à joindre à la main à un ticket GitHub. Rien n'est envoyé.
+diag-intro = Exporte un .zip expurgé (instantané de configuration, sonde d'encodeurs, statistiques récentes — jamais de secrets, chemins ni noms) à conserver ou à partager à la main. Rien n'est envoyé.
 diag-preview = Voir le contenu
 diag-hide-preview = Masquer l'aperçu
 diag-export = Exporter le .zip
@@ -2576,7 +2559,7 @@ menu-tools-panel = Panneau LAN et tally…
 menu-help-portal = Portail d'aide
 menu-help-website = Visiter le site web
 menu-help-discord = Rejoindre le serveur Discord
-menu-help-bug = Signaler un bug…
+menu-help-diagnostics = Exporter les diagnostics…
 menu-help-updates = Vérifier les mises à jour…
 menu-help-whats-new = Nouveautés
 menu-help-about = À propos…

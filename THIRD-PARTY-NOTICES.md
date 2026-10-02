@@ -15,8 +15,10 @@ require. Trademarks belong to their respective owners; listing here does not imp
 **`wgpu`-based GPU compositor**, the **scene/source/filter data model**, the **per-OS capture
 pipeline**, the **audio engine** (the mixing graph, the owned radix-2 FFT + spectral denoiser, the
 noise gate / compressor / limiter / EQ / gain / ducker filter set, BS.1770 LUFS metering, and the
-resampler — `cpal` supplies only device I/O), and the **stream orchestration / muxers** are original
-works © Mike Weaver, covered by [`LICENSE`](LICENSE) — they are not third-party components.
+resampler — `cpal` supplies only device I/O), the **stream orchestration / muxers**, and
+`freally-report` (the signed bug report every Freally app shares, consumed from Freally MIDI Master
+at its `shared-v7` tag) are original works © Mike Weaver, covered by [`LICENSE`](LICENSE) — they are
+not third-party components.
 
 ## Bundled / linked (compiled into the app)
 

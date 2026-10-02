@@ -177,10 +177,16 @@ pub fn reveal_app_folder(store: State<'_, SettingsStore>, kind: String) -> Resul
 /// Replace and persist the settings.
 #[tauri::command]
 pub fn settings_set(store: State<'_, SettingsStore>, settings: Settings) -> Result<(), String> {
+    // A setting the person got wrong is a refusal; settings the app could not
+    // write are its own failure (bug report) — unless the disk is full.
     settings.validate()?;
-    store
-        .set(settings)
-        .map_err(|err| format!("could not save settings: {err}"))
+    store.set(settings).map_err(|err| {
+        use crate::bugreport::{fault_unless_disk_full, faults};
+        fault_unless_disk_full(
+            faults::NOT_SAVED,
+            format!("could not save settings: {err}"),
+        )
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -225,7 +231,7 @@ pub async fn capture_list_sources() -> Result<Vec<CaptureSourceDto>, String> {
             .map_err(|err| err.to_string())
     })
     .await
-    .map_err(|err| format!("capture listing task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("capture listing", err))?
 }
 
 /// Game-capture status (TASK-801): how game capture can work here + the honest
@@ -355,7 +361,7 @@ pub async fn capture_window_thumbnail(
             .and_then(|thumb| thumbnail_data_uri(&thumb))
     })
     .await
-    .map_err(|err| format!("thumbnail task failed: {err}"))
+    .map_err(|err| crate::bugreport::task_failed("thumbnail", err))
 }
 
 /// Encode an RGBA [`fcap_capture::Thumbnail`] as a `data:image/jpeg` URI.
@@ -419,7 +425,7 @@ pub async fn video_devices_list() -> Result<Vec<VideoDeviceDto>, String> {
             .map_err(|err| err.to_string())
     })
     .await
-    .map_err(|err| format!("device listing task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("device listing", err))?
 }
 
 /// One camera control, as the properties dialog shows it (CAP-M18).
@@ -774,7 +780,7 @@ pub async fn video_device_formats(device_id: String) -> Result<Vec<VideoFormatDt
             .map_err(|err| err.to_string())
     })
     .await
-    .map_err(|err| format!("format listing task failed: {err}"))?
+    .map_err(|err| crate::bugreport::task_failed("format listing", err))?
 }
 
 // ---------------------------------------------------------------------------

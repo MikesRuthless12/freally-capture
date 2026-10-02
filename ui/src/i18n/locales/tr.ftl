@@ -1063,34 +1063,17 @@ pickershell-close = Kapat
 # =============================================================
 # dialogs
 # Extracted user-visible strings from the dialog panels:
-#   BugReport, Updates, Models, Recordings, OpenedFrec,
+#   Updates, Models, Recordings, OpenedFrec,
 #   VerticalCanvasDialog, EulaGate.
 # Brand names, technical tokens, and Fluent placeables are preserved verbatim.
 
 
-# --- BugReport.tsx ---
-bugreport-title = Hata bildir
-bugreport-intro = Raporlar anonimdir ve isteğe bağlıdır — hiçbir şey otomatik gönderilmez. Aşağıdaki tam metni gözden geçirir, sonra önceden doldurulmuş bir GitHub sorunu veya e-posta uygulamanız aracılığıyla gönderirsiniz. Kişisel veri yok (ev yolunuz ve kullanıcı adınız gizlenir); hesap yok, sunucu yok.
-bugreport-crash-notice = Freally Capture önceki bir çalıştırmada beklenmedik şekilde kapandı — anonim çökme ayrıntıları aşağıda yer alır. Bunları bildirmek hızlı düzeltmeye yardımcı olur.
-bugreport-description-label = Bu olduğunda ne yapıyordunuz? (isteğe bağlı)
-bugreport-description-placeholder = örn. ikinci bir web kamerası eklediğimde önizleme dondu
-bugreport-include-crash = Son çalıştırmadan anonim çökme ayrıntılarını dahil et
-bugreport-preview-label = Tam olarak ne gönderilecek
-bugreport-open-github = GitHub sorunu aç
-bugreport-gmail-title = Gmail'in oluşturma penceresini tarayıcınızda önceden doldurulmuş olarak açar. Oturum kapalı mı? Google önce giriş ekranını gösterir.
-bugreport-compose-gmail = Gmail'de oluştur
-bugreport-email-title = Bu bilgisayarın varsayılan olarak kullandığı posta uygulamasında bir taslak açar (Outlook, Thunderbird, Mail…)
-bugreport-send-email = E-posta gönder
-bugreport-copied = Kopyalandı ✓
-bugreport-copy-report = Raporu kopyala
-bugreport-dismiss-crash = Çökmeyi kapat
-bugreport-copy-failed = kopyalanamadı — metni seçip elle kopyalayın
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = NE OLDU
-bugreport-preview-no-description = (açıklama sağlanmadı)
-bugreport-preview-diagnostics = ANONİM TANILAMA (kişisel veri yok)
-bugreport-preview-from = Kimden: Freally Capture
-bugreport-preview-crash-excerpt = --- çökme alıntısı ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = Bildir
+report-crashed = Freally Capture geçen sefer beklenmedik şekilde kapandı.
+report-dismiss = Kapat
+report-unavailable = Bildirim sayfası açılamadı.
 
 
 # --- Updates.tsx ---
@@ -2038,7 +2021,7 @@ panic-slate-image-placeholder = İsteğe bağlı görsel yolu
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = Tanılama paketi
-diag-intro = GitHub issue'suna elle eklemek için ayıklanmış bir .zip (yapılandırma anlık görüntüsü, kodlayıcı sondası, son istatistikler — gizli bilgiler, yollar ve adlar asla dahil edilmez) dışa aktarır. Hiçbir şey gönderilmez.
+diag-intro = Saklamak ya da elle paylaşmak için ayıklanmış bir .zip (yapılandırma anlık görüntüsü, kodlayıcı sondası, son istatistikler — gizli bilgiler, yollar ve adlar asla dahil edilmez) dışa aktarır. Hiçbir şey gönderilmez.
 diag-preview = İçeriği gör
 diag-hide-preview = Önizlemeyi gizle
 diag-export = .zip dışa aktar
@@ -2576,7 +2559,7 @@ menu-tools-panel = LAN paneli ve tally…
 menu-help-portal = Yardım portalı
 menu-help-website = Web sitesini ziyaret et
 menu-help-discord = Discord sunucusuna katıl
-menu-help-bug = Hata bildir…
+menu-help-diagnostics = Tanılamayı Dışa Aktar…
 menu-help-updates = Güncellemeleri denetle…
 menu-help-whats-new = Yenilikler
 menu-help-about = Hakkında…

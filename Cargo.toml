@@ -130,6 +130,15 @@ tar = "0.4"               # BtbN Linux archive (with lzma-rs for the xz layer) +
 lzma-rs = "0.3"           # pure-Rust xz decode (Linux archive only)
 bzip2 = "0.4"             # bzip2 decode (CEF .tar.bz2, multi-stream); libbz2 C is vendored + compiled (no system lib)
 
+# The bug report every Freally app shares (owner, 2026-10-01): the app's facts
+# signed with HMAC-SHA-256 and opened on the product's report page, and the
+# panic hook that keeps a crash for the next launch. Owned (not third-party);
+# consumed — never copied — at Freally MIDI Master's `shared-v7` tag, the same
+# pin Freally Flipcopy takes. ⛔ It sends nothing: it asks the OS to open the
+# page in the person's browser, where they decide. Capture decides when to
+# offer one (`src-tauri/src/bugreport.rs`).
+freally-report = { git = "https://github.com/MikesRuthless12/freally-midi-master", tag = "shared-v7", package = "freally-report" }
+
 [profile.release]
 opt-level = 3
 lto = "thin"

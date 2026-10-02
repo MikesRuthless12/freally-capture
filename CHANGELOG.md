@@ -15,6 +15,39 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
 
 ## [Unreleased]
 
+### Changed
+
+- **The app's identifier is now `com.freallyproducts.capture`,** the company's
+  domain reversed, like every Freally app. It used to be `com.freally.capture`.
+  - Your settings, profiles and collections are not affected: they never lived
+    under the identifier.
+  - The folders the old identifier left, such as the window's own storage with
+    the remote-guest ban list, move to the new name the first time the app
+    starts.
+  - On macOS, Screen Recording, Camera and Microphone permissions belong to the
+    identifier, so macOS asks for them once more.
+
+### Changed — bug reports go only through the report page
+
+- **A bug report starts only from an error the app made, or a crash** (owner, 2026-10-01). Beside
+  such an error — an encoder that would not start, a recording that could not be written or
+  finalized, a capture pipeline that broke, an export that failed, settings that could not be saved,
+  a worker that died — a small **Report** button opens Freally Capture's report page
+  (`freallyproducts.com/freally-capture/report/`) in the browser, with the facts (where the code
+  failed, the error and its message with the home folder as `~`, version, build, OS) signed with
+  HMAC-SHA-256 by the shared `freally-report` crate. The page shows them read-only; nothing is sent
+  until the person presses Send there. A refusal — no camera connected, a stream key the service
+  rejected, a full disk — offers nothing, and neither does anything before the EULA is accepted.
+- **A crash is offered on the next launch**: the panic is kept, and a banner in the studio offers
+  **Report** or **Dismiss**. The "stopped unexpectedly" box no longer promises a GitHub issue or an
+  email.
+- **Removed: the old reporter's sending paths** — the pre-filled GitHub issue, Gmail compose and
+  `mailto:` email. `open_external` is https-only now. *Help → Report a Bug…* is **Help → Export
+  Diagnostics…**: the same local, redacted diagnostics bundle, never sent anywhere. Local crash
+  texts (its "log") are kept to the newest five.
+- **Release builds carry the report key** only through `npm run release:build`, which reads it from
+  the owner's keys file and never prints it; every other build offers no report.
+
 ## [1.2.1] — 2026-08-20 (Operation_Optimization — audit, hardening & reachability)
 
 > **A full-codebase audit, and the fixes it turned up.** Every section of the app — all ~147k

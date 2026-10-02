@@ -1051,29 +1051,12 @@ pickershell-close = 关闭
 # =============================================================
 # dialogs
 
-# --- BugReport.tsx ---
-bugreport-title = 报告错误
-bugreport-intro = 报告是匿名且自愿的 — 不会自动发送任何内容。你会先审阅下方的确切文本，然后通过预填的 GitHub issue 或你的邮件应用提交。不含个人数据（你的主目录路径和用户名已隐去）；无需账户，无需服务器。
-bugreport-crash-notice = Freally Capture 在上一次运行中意外关闭 — 下方包含匿名的崩溃详情。报告它们有助于快速修复。
-bugreport-description-label = 发生时你在做什么？（可选）
-bugreport-description-placeholder = 例如：添加第二个摄像头时预览卡住了
-bugreport-include-crash = 包含上次运行的匿名崩溃详情
-bugreport-preview-label = 将确切发送的内容
-bugreport-open-github = 打开 GitHub issue
-bugreport-gmail-title = 在浏览器中打开 Gmail 的撰写窗口，并预先填好。未登录？Google 会先显示其登录界面。
-bugreport-compose-gmail = 在 Gmail 中撰写
-bugreport-email-title = 在此电脑默认使用的邮件应用（Outlook、Thunderbird、Mail…）中打开一封草稿
-bugreport-send-email = 发送邮件
-bugreport-copied = 已复制 ✓
-bugreport-copy-report = 复制报告
-bugreport-dismiss-crash = 忽略崩溃
-bugreport-copy-failed = 无法复制 — 请选中文本并手动复制
-# Composed report preview rendered into the <pre> block
-bugreport-preview-what-happened = 发生了什么
-bugreport-preview-no-description = （未提供描述）
-bugreport-preview-diagnostics = 匿名诊断（无个人数据）
-bugreport-preview-from = 来自：Freally Capture
-bugreport-preview-crash-excerpt = --- 崩溃摘录 ---
+# --- The bug report (owner, 2026-10-01): ReportButton.tsx, CrashBanner.tsx ---
+# Only beside an error the app made, or a crash; the report page opens in the browser.
+report-button = 报告
+report-crashed = Freally Capture 上次意外停止运行。
+report-dismiss = 忽略
+report-unavailable = 无法打开报告页面。
 
 
 # --- Updates.tsx ---
@@ -2021,7 +2004,7 @@ panic-slate-image-placeholder = 可选图片路径
 
 # CAP-M24 — redacted diagnostics bundle
 diag-title = 诊断包
-diag-intro = 导出一个已脱敏的 .zip（配置快照、编码器探测、近期统计 — 绝不包含密钥、路径和名称），供手动附加到 GitHub issue。不会向任何地方发送。
+diag-intro = 导出一个已脱敏的 .zip（配置快照、编码器探测、近期统计 — 绝不包含密钥、路径和名称），可自行保存或手动分享。不会向任何地方发送。
 diag-preview = 查看内容
 diag-hide-preview = 隐藏预览
 diag-export = 导出 .zip
@@ -2559,7 +2542,7 @@ menu-tools-panel = 局域网面板与 Tally…
 menu-help-portal = 帮助门户
 menu-help-website = 访问网站
 menu-help-discord = 加入 Discord 服务器
-menu-help-bug = 报告错误…
+menu-help-diagnostics = 导出诊断信息…
 menu-help-updates = 检查更新…
 menu-help-whats-new = 更新内容
 menu-help-about = 关于…

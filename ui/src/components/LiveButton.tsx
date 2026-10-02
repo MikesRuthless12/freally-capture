@@ -12,6 +12,7 @@ import {
 import { onStream } from "../api/events";
 import type { Settings, StreamStatus } from "../api/types";
 import { PreflightDialog } from "../panels/PreflightDialog";
+import { ReportButton } from "./ReportButton";
 import { useT } from "../i18n/t";
 import { formatHms } from "../lib/time";
 
@@ -246,6 +247,7 @@ export function LiveButton({
       {shownError && (
         <p role="alert" className="m-0 text-[11px] leading-snug break-words text-red-300">
           {shownError}
+          <ReportButton message={shownError} />
         </p>
       )}
       {preflight && (

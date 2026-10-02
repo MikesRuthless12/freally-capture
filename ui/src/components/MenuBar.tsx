@@ -540,9 +540,9 @@ export function MenuBar({
           sep,
           {
             kind: "item",
-            id: "bug",
-            label: t("menu-help-bug"),
-            onSelect: () => onOpenControls("bug"),
+            id: "diagnostics",
+            label: t("menu-help-diagnostics"),
+            onSelect: () => onOpenControls("diagnostics"),
           },
           {
             kind: "item",

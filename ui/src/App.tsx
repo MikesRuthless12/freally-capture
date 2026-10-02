@@ -66,6 +66,7 @@ import type {
 import { kindHasAudio } from "./api/types";
 import { AudioFiltersDialog } from "./components/AudioFiltersDialog";
 import { CommandPalette } from "./components/CommandPalette";
+import { CrashBanner } from "./components/CrashBanner";
 import { EditTransformDialog } from "./components/EditTransformDialog";
 import { FeaturedChatDialog } from "./components/FeaturedChatDialog";
 import { MenuBar, type AppMenuDialog } from "./components/MenuBar";
@@ -1101,6 +1102,9 @@ export default function App() {
       {dialog?.kind === "missingFiles" && <MissingFilesDialog onClose={() => setDialog(null)} />}
       {quitGuard && <QuitGuardDialog pending={quitGuard} onClose={() => setQuitGuard(null)} />}
       {studio?.panic && <PanicBanner />}
+      {/* The crash kept from the last run (keyed builds only) — inside the
+          studio, so never over the EULA gate. */}
+      <CrashBanner />
       {salvagePaths && <SalvageDialog paths={salvagePaths} onClose={() => setSalvagePaths(null)} />}
       {stillToast && (
         <div

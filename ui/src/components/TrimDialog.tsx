@@ -5,6 +5,7 @@ import type { RecordingFile, TrimInfo } from "../api/types";
 import { useT } from "../i18n/t";
 import { formatTimecode, landsOnKeyframe, nearestKeyframe, stepFrames } from "../lib/trim";
 import { PickerShell } from "./PickerShell";
+import { ReportButton } from "./ReportButton";
 
 const stepButton =
   "rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-havoc-muted transition-colors enabled:hover:border-havoc-accent/50 enabled:hover:text-havoc-text disabled:opacity-50";
@@ -213,6 +214,7 @@ export function TrimDialog({
         {error && (
           <p role="alert" className="m-0 text-[11px] break-words text-red-300">
             {error}
+            <ReportButton message={error} />
           </p>
         )}
       </div>

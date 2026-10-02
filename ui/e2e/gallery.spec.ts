@@ -62,7 +62,7 @@ const MENU_DIALOGS: Array<[string, RegExp, RegExp]> = [
   ["17-docks", /^Docks$/, /Browser Docks…/],
   ["18-remote", /^Tools$/, /Remote Control API…/],
   ["19-profiles", /^Profile$/, /Manage Profiles…/],
-  ["20-bug-report", /^Help$/, /Report a Bug…/],
+  ["20-diagnostics", /^Help$/, /Export Diagnostics…/],
   ["21-updates", /^Help$/, /Check for Updates…/],
 ];
 
