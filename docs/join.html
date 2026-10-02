@@ -1,169 +1,105 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
     <title>Join a Freally Capture session</title>
     <meta
       name="description"
-      content="Join a Freally Capture remote-guest session from your browser — no install. Your camera and microphone go peer-to-peer to the host; this page uploads nothing."
+      content="Join a Freally Capture remote-guest session from your browser, with nothing to install. Your camera and microphone go peer to peer to the host."
     />
     <link rel="icon" href="favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
-    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+    <link rel="icon" href="favicon-192.png" type="image/png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="styles.css" />
     <!-- PeerJS 1.5.5 (MIT) — vendored, no CDN (see THIRD-PARTY-NOTICES.md). -->
     <script src="vendor/peerjs.min.js"></script>
-    <style>
-      .join-wrap {
-        max-width: 560px;
-        margin: 0 auto;
-        padding: 24px 16px 48px;
-      }
-      .join-card {
-        background: var(--panel);
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 18px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .join-status {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.95rem;
-        min-height: 1.4em;
-      }
-      .join-videos {
-        display: none;
-        flex-direction: column;
-        gap: 10px;
-      }
-      .join-videos video {
-        width: 100%;
-        border-radius: 10px;
-        background: #000;
-        border: 1px solid var(--border);
-      }
-      .join-videos .vid-label {
-        margin: 2px 0 0;
-        color: var(--muted);
-        font-size: 0.8rem;
-      }
-      .join-buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-      .join-btn {
-        appearance: none;
-        border: 1px solid var(--accent);
-        background: rgba(110, 168, 254, 0.15);
-        color: var(--text);
-        border-radius: 10px;
-        padding: 12px 18px;
-        font-size: 1rem;
-        font-weight: 600;
-        cursor: pointer;
-      }
-      .join-btn:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      .join-btn.secondary {
-        border-color: var(--border);
-        background: transparent;
-        color: var(--muted);
-      }
-      .join-btn.muted-locked {
-        border-color: var(--live);
-        color: var(--live);
-      }
-      .join-btn.muted-self {
-        border-color: #eab308;
-        color: #eab308;
-      }
-      .join-fine {
-        margin: 0;
-        color: var(--muted);
-        font-size: 0.8rem;
-        line-height: 1.5;
-      }
-      .hero.compact {
-        padding: 40px 20px 12px;
-      }
-      .hero.compact .logo {
-        width: 64px;
-        height: 64px;
-      }
-      .hero.compact h1 {
-        font-size: clamp(1.6rem, 5vw, 2.2rem);
-      }
-    </style>
   </head>
   <body>
-    <header class="hero compact">
-      <img class="logo" src="freally-icon.png" alt="Freally Capture icon" width="288" height="288" />
-      <h1>Join as a remote guest</h1>
+    <a class="skip" href="#main" data-i18n="nav.skip">Skip to the content</a>
+
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="wordmark" href="index.html">
+          <img src="capture-icon.png" alt="" width="28" height="28" />
+          <span>Freally Capture</span>
+        </a>
+        <nav class="site-nav" aria-label="Site" data-i18n-attr="aria-label:nav.site">
+          <a href="index.html" data-i18n="nav.home">Home</a>
+          <a href="features.html" data-i18n="nav.features">Features</a>
+          <a href="documentation.html" data-i18n="nav.documentation">Documentation</a>
+          <a href="changelog.html" data-i18n="nav.changelog">Changelog</a>
+          <select class="locale" aria-label="Language" data-i18n-attr="aria-label:nav.language">
+          </select>
+        </nav>
+      </div>
     </header>
 
-    <main class="join-wrap">
+    <!--
+      ⛔ The guest's end of a Freally Capture remote-guest session (TASK-R3): the
+      page the app's invite QR opens on a phone. It is a working page, not a
+      brochure — `ui/src/remote/invite.ts` (WEB_JOIN_BASE) points here — so it
+      kept its protocol when it took the site's design and its 18 languages.
+    -->
+    <main id="main" class="join">
+      <section class="hero">
+        <img class="mark" src="capture-icon.png" alt="" width="96" height="96" />
+        <h1 data-i18n="join.title">Join as a remote guest</h1>
+      </section>
+
       <div class="join-card">
-        <p class="join-status" id="status">Checking your invite…</p>
+        <p class="join-status" id="status" aria-live="polite">Checking your invite…</p>
         <div class="join-buttons">
-          <button type="button" class="join-btn" id="joinBtn" disabled>
-            Join with camera + mic
+          <button type="button" class="join-btn" id="joinBtn" disabled data-i18n="join.button.join">
+            Join with camera and mic
           </button>
           <button type="button" class="join-btn" id="muteBtn" hidden>Mute my mic</button>
-          <button type="button" class="join-btn secondary" id="shareBtn" hidden>
-            Share my screen
+          <button type="button" class="join-btn secondary" id="shareBtn" hidden>Share my screen</button>
+          <button type="button" class="join-btn secondary" id="leaveBtn" hidden data-i18n="join.button.leave">
+            Leave
           </button>
-          <button type="button" class="join-btn secondary" id="leaveBtn" hidden>Leave</button>
         </div>
-        <div
-          id="greenBanner"
-          hidden
-          style="margin: 0.75rem 0; padding: 0.6rem 0.9rem; border-radius: 0.6rem; border: 1px solid #d9a441; background: rgba(217, 164, 65, 0.12); color: #f2cd82; font-size: 0.9rem"
-        >
-          You're in the <strong>green room</strong> — the host is checking your camera and mic.
-          You'll go on air shortly.
-        </div>
-        <div
-          id="cueBanner"
-          hidden
-          style="margin: 0.75rem 0; padding: 0.7rem 0.9rem; border-radius: 0.6rem; border: 1px solid #4a9eff; background: rgba(74, 158, 255, 0.15); color: #eaf2ff; font-size: 1.05rem; font-weight: 600; display: flex; align-items: center; gap: 0.6rem"
-        >
-          <span style="font-size: 0.7rem; letter-spacing: 0.15em; color: #4a9eff">CUE</span>
-          <span id="cueText" style="flex: 1"></span>
-          <span id="cueCountdown" style="font-variant-numeric: tabular-nums; font-size: 1.4rem; color: #4a9eff"></span>
+        <p class="join-banner" id="greenBanner" hidden data-i18n="join.greenRoom">
+          You're in the green room — the host is checking your camera and mic. You'll go on air shortly.
+        </p>
+        <div class="join-banner join-cue" id="cueBanner" hidden>
+          <span class="join-cue__tag" data-i18n="join.cue">CUE</span>
+          <span class="join-cue__text" id="cueText"></span>
+          <span class="join-cue__count" id="cueCountdown"></span>
         </div>
         <div class="join-videos" id="videos">
           <div>
             <video id="selfView" autoplay muted playsinline></video>
-            <p class="vid-label">You — this is what the host receives.</p>
+            <p data-i18n="join.selfLabel">You — this is what the host receives.</p>
           </div>
           <div id="hostShareWrap" hidden>
             <video id="hostView" autoplay playsinline></video>
-            <p class="vid-label">The host is sharing their view.</p>
+            <p data-i18n="join.hostSharing">The host is sharing their view.</p>
           </div>
         </div>
-        <p class="join-fine">
-          Nothing connects until you tap Join. Your camera and microphone travel
-          <strong>directly to the host, peer-to-peer over WebRTC, encrypted in transit</strong> —
-          this page runs entirely in your browser and uploads nothing anywhere. The host can hear,
-          seat, mute, or remove you; you are part of whatever they record or stream.
-          <span id="appLinkWrap" hidden>
-            Have Freally Capture installed? <a id="appLink" href="#">Open this invite in the app
-            instead</a> — it runs natively there, no browser needed.
-          </span>
+        <p class="join-fine" data-i18n="join.fine">
+          Nothing connects until you tap Join. Your camera and microphone travel directly to the host, peer to peer over WebRTC and encrypted in transit; only the connection handshake crosses a public signalling service. This page runs in your browser and uploads nothing else. The host can hear, seat, mute or remove you, and you are part of whatever they record or stream.
+        </p>
+        <p class="join-fine" id="appLinkWrap" hidden>
+          <span data-i18n="join.appPrompt">Have Freally Capture installed?</span>
+          <a id="appLink" href="#" data-i18n="join.appLink">Open this invite in the app instead</a>
         </p>
       </div>
     </main>
 
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p data-i18n="footer.licence">
+          Proprietary — All Rights Reserved. © Mike Weaver. Free to use today; future versions may be sold. Not open source.
+        </p>
+        <p data-i18n="footer.yours">
+          What you record and stream is yours, and so is the responsibility for it. Freally Capture's author never receives, stores or relays any of it.
+        </p>
+      </div>
+    </footer>
+
+    <script src="site.js"></script>
     <script>
       "use strict";
       // The guest end of a Freally Capture remote-guests session, in the
@@ -176,6 +112,10 @@
       //   * auto-rejoin with capped exponential backoff on an unexplained drop
       // Invite tokens are base64url JSON {v:1, p:<host peer id>, exp:<ms>} —
       // mirrors ui/src/remote/invite.ts (kept in sync BY HAND; bump both).
+      //
+      // ⛔ Every string this script writes goes through T(key, English): the
+      // English is the source of truth (scripts/site.test.mjs holds
+      // docs/i18n/en.json to it), and site.js returns the reader's language.
 
       const $ = (id) => document.getElementById(id);
       const statusEl = $("status");
@@ -184,8 +124,19 @@
       const shareBtn = $("shareBtn");
       const leaveBtn = $("leaveBtn");
 
-      function setStatus(text) {
-        statusEl.textContent = text;
+      function T(key, english, values) {
+        if (typeof window.CAPTURE_T === "function") return window.CAPTURE_T(key, english, values);
+        return english.replace(/\{\{(\w+)\}\}/g, (whole, name) =>
+          values && name in values ? String(values[name]) : whole,
+        );
+      }
+
+      // The status line remembers what it says, so a change of language
+      // repaints it in the new one.
+      let lastStatus = () => T("join.status.checking", "Checking your invite…");
+      function say(render) {
+        lastStatus = render;
+        statusEl.textContent = render();
       }
 
       // ---- Green room (CAP-N54) + cues (CAP-N55) --------------------------
@@ -205,7 +156,7 @@
         const tick = () => {
           if (typeof seconds === "number") {
             const left = Math.max(0, Math.ceil(seconds - (Date.now() - start) / 1000));
-            countEl.textContent = left + "s";
+            countEl.textContent = T("join.seconds", "{{n}} s", { n: left });
           } else {
             countEl.textContent = "";
           }
@@ -220,8 +171,12 @@
       }
 
       // ---- Invite parsing (mirrors invite.ts) ------------------------------
+      // ⛔ `#` as well as `?`/`&`: the app's web-join link carries the token in
+      // the FRAGMENT (`join.html#token=…`, invite.ts `webJoinLink`), so it
+      // never reaches a server log. Matching only `?`/`&` read no token from
+      // a fragment, and every scanned QR said "No invite in this link".
       function parseToken(input) {
-        const match = (input || "").match(/[?&]token=([^&\s]+)/);
+        const match = (input || "").match(/[?&#]token=([^&\s]+)/);
         if (match) return decodeURIComponent(match[1]);
         return null;
       }
@@ -247,12 +202,11 @@
         return { ok: true, peerId: payload.p, exp: payload.exp };
       }
 
-      const token = parseToken(window.location.search) || parseToken(window.location.hash);
+      const token = parseToken(window.location.hash) || parseToken(window.location.search);
 
       // Offer the native deep link for anyone who has the app installed — so a
       // machine that scanned the QR (or opened this URL) isn't forced through
-      // the browser guest. The QR targets this page for phone guests; this
-      // link bounces app users back to freally://, keeping the old behavior.
+      // the browser guest.
       if (token) {
         const appLink = $("appLink");
         appLink.href = "freally://join?token=" + encodeURIComponent(token);
@@ -274,39 +228,56 @@
       function describeInvite() {
         const invite = inviteNow();
         if (invite.ok) {
-          const minutes = Math.max(1, Math.round((invite.exp - Date.now()) / 60000));
-          setStatus(
-            "You're invited. The invite is valid for about " +
-              (minutes >= 60 ? Math.round(minutes / 60) + "h" : minutes + " min") +
-              " — tap Join when you're ready.",
-          );
+          say(() => {
+            const minutes = Math.max(1, Math.round((invite.exp - Date.now()) / 60000));
+            const time =
+              minutes >= 60
+                ? T("join.hours", "{{n}} h", { n: Math.round(minutes / 60) })
+                : T("join.minutes", "{{n}} min", { n: minutes });
+            return T(
+              "join.status.invited",
+              "You're invited. The invite is valid for about {{time}} — tap Join when you're ready.",
+              { time },
+            );
+          });
           joinBtn.disabled = false;
         } else if (invite.reason === "expired") {
-          setStatus("This invite has expired — ask the host for a new link.");
+          say(() => T("join.status.expired", "This invite has expired — ask the host for a new link."));
           joinBtn.disabled = true;
         } else if (invite.reason === "missing") {
-          setStatus("No invite in this link — open the exact link or QR the host shared.");
+          say(() =>
+            T("join.status.missing", "No invite in this link — open the exact link or QR code the host shared."),
+          );
           joinBtn.disabled = true;
         } else {
-          setStatus("This invite looks damaged — ask the host to re-share the link.");
+          say(() =>
+            T("join.status.damaged", "This invite looks damaged — ask the host to share the link again."),
+          );
           joinBtn.disabled = true;
         }
       }
 
       function renderMute() {
         if (hostGate) {
-          muteBtn.textContent = "Muted by the host";
+          muteBtn.textContent = T("join.button.mutedByHost", "Muted by the host");
           muteBtn.className = "join-btn muted-locked";
           muteBtn.disabled = true;
         } else if (selfGate) {
-          muteBtn.textContent = "Unmute my mic";
+          muteBtn.textContent = T("join.button.unmute", "Unmute my mic");
           muteBtn.className = "join-btn muted-self";
           muteBtn.disabled = false;
         } else {
-          muteBtn.textContent = "Mute my mic";
+          muteBtn.textContent = T("join.button.mute", "Mute my mic");
           muteBtn.className = "join-btn";
           muteBtn.disabled = false;
         }
+      }
+
+      function renderShare() {
+        shareBtn.textContent =
+          live && live.screenStream
+            ? T("join.button.stopShare", "Stop sharing")
+            : T("join.button.share", "Share my screen");
       }
 
       function teardown() {
@@ -326,9 +297,8 @@
         muteBtn.hidden = true;
         shareBtn.hidden = true;
         // Reset the share label — teardown stopped any share via track.stop(),
-        // which does NOT fire the track's `ended` handler, so the button would
-        // otherwise reappear reading "Stop sharing" with no share behind it.
-        shareBtn.textContent = "Share my screen";
+        // which does NOT fire the track's `ended` handler.
+        renderShare();
         leaveBtn.hidden = true;
         joinBtn.hidden = false;
       }
@@ -345,21 +315,22 @@
         if (attempt > REJOIN_MAX_ATTEMPTS || !inviteNow().ok) {
           rejoin = null;
           teardown();
-          setStatus(
-            "Couldn't reconnect — reload this page while your invite is still valid to rejoin.",
+          say(() =>
+            T(
+              "join.status.noReconnect",
+              "Couldn't reconnect — reload this page while your invite is still valid to rejoin.",
+            ),
           );
           describeInvite();
           return;
         }
         const delaySec = Math.min(Math.pow(2, attempt), 30);
-        setStatus(
-          "Connection lost — reconnecting in " +
-            delaySec +
-            "s (attempt " +
-            attempt +
-            "/" +
-            REJOIN_MAX_ATTEMPTS +
-            ")…",
+        say(() =>
+          T(
+            "join.status.reconnecting",
+            "Connection lost — reconnecting in {{seconds}} s (attempt {{attempt}} of {{max}})…",
+            { seconds: delaySec, attempt, max: REJOIN_MAX_ATTEMPTS },
+          ),
         );
         rejoin = {
           attempt,
@@ -378,14 +349,12 @@
         }
         const carried = rejoining ? rejoin : null;
         // Preserve the guest's own mute choice across an auto-rejoin — a
-        // connection blip must NOT silently re-open a mic the guest muted
-        // (a hot mic into the host's stream/recording). A fresh, explicit
-        // Join (rejoining === false) starts unmuted.
+        // connection blip must NOT silently re-open a mic the guest muted.
         const keepSelfMuted = rejoining ? selfGate : false;
         teardown();
         rejoin = carried;
         joinBtn.disabled = true;
-        setStatus("Requesting your camera + microphone…");
+        say(() => T("join.status.requesting", "Requesting your camera and microphone…"));
         let camStream;
         try {
           camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
@@ -395,7 +364,13 @@
             return;
           }
           joinBtn.disabled = false;
-          setStatus("Camera/mic blocked: " + err + " — allow access and tap Join again.");
+          say(() =>
+            T(
+              "join.status.blocked",
+              "Camera or microphone blocked: {{error}} — allow access and tap Join again.",
+              { error: String(err) },
+            ),
+          );
           return;
         }
 
@@ -408,6 +383,7 @@
         muteBtn.hidden = false;
         leaveBtn.hidden = false;
         if (navigator.mediaDevices.getDisplayMedia) shareBtn.hidden = false;
+        renderShare();
         $("videos").style.display = "flex";
         $("selfView").srcObject = camStream;
         // Re-apply the carried-over self-mute to the new mic track at the
@@ -417,7 +393,11 @@
         const micTrack = camStream.getAudioTracks()[0];
         if (micTrack) micTrack.enabled = !selfGate;
         renderMute();
-        if (selfGate) setStatus("Reconnected — your mic stays muted (you muted it).");
+        if (selfGate) {
+          say(() =>
+            T("join.status.reconnectedMuted", "Reconnected — your mic stays muted (you muted it)."),
+          );
+        }
 
         // The host may share their view back — accept media only from them.
         peer.on("call", (call) => {
@@ -429,7 +409,7 @@
           call.on("stream", (hostStream) => {
             $("hostShareWrap").hidden = false;
             $("hostView").srcObject = hostStream;
-            setStatus("The host is sharing their view.");
+            say(() => T("join.hostSharing", "The host is sharing their view."));
           });
           call.on("close", () => {
             $("hostShareWrap").hidden = true;
@@ -438,7 +418,7 @@
         });
 
         peer.on("open", () => {
-          setStatus("Calling the host…");
+          say(() => T("join.status.calling", "Calling the host…"));
           const conn = peer.connect(hostId);
           session.conn = conn;
           conn.on("open", () => {
@@ -450,7 +430,11 @@
             if (msg.t === "host") {
               hostGate = !!msg.muted;
               renderMute();
-              setStatus(hostGate ? "The host muted you." : "The host unmuted you.");
+              say(() =>
+                hostGate
+                  ? T("join.status.hostMuted", "The host muted you.")
+                  : T("join.status.hostUnmuted", "The host unmuted you."),
+              );
             } else if (msg.t === "cue") {
               showCue(msg.text, typeof msg.seconds === "number" ? msg.seconds : null);
             } else if (msg.t === "greenRoom") {
@@ -462,14 +446,18 @@
           conn.on("close", () => {
             if (live !== session) return; // an intentional Leave already handled it
             if (session.byeReason) {
-              const why =
-                session.byeReason === "removed"
-                  ? "The host removed you — the link still works if you're invited back."
-                  : session.byeReason === "banned"
-                    ? "The host removed you from this session."
-                    : "The host ended the session.";
+              const reason = session.byeReason;
               teardown();
-              setStatus(why);
+              say(() =>
+                reason === "removed"
+                  ? T(
+                      "join.status.removed",
+                      "The host removed you — the link still works if you're invited back.",
+                    )
+                  : reason === "banned"
+                    ? T("join.status.banned", "The host removed you from this session.")
+                    : T("join.status.ended", "The host ended the session."),
+              );
               describeInvite();
               return;
             }
@@ -491,20 +479,32 @@
             el.srcObject = hostStream;
             el.play().catch(() => {});
           });
-          call.on("error", (err) => setStatus("Call error: " + err.type));
+          call.on("error", (err) =>
+            say(() => T("join.status.callError", "Call error: {{error}}", { error: err.type })),
+          );
           call.on("iceStateChanged", (ice) => {
             if (ice === "failed") {
-              setStatus(
-                "Direct P2P failed — both sides are behind strict NATs. The host can configure a TURN relay in their Remote dialog.",
+              say(() =>
+                T(
+                  "join.status.iceFailed",
+                  "The direct connection failed — both sides are behind strict NATs. The host can set up a TURN relay in their Remote dialog.",
+                ),
               );
             } else if (ice === "disconnected") {
-              setStatus("Connection unstable — trying to recover…");
+              say(() => T("join.status.unstable", "Connection unstable — trying to recover…"));
             }
           });
-          setStatus("Connected — sharing your camera + mic. Keep this page open.");
+          say(() =>
+            T("join.status.connected", "Connected — sharing your camera and mic. Keep this page open."),
+          );
         });
         peer.on("disconnected", () => {
-          setStatus("Signaling lost — reconnecting (media keeps flowing)…");
+          say(() =>
+            T(
+              "join.status.signallingLost",
+              "Signalling lost — reconnecting (your picture and sound keep flowing)…",
+            ),
+          );
           peer.reconnect();
         });
         peer.on("error", (err) => {
@@ -513,10 +513,10 @@
             scheduleRejoin();
             return;
           }
-          setStatus(
+          say(() =>
             err.type === "peer-unavailable"
-              ? "The host isn't reachable — are they still hosting?"
-              : "Connection error: " + err.type,
+              ? T("join.status.hostUnreachable", "The host isn't reachable — are they still hosting?")
+              : T("join.status.connectionError", "Connection error: {{error}}", { error: err.type }),
           );
         });
       }
@@ -543,14 +543,14 @@
           live.screenStream = null;
           if (live.screenCall) live.screenCall.close();
           live.screenCall = null;
-          shareBtn.textContent = "Share my screen";
+          renderShare();
           return;
         }
         let screen;
         try {
           screen = await navigator.mediaDevices.getDisplayMedia({ video: true });
         } catch (err) {
-          setStatus("Screen share blocked: " + err);
+          say(() => T("join.status.shareBlocked", "Screen share blocked: {{error}}", { error: String(err) }));
           return;
         }
         const invite = inviteNow();
@@ -564,20 +564,27 @@
               live.screenStream = null;
               live.screenCall = null;
             }
-            shareBtn.textContent = "Share my screen";
+            renderShare();
           });
         live.screenCall = live.peer.call(invite.peerId, screen, {
           metadata: { kind: "screen" },
         });
-        shareBtn.textContent = "Stop sharing";
-        setStatus("Sharing your screen into the session.");
+        renderShare();
+        say(() => T("join.status.sharing", "Sharing your screen into the session."));
       });
 
       leaveBtn.addEventListener("click", () => {
         cancelRejoin();
         teardown();
-        setStatus("You left the session.");
+        say(() => T("join.status.left", "You left the session."));
         describeInvite();
+      });
+
+      // A change of language repaints everything this script wrote.
+      document.addEventListener("capture:locale", () => {
+        statusEl.textContent = lastStatus();
+        renderMute();
+        renderShare();
       });
 
       describeInvite();

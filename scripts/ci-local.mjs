@@ -8,6 +8,7 @@
 //         cargo-audit when installed)
 //   UI:   prettier (format:check) · eslint · i18n:lint · theme:lint · vitest
 //         (test:ui) · build (tsc --noEmit && vite build) · Playwright e2e
+//   Site: site:check · check:downloads · test:site (the docs site, Node only)
 //   Tauri: debug compile smoke  (npm run tauri -- build --debug --no-bundle)
 //
 // Speed: the Rust lane and the UI lane share no toolchain and no build lock, so
@@ -125,6 +126,12 @@ if (!rustOnly && hasUi) {
     { name: "ui: lint", cmd: "npm run lint", cwd: repoRoot },
     { name: "ui: i18n:lint", cmd: "npm run i18n:lint", cwd: repoRoot },
     { name: "ui: theme:lint", cmd: "npm run theme:lint", cwd: repoRoot },
+    // The docs site (docs/): its generated parts are current, it offers no
+    // download anywhere, and its own gate (links, dark only, 18 languages).
+    // Node only — no install, no build.
+    { name: "site: check", cmd: "npm run site:check", cwd: repoRoot },
+    { name: "site: no downloads", cmd: "npm run check:downloads", cwd: repoRoot },
+    { name: "site: test", cmd: "npm run test:site", cwd: repoRoot },
   );
   // build runs `tsc --noEmit` first, so there's no separate typecheck (as in CI).
   uiSeqSteps.push(

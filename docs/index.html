@@ -1,476 +1,324 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Freally Capture — Releases &amp; Updates</title>
+    <meta name="color-scheme" content="dark" />
+    <title>Freally Capture — record and stream like a studio</title>
     <meta
       name="description"
-      content="Freally Capture — a local-first, cross-platform live-streaming &amp; recording studio (OBS-class). Scenes, a GPU compositor, multistream, virtual camera, replay buffer — one clean app, no accounts, no cloud."
+      content="A live-streaming and recording studio for Windows, macOS and Linux: scenes on the GPU, multi-track recording, multistream straight from your machine. No accounts, no telemetry, no AI. Free today; future versions may be sold."
     />
     <link rel="icon" href="favicon.ico" sizes="any" />
-    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
-    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png" />
+    <link rel="icon" href="favicon-192.png" type="image/png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="hero">
-      <img class="logo" src="freally-icon.png" alt="Freally Capture icon" width="288" height="288" />
-      <h1>Freally Capture</h1>
-      <p class="tagline">Record and stream like a studio — scenes, sources, multistream, one clean app.</p>
-      <p class="sub">
-        A local-first, cross-platform live-streaming &amp; recording studio (OBS-class): a real-time GPU
-        scene compositor, multi-track recording, and multistream to every platform at once — entirely on
-        your machine. No accounts, no telemetry, no cloud.
-      </p>
-      <!--
-        Real download counts, straight from GitHub's release API (each asset's
-        download_count increments server-side on every actual download). Per OS,
-        auto-updating, no server needed. Hidden if the API is unreachable or
-        rate-limited — we show real numbers or none, never a placeholder.
-      -->
-      <div class="dl-stats" id="dl-stats" hidden aria-live="polite">
-        <span class="dl-stats-total"><strong id="dl-total">—</strong>&nbsp;downloads</span>
-        <span class="dl-stats-os">Windows <b id="dl-win">—</b></span>
-        <span class="dl-stats-os">macOS <b id="dl-mac">—</b></span>
-        <span class="dl-stats-os">Linux <b id="dl-linux">—</b></span>
+    <a class="skip" href="#main" data-i18n="nav.skip">Skip to the content</a>
+
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="wordmark" href="index.html">
+          <img src="capture-icon.png" alt="" width="28" height="28" />
+          <span>Freally Capture</span>
+        </a>
+        <nav class="site-nav" aria-label="Site" data-i18n-attr="aria-label:nav.site">
+          <a href="index.html" data-i18n="nav.home">Home</a>
+          <a href="features.html" data-i18n="nav.features">Features</a>
+          <a href="documentation.html" data-i18n="nav.documentation">Documentation</a>
+          <a href="changelog.html" data-i18n="nav.changelog">Changelog</a>
+          <select class="locale" aria-label="Language" data-i18n-attr="aria-label:nav.language">
+            <!-- ⚠ Filled by site.js: English first, the other seventeen alphabetically. -->
+          </select>
+        </nav>
       </div>
     </header>
 
-    <main>
-      <!-- Feature highlights -->
-      <section class="features-grid" aria-label="Feature highlights">
-        <div class="feature">
-          <span class="ic" aria-hidden="true">🎬</span>
-          <h3>Owned GPU compositor</h3>
-          <p>Build scenes from sources — display, window, webcam, browser, media — and compose them live on the GPU (wgpu) with per-source filters and transitions.</p>
-        </div>
-        <div class="feature">
-          <span class="ic" aria-hidden="true">📡</span>
-          <h3>Multistream, direct</h3>
-          <p>Go live to Twitch, YouTube, Kick and more — several at once — over RTMP/RTMPS/SRT/WHIP, straight from your machine. No restream server, completely free.</p>
-        </div>
-        <div class="feature">
-          <span class="ic" aria-hidden="true">⏺️</span>
-          <h3>Multi-track recording</h3>
-          <p>Record with your GPU's hardware encoder (NVENC/Quick Sync/AMF/VAAPI/VideoToolbox) — or the owned lossless freally-video codec — on up to 6 audio tracks.</p>
-        </div>
-        <div class="feature">
-          <span class="ic" aria-hidden="true">📷</span>
-          <h3>Virtual camera</h3>
-          <p>Turn your produced scene into a webcam for Zoom, Meet, or Discord — all on-device.</p>
-        </div>
-        <div class="feature">
-          <span class="ic" aria-hidden="true">⏪</span>
-          <h3>Replay buffer</h3>
-          <p>Keep a rolling buffer and save the last N seconds with a hotkey — cross-vendor, on the owned codec, without interrupting your stream.</p>
-        </div>
-        <div class="feature">
-          <span class="ic" aria-hidden="true">🔒</span>
-          <h3>Local-first, no account</h3>
-          <p>No login, no telemetry, no cloud. The only thing that leaves your machine is the stream you chose to send. First-class on Windows, macOS &amp; Linux.</p>
+    <main id="main">
+      <section class="hero">
+        <img class="mark" src="capture-icon.png" alt="" width="96" height="96" />
+        <h1>Freally Capture</h1>
+        <p class="tagline" data-i18n="hero.tagline">
+          Record and stream like a studio — scenes, sources, multistream, one clean app.
+        </p>
+        <p class="sub" data-i18n="hero.sub">
+          A live-streaming and recording studio for Windows, macOS and Linux. No accounts, no telemetry and no cloud service of ours: your stream goes straight to the platforms you choose.
+        </p>
+        <p class="sub" data-i18n="notice.price">
+          Freally Capture is free today, but it might not be free forever: future versions may be sold.
+        </p>
+        <ul class="chips">
+          <li data-i18n="hero.chipDesktop">Desktop app</li>
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li>RTMP</li>
+          <li>SRT</li>
+          <li>WHIP</li>
+        </ul>
+        <p class="sub">
+          <strong data-i18n="hero.noDownloads">Version 1.2.1 is the current release. There are no downloads on this site, and the source code is private.</strong>
+        </p>
+      </section>
+
+      <section id="what">
+        <h2 data-i18n="what.title">What it is</h2>
+        <p data-i18n="what.p1">
+          Going live usually takes one app to capture, another to mix the sound, a service to send the stream to several platforms, and an account with each of them.
+        </p>
+        <p data-i18n="what.p2">
+          Freally Capture is one studio on your own computer. Build a scene from your screen, windows, cameras, media and overlays; compose it on the graphics card; record it on up to six audio tracks; and stream it to several platforms at once, straight from your machine with no relay in between.
+        </p>
+        <p data-i18n="what.p3">
+          It needs no account and sends no telemetry. What leaves your computer is the stream you chose to send, plus the few connections you switch on yourself — each listed plainly in the documentation.
+        </p>
+      </section>
+
+      <section id="features">
+        <h2 data-i18n="features.title">What is in it</h2>
+        <div class="grid">
+          <article class="card">
+            <h3 data-i18n="features.scenes.title">Scenes on the GPU</h3>
+            <p data-i18n="features.scenes.body">
+              Build scenes from displays, windows, games, cameras, web pages, media, images and text, and compose them live on the graphics card with filters and transitions.
+            </p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="features.multistream.title">Multistream, direct</h3>
+            <p data-i18n="features.multistream.body">
+              Go live on Twitch, YouTube, Kick, Facebook, Trovo or any server of your own — several at once — over RTMP, RTMPS, SRT or WHIP, straight from your machine.
+            </p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="features.record.title">Multi-track recording</h3>
+            <p data-i18n="features.record.body">
+              Record with your graphics card's hardware encoder or losslessly in Capture's own format, on up to six audio tracks, with splitting, chapter markers and crash-safe files.
+            </p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="features.audio.title">A broadcast mixer</h3>
+            <p data-i18n="features.audio.body">
+              Every source on its own strip, with noise suppression, a gate, a compressor, EQ and loudness metering — all classic signal processing, with no AI anywhere.
+            </p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="features.safety.title">Studio Mode and safety</h3>
+            <p data-i18n="features.safety.body">
+              Stage changes in the preview before they go live, check everything with a pre-flight, and keep alarms, encoder failover and a panic button ready.
+            </p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="features.guests.title">Remote guests</h3>
+            <p data-i18n="features.guests.body">
+              Invite up to eight guests with a link. They join from a web browser, and their camera and microphone come straight to you, peer to peer.
+            </p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="features.deep.title">Virtual camera, browser source, game capture</h3>
+            <p data-i18n="features.deep.body">
+              Your program as a webcam for video calls, any web page as a source, and exclusive-fullscreen games — Windows first, with every gap stated.
+            </p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="features.free.title">Free today, local, no AI</h3>
+            <p data-i18n="features.free.body">
+              No paid tier, no account, no telemetry and no model. Your scenes, recordings and stream keys stay on your computer.
+            </p>
+          </article>
         </div>
       </section>
 
-      <!-- Current status / latest -->
-      <article class="release latest">
-        <div class="release-head">
-          <div class="meta">
-            <span class="badge">Latest</span>
-            <span class="date">1.2.1 · Aug 20, 2026</span>
-          </div>
-          <details class="dl">
-            <summary>Download <span class="chev" aria-hidden="true">▾</span></summary>
-            <div class="dl-menu" role="menu">
-              <span class="dl-note">v1.2.1 is the Operation_Optimization audit — no new features, and three from 1.2.0 that finally work. <strong>Game capture reaches modern titles</strong>: only <code>Present</code> was hooked, but flip-model games present through <code>Present1</code> and never touch that slot, so injection reported success and no frame ever arrived. Both are hooked now, device-lost recovers, multisampled buffers resolve, and the vtable is genuinely restored on unload. <strong>The virtual camera can be started</strong> — the backend was complete but nothing called it. <strong>The browser source is in the Add menu</strong> — it shipped hidden behind a disabled flag. Plus a full security pass: a network-path guard that every other path check depends on was bypassable by one character, injection now verifies the process it opens, WHIP is https-only, and a render error no longer blanks the whole studio mid-broadcast. <em>Honest notes:</em> the virtual-camera source DLL and the CEF runtime are still <strong>not code-signed</strong>, and the live camera-in-a-call and inject-into-a-protected-title drills are still owed. Everything through 1.2.0 remains.</span>
-              <a role="menuitem" href="https://github.com/MikesRuthless12/freally-capture/releases/download/v1.2.1/Freally.Capture_1.2.1_x64-setup.exe">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.4 10.6 4.2v7.1H3zM11.6 4 21 2.7v8.6h-9.4zM3 12.7h7.6v7.1L3 18.6zM11.6 12.7H21v8.6l-9.4-1.3z"/></svg>
-                Windows (64-bit installer)
-              </a>
-              <a role="menuitem" href="https://github.com/MikesRuthless12/freally-capture/releases/download/v1.2.1/Freally.Capture_1.2.1_aarch64.dmg">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2.1-1.5 2.5-.4 6.3 1 8.4.7 1 1.5 2.2 2.6 2.1 1-.1 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.1-2.3-.1 0-2.2-.8-2.2-3.3zM15.5 6.2c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2z"/></svg>
-                macOS (Apple Silicon .dmg)
-              </a>
-              <a role="menuitem" href="https://github.com/MikesRuthless12/freally-capture/releases/download/v1.2.1/Freally.Capture_1.2.1_x64.dmg">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 12.7c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.8-3.1.8-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2.1-1.5 2.5-.4 6.3 1 8.4.7 1 1.5 2.2 2.6 2.1 1-.1 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.6 1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.1-2.3-.1 0-2.2-.8-2.2-3.3zM15.5 6.2c.6-.7 1-1.7.9-2.7-.9 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.6 1 .1 2-.5 2.5-1.2z"/></svg>
-                macOS (Intel .dmg)
-              </a>
-              <a role="menuitem" href="https://github.com/MikesRuthless12/freally-capture/releases/download/v1.2.1/Freally.Capture_1.2.1_amd64.AppImage">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2 0-3.2 1.7-3.2 4 0 1.5.2 2.4-.6 3.5-.9 1.2-2.2 2.4-2.2 4.6 0 .8.3 1.4.8 1.8-.3.7-.8 1.3-.8 2 0 1.4 1.7 2 3.7 2.2 1 .1 1.7.6 2.5.6s1.5-.5 2.5-.6c2-.2 3.7-.8 3.7-2.2 0-.7-.5-1.3-.8-2 .5-.4.8-1 .8-1.8 0-2.2-1.3-3.4-2.2-4.6-.8-1.1-.6-2-.6-3.5 0-2.3-1.2-4-3.2-4zm-1.5 4.2c.4 0 .7.4.7.9s-.3.9-.7.9-.7-.4-.7-.9.3-.9.7-.9zm3 0c.4 0 .7.4.7.9s-.3.9-.7.9-.7-.4-.7-.9.3-.9.7-.9zM12 9.6c.8 0 1.6.4 1.6.8 0 .3-.8.7-1.6.7s-1.6-.4-1.6-.7c0-.4.8-.8 1.6-.8z"/></svg>
-                Linux (AppImage)
-              </a>
-              <a role="menuitem" href="https://github.com/MikesRuthless12/freally-capture/releases/tag/v1.2.1">
-                All installers &amp; formats (.msi, .deb, .rpm) — release page
-              </a>
-            </div>
-          </details>
+      <section id="ladder">
+        <h2 data-i18n="ladder.title">Version by version</h2>
+        <p data-i18n="ladder.intro">
+          Every version of Freally Capture so far, from the foundation to the current release. The changelog has the details of each one.
+        </p>
+        <table class="ladder">
+          <thead>
+            <tr>
+              <th data-i18n="ladder.version">Version</th>
+              <th data-i18n="ladder.state">State</th>
+              <th data-i18n="ladder.lands">What it brought</th>
+            </tr>
+          </thead>
+          <!-- LADDER:START — generated from docs/ladder.json by scripts/build-docs-site.mjs. Do not edit by hand. -->
+          <tbody>
+            <tr>
+              <td><code>v0.10.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.10.0">The foundation: the desktop app's shell over its own engine, the build checks on Windows, macOS and Linux, and this site.</td>
+            </tr>
+            <tr>
+              <td><code>v0.25.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.25.0">Capture: screens, windows and webcams on Windows, macOS and Linux, live in the preview.</td>
+            </tr>
+            <tr>
+              <td><code>v0.40.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.40.0">The GPU compositor: scenes built from sources and composed on the graphics card, with filters such as chroma key, color correction, LUTs and blur.</td>
+            </tr>
+            <tr>
+              <td><code>v0.55.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.55.0">Audio and recording: a mixer with up to six tracks and classic-DSP filters, and multi-track recording with hardware encoders and Capture's own lossless format.</td>
+            </tr>
+            <tr>
+              <td><code>v0.56.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.56.0">A native GPU preview: the program painted straight from the compositor, with no lag.</td>
+            </tr>
+            <tr>
+              <td><code>v0.70.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.70.0">The studio: streaming to Twitch, YouTube, Kick, Facebook and Trovo with automatic reconnects, Studio Mode with transitions, hotkeys, profiles and a stats dock.</td>
+            </tr>
+            <tr>
+              <td><code>v0.85.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.85.0">Streaming depth: multistream to several platforms at once, SRT and WHIP, a vertical canvas, nested scenes, a replay buffer and a chat overlay that needs no sign-in.</td>
+            </tr>
+            <tr>
+              <td><code>v0.90.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.90.0">Remote control and extensions: a password-protected WebSocket API, browser docks, sandboxed Lua scripting and a plugin SDK, all local and off by default.</td>
+            </tr>
+            <tr>
+              <td><code>v0.95.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.95.0">Distribution: a signed auto-updater, audio captured per application, and the licence agreement on first run.</td>
+            </tr>
+            <tr>
+              <td><code>v0.96.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.96.0">A studio for everyone: 18 languages, full keyboard and screen-reader support, a first-run setup wizard, a command palette and themes.</td>
+            </tr>
+            <tr>
+              <td><code>v0.97.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.97.0">Scene authoring and monitoring: undo and redo, an OBS scene-collection importer, alignment guides, a keying workbench, a multiview and projectors.</td>
+            </tr>
+            <tr>
+              <td><code>v0.98.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.98.0">Broadcast safety: a go-live pre-flight, alarms, a source-health dashboard, encoder failover, crash-safe recording, a panic button and a quit guard.</td>
+            </tr>
+            <tr>
+              <td><code>v0.99.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.99.0">Sources, devices and calibration: test signals, A/V sync calibration, timers and clocks, text from a file, a hotkey map, deinterlacing and camera controls.</td>
+            </tr>
+            <tr>
+              <td><code>v0.200.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.200.0">Automation and capture depth: rules, macros, MIDI and OSC control, a LAN touch panel, tally lights, PTZ cameras and a show rundown, plus punch-in zoom and HDR-to-SDR tone-mapping.</td>
+            </tr>
+            <tr>
+              <td><code>v0.300.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.300.0">New sources and overlays: instant replay, a gapless playlist, a title and scoreboard designer, an audio visualizer, a stats overlay, a split timer, an input overlay, LAN ingest and Freally Link.</td>
+            </tr>
+            <tr>
+              <td><code>v0.400.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.400.0">Compositor depth: 3D corner-pin, downstream keyers, freeze-frame, more blurs, the move transition, a WGSL shader studio, bezier masks and track-matte stingers.</td>
+            </tr>
+            <tr>
+              <td><code>v0.500.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.500.0">Audio production: output routing, a ducking matrix, an auto-mixer, loudness normalization, a parametric EQ, a soundboard, podcast recording and CLAP and VST3 plugin discovery.</td>
+            </tr>
+            <tr>
+              <td><code>v0.600.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.600.0">Recording and replay depth: per-source ISO recording, a clip trimmer, recording with transparency, automatic markers, a post-record pipeline, an integrity check and SMPTE timecode.</td>
+            </tr>
+            <tr>
+              <td><code>v0.700.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.700.0">Streaming insight: a network simulator, a rehearsal mode, a dropped-frame timeline, a session report, an encoder benchmark, and sources shown only on the stream or only in the recording.</td>
+            </tr>
+            <tr>
+              <td><code>v0.800.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.800.0">Remote guests and show production: up to eight guests, a green room, cues, a connection-quality dashboard, a telestrator, a teleprompter and automatic guest grids.</td>
+            </tr>
+            <tr>
+              <td><code>v0.900.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.900.0">Studio management: scene packs, compare and merge, named snapshots, portable mode, one-file backups, a theme editor and dock layouts.</td>
+            </tr>
+            <tr>
+              <td><code>v0.910.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v0.910.0">The teleprompter, reworked: pause chips, a start countdown, BPM pacing, read-aloud, and autocomplete in all 18 languages.</td>
+            </tr>
+            <tr>
+              <td><code>v1.0.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v1.0.0">The first stable release: every planned feature, plus a Starting Soon countdown, background music, a social bar and a featured chat banner.</td>
+            </tr>
+            <tr>
+              <td><code>v1.1.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v1.1.0">A shareable MP4, written beside each lossless recording when it stops.</td>
+            </tr>
+            <tr>
+              <td><code>v1.2.0</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v1.2.0">Deep capture and the web: a virtual camera, a true browser source and game capture, Windows first.</td>
+            </tr>
+            <tr>
+              <td><code>v1.2.1</code></td>
+              <td><span class="state state-done" data-i18n="ladder.state.done">Done</span></td>
+              <td data-i18n="ladder.rung.v1.2.1">The audit: no new features, a full security and correctness pass, and the three 1.2.0 additions made to work.</td>
+            </tr>
+          </tbody>
+          <!-- LADDER:END -->
+        </table>
+        <p class="sub" data-i18n="ladder.note">
+          Every version listed is done. What comes after 1.2.1 is planned privately and appears here when it ships. None of them is a download on this site.
+        </p>
+      </section>
+
+      <section id="honest">
+        <h2 data-i18n="honest.title">The things most sites put at the bottom</h2>
+        <div class="honest">
+          <h3 data-i18n="honest.windows.title">Some of the newest features are Windows-only</h3>
+          <p data-i18n="honest.windows.body">
+            In 1.2.1 the virtual camera, game capture and cursor effects work on Windows only, and the browser source has been verified on Windows first. The rest of the studio runs on Windows, macOS and Linux.
+          </p>
+
+          <h3 data-i18n="honest.signed.title">Two components are not code-signed yet</h3>
+          <p data-i18n="honest.signed.body">
+            The virtual camera's system component and the browser source's runtime are not code-signed yet, and two live tests are still to be done: the camera inside a real video call, and game capture in a protected game. The changelog says so in the release that added them.
+          </p>
+
+          <h3 data-i18n="honest.network.title">What does go online</h3>
+          <p data-i18n="honest.network.body">
+            Your streams go to the platforms you set up. A remote-guest session's handshake crosses a public signalling service; a chat overlay reads a channel's public chat; ffmpeg and the browser runtime are downloaded the first time you need them; the app checks for updates; and a problem report goes only when you press Send on its page. Apart from the update check, each happens only because you set it up.
+          </p>
+
+          <h3 data-i18n="honest.downloads.title">There are no downloads here</h3>
+          <p data-i18n="honest.downloads.body">
+            This site describes Freally Capture; it does not distribute it. There is no download page, link or button, and the source code is private.
+          </p>
         </div>
-
-        <h2>Latest — audio production depth (0.500.0)</h2>
-        <p class="summary">
-          Capture is in (0.25.0): screens, windows, and webcams stream live into the program preview on
-          Windows (DXGI + Windows.Graphics.Capture), macOS (ScreenCaptureKit), and Linux (the ScreenCast
-          portal on Wayland — the system dialog picks the source — plus a direct X11 path). The owned
-          wgpu GPU compositor, the scene/source model, and the on-GPU filter chain are in (0.40.0), and
-          the owned audio engine mixes mic + desktop audio across up to 6 tracks with the owned
-          classic-DSP filters (spectral denoise — no ML — plus gate, compressor, limiter, EQ, gain,
-          ducking), monitoring, push-to-talk, and a LUFS meter. <strong>Recording has just landed
-          (0.55.0)</strong> — the owned <code>freally-video</code> lossless codec, hardware encoders
-          (NVENC/Quick Sync/AMF/VAAPI/VideoToolbox) + x264/x265/AV1 fallback, multi-track mp4/mkv/mov/webm
-          with file splitting and pause/resume, HEVC/AV1 + remux-to-mp4, and a Media source — with the
-          patent-encumbered wire codecs driven through the clearly-labeled, on-demand, hash-verified
-          ffmpeg bridge (never bundled). <strong>The preview now feels like OBS (0.56.0)</strong>: a
-          <strong>native GPU preview</strong> paints the compositor's frame straight to the screen with
-          no read-back/encode round-trip — Windows (DirectComposition), macOS (CAMetalLayer), and Linux
-          (X11/Vulkan) — with the selection box + transform handles drawn into the GPU frame; the JPEG
-          preview stays as the universal fallback (and covers Wayland). Window Capture picks with
-          <strong>live thumbnails</strong>, lists minimized windows, re-binds to the same window across
-          a restart, and auto-recovers. <strong>The studio MVP (0.70.0) is here</strong>:
-          single-target streaming to Twitch/YouTube/Kick/Facebook/Trovo over
-          RTMP/RTMPS with auto-reconnect, Studio Mode (preview/program) with cut/fade/slide/swipe/luma
-          transitions, global hotkeys, profiles + scene collections, and a real fps/CPU/GPU stats dock
-          — the local recording keeps running no matter what the stream does. <strong>Streaming depth
-          shipped (0.85.0)</strong>: simultaneous multistream to several platforms at once, SRT/WHIP, a
-          vertical 9:16 canvas recorded/streamed independently, nested scenes + source groups +
-          per-scene audio, a rolling replay buffer, high-FPS/4K/Rec.709 encoder depth, and a live chat
-          overlay + floating reactions that need no key or sign-in. <strong>The extensibility surface
-          shipped (0.90.0)</strong>: a password-protected WebSocket remote-control API (Stream Deck /
-          Companion), browser docks, sandboxed Lua scripting, and a plugin SDK — all local, off by
-          default. <strong>Distribution and per-app audio have landed (0.95.0)</strong>: a signed
-          self-hosted auto-updater that refuses any package it can't verify against a key baked into
-          the binary, per-application audio capture with its own mixer strip (Windows-first, via WASAPI
-          process loopback), an NDI runtime seam that detects — never bundles — a user-installed
-          runtime, a first-run EULA gate, and pause/resume for video played into the stream. Game
-          Capture is present as an honestly-flagged seam: the app never injects a GPU hook silently,
-          and it tells you the anti-cheat risk before it would. <strong>The launch polish has landed
-          (0.96.0)</strong>: the studio speaks <strong>18 languages</strong> and follows your system
-          language on a fresh install (Arabic reads right-to-left); it is fully operable from the
-          <strong>keyboard</strong> and audible to a <strong>screen reader</strong>, which announces
-          going live, recording, reconnecting, and dropped frames; a <strong>first-run wizard</strong>
-          probes your GPUs and cores and proposes an encoder, canvas, and bitrate with the reason
-          stated in your own language; and there is a Ctrl/Cmd-K command palette, one Settings modal,
-          an About page, and <strong>light and custom themes</strong>. <strong>The first must-have
-          batch has landed (0.97.0)</strong>: multi-step undo/redo behind every scene edit, an OBS
-          scene-collection importer with an honest per-source report, a missing-file doctor, a full
-          multi-select with align/distribute and pull-out guides, precise copy-paste transforms, a
-          keying workbench with a matte view, a multiview monitor, fullscreen projectors for any
-          scene/source/program/preview on any display, and a one-key still grab. <strong>The second
-          must-have batch has landed (0.98.0)</strong> — broadcast safety &amp; reliability: a
-          go-live pre-flight checklist, always-on safety alarms (silent audio, clipping, a
-          black/frozen picture, a low-disk forecast), a source health dashboard, a mid-session
-          encoder failover that keeps the show up when a driver resets, crash-safe mp4/mov
-          recording with a next-launch repair, a quit guard that finalizes everything in order, a
-          panic button that cuts to a privacy slate and hard-mutes everything, token-based
-          recording filename templates, and a redacted diagnostics bundle that never includes a
-          secret and never sends anything. <strong>The third and final must-have batch has landed
-          (0.99.0)</strong> — sources, devices &amp; calibration: built-in test signals (SMPTE
-          bars, a calibration grid, a motion sweep, a lineup tone, and an A/V sync flash+beep
-          pattern), a guided A/V sync calibration workbench that measures your camera/mic offset
-          and applies it, timer &amp; clock sources (wall clock, countdown with at-zero actions,
-          stopwatch, time since live/recording), text sources bound to a watched .txt/CSV/JSON
-          file, a searchable hotkey map with conflict detection and an exportable cheat sheet,
-          mixer pan/solo (PFL)/mono, per-device deinterlacing, and cross-platform camera controls
-          (exposure, white balance, focus, zoom, gain) with per-device profiles that survive
-          hotplug and restarts. <strong>Automation and capture depth have landed (0.200.0)</strong>
-          — two themed CAP-N phases in one release: an automation rules engine, macros with
-          variables, MIDI and OSC control surfaces, hotkey chords and layers, a LAN touch panel, a
-          tally-light service, PTZ camera control, and a show rundown, plus a low-latency
-          passthrough monitor, pixel-perfect scaling, punch-in zoom and follow pan, auto black-bar
-          crop, window↔app-audio auto-linking, and HDR→SDR tone-mapping — alongside a scene
-          backdrop and true reverse media playback, every control surface routed through one fixed,
-          off-by-default command allowlist. <strong>New sources &amp; overlays have landed
-          (0.300.0)</strong> — CAP-N Phase 2: an instant-replay playback source that rolls the
-          armed buffer into the program at 100/50/25&nbsp;% speed (retimed, never
-          frame-interpolated), a truly gapless media playlist with per-item trims and cue
-          points, a layered title &amp; scoreboard designer with live control, an audio
-          visualizer (FFT bars, oscilloscope, stereo VU) tapped post-fader, a system-stats
-          overlay of real measured numbers, a LiveSplit-compatible speedrun split timer, a
-          keyboard/mouse/gamepad input overlay, cursor highlight &amp; click effects, an
-          SRT/RTMP LAN ingest listener with a QR-coded URL, and Freally Link —
-          instance-to-instance program sharing over the LAN, gated by a pairing key, with no
-          ffmpeg on either end. Both LAN sources are off until added, bind the local machine
-          only, and never touch the internet; the input overlay reads input only while a
-          source is enabled and never logs a keystroke. <strong>Compositor &amp; FX depth
-          completed (0.400.0)</strong> — Phase 3's motion-and-effects features: a move (morph)
-          transition, per-pair transition rules, a user-WGSL shader studio, a bezier mask &amp;
-          luma-wipe editor, and track-matte stingers with an optional program-audio duck, on top
-          of 3D corner-pin, downstream keyer layers, freeze-frame, source cloning, and an expanded
-          blur family. <strong>Audio production depth has landed (0.500.0)</strong> — Phase 4 turns
-          the mixer into a broadcast console: physical output routing and aux/cue mixes, an N×M
-          ducking matrix, a Dugan-style gain-sharing auto-mixer, EBU R128 loudness normalization
-          (live rider + post-record pass), a parametric EQ over a live spectrum, a de-esser and
-          rumble guard, a soundboard, audio-only podcast recording, per-guest mix-minus with
-          voice-chain presets, and MIT-clean CLAP + VST3 plugin discovery — every filter now a live
-          visual instrument with in/out/gain-reduction meters, all owned classic DSP (no ML) and
-          off by default. Grab the latest published build from the download menu above.
-        </p>
-
-        <h3>What the first public build will do</h3>
-        <ul class="features">
-          <li>Build scenes from sources (display, window, webcam, capture card, browser, media, image, text, color, audio) on an owned wgpu GPU compositor, with per-source filters (chroma key, color correction, LUT, blur, sharpen).</li>
-          <li>Record multi-track to mp4/mkv/mov/webm via hardware encoders (NVENC/Quick Sync/AMF/VAAPI/VideoToolbox) with an x264 fallback — or fully lossless in the owned freally-video format.</li>
-          <li>Go live single-target over RTMP/RTMPS to Twitch/YouTube/Kick/Facebook/Trovo/custom, with auto-reconnect and a configurable stream delay.</li>
-          <li>Studio Mode (preview/program) with cut/fade/slide/stinger transitions, a virtual camera output, global hotkeys, profiles + scene collections, and a live stats dock.</li>
-          <li>No account, no telemetry, no cloud — your stream goes direct to the platform.</li>
-        </ul>
-
-        <p class="note">
-          Simultaneous multistream to several platforms, SRT/WHIP, nested scenes and source groups, the
-          replay-buffer presets, and the WebSocket remote-control API have all shipped (0.85.0 and
-          0.90.0, both published in 0.95.0). The virtual camera, a true browser source, and
-          game-capture GPU hooking each land as their own milestones. Every build is an honest snapshot
-          — capture, scenes, the GPU compositor with filters, the audio mixer, multi-track recording,
-          opt-in P2P remote guests, the streaming + Studio-Mode MVP (0.70.0), and signed auto-update
-          all work; no account, no telemetry, no cloud.
-        </p>
-      </article>
-
-      <!-- Roadmap to 1.0.0 -->
-      <section class="roadmap">
-        <h2>Roadmap to 1.0.0</h2>
-        <ol class="timeline">
-          <li>
-            <span class="badge">0.10.0</span>
-            <div>
-              <strong>Foundation &amp; repo</strong>
-              <p>The Tauri v2 + React studio shell over the owned Rust workspace, the CI matrix, and the governance + site scaffold.</p>
-            </div>
-            <span class="soon">Done — Jul 1, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.25.0</span>
-            <div>
-              <strong>Capture core</strong>
-              <p>Per-OS screen/window capture (DXGI/WGC, ScreenCaptureKit, PipeWire portal + X11) and webcam, live in the program preview.</p>
-            </div>
-            <span class="soon">Done — Jul 1, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.40.0</span>
-            <div>
-              <strong>Compositor + scenes/sources</strong>
-              <p>The owned wgpu GPU compositor (7 blend modes, 60 fps @ 1080p), scenes with shared sources, the on-GPU filter chain (chroma key, color correction, LUT, blur, mask, sharpen, scroll, crop), Image/Color/Text sources with the bundled Noto Sans family, and on-canvas transform handles.</p>
-            </div>
-            <span class="soon">Done — Jul 2, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.55.0</span>
-            <div>
-              <strong>Audio mixer + recording</strong>
-              <p>The audio graph (up to 6 tracks, denoise/gate/compressor/EQ, LUFS), and multi-track recording with hardware encoders + the owned <code>freally-video</code> lossless codec — containers, file splitting, pause/resume, HEVC/AV1 + remux, and a Media source; the wire codecs via the on-demand, hash-verified ffmpeg bridge.</p>
-            </div>
-            <span class="soon">Done — Jul 3, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.56.0</span>
-            <div>
-              <strong>Native GPU preview ("OBS feel")</strong>
-              <p>The live preview painted straight from the GPU compositor — no read-back/encode round-trip, no lag — on <strong>Windows</strong> (DirectComposition), <strong>macOS</strong> (CAMetalLayer), and <strong>Linux</strong> (X11/Vulkan), with the selection box + transform handles drawn into the GPU frame. The JPEG preview stays as the universal fallback (and covers Wayland).</p>
-            </div>
-            <span class="soon">Done — Jul 6, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.70.0</span>
-            <div>
-              <strong>Studio MVP — first public</strong>
-              <p>Single-target streaming with reconnect, Studio Mode + transitions, global hotkeys, profiles + scene collections, and a real stats dock — plus opt-in P2P remote guests. The virtual camera follows as its own signed-driver milestone.</p>
-            </div>
-            <span class="soon">Done — Jul 6, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.85.0</span>
-            <div>
-              <strong>Multistream / SRT / WHIP + scene/source/encoder depth</strong>
-              <p>Simultaneous multistream to many targets, SRT/WHIP, vertical/multi-canvas, replay-buffer presets, nested scenes + source groups, and high-FPS/4K encoder depth.</p>
-            </div>
-            <span class="soon">Done — Jul 8, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.90.0</span>
-            <div>
-              <strong>Remote control, scripting &amp; plugins</strong>
-              <p>The WebSocket remote-control API (Stream Deck / Companion), browser docks, sandboxed Lua scripting, and a plugin SDK — the extensibility surface, all local and off by default.</p>
-            </div>
-            <span class="soon">Done — shipped in 0.95.0</span>
-          </li>
-          <li>
-            <span class="badge">0.95.0</span>
-            <div>
-              <strong>Game capture, distribution &amp; per-app audio</strong>
-              <p>A signed self-hosted auto-updater that verifies every download against a key baked into the binary, per-application audio capture with its own mixer strip, an NDI runtime seam (detected, never bundled), a first-run EULA gate, and a Game Capture seam that flags the anti-cheat risk instead of injecting silently.</p>
-            </div>
-            <span class="soon">Done — Jul 9, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.96.0</span>
-            <div>
-              <strong>Accessibility, 18 languages, onboarding &amp; themes</strong>
-              <p>Keyboard-first accessibility with screen-reader labels and high-contrast support, the full 18-language localization (incl. RTL Arabic), guided onboarding with a first-run auto-config wizard, the unified Settings modal, dark/light/custom-accent themes, and a Ctrl/Cmd-K command palette.</p>
-            </div>
-            <span class="soon">Done — Jul 10, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.97.0</span>
-            <div>
-              <strong>Scene authoring &amp; monitoring — must-haves, batch 1</strong>
-              <p>Undo/redo, the OBS scene importer, the missing-file doctor, the alignment suite with custom guides, the transform panel with copy/paste, the keying workbench, multiview, projectors on any display, and still grabs.</p>
-            </div>
-            <span class="soon">Done — Jul 11, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.98.0</span>
-            <div>
-              <strong>Broadcast safety &amp; reliability — must-haves, batch 2</strong>
-              <p>Pre-flight checks, alarms, crash-safe recording with salvage, encoder failover, source health, the panic button, the quit guard, the diagnostics bundle, and filename templates.</p>
-            </div>
-            <span class="soon">Done — Jul 12, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.99.0</span>
-            <div>
-              <strong>Sources, devices &amp; calibration — must-haves, batch 3</strong>
-              <p>The last of the 26 must-haves: the hotkey manager, timer/clock and text-from-file sources, deinterlacing, UVC camera controls, per-strip pan/solo/mono, the A/V sync workbench, and test signals.</p>
-            </div>
-            <span class="soon">Done — Jul 12, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.200.0</span>
-            <div>
-              <strong>Automation + capture &amp; device depth</strong>
-              <p>Two themed phases in one release — the ladder steps +100 per phase from here, so this double release lands at 0.200.0. Automation: a rules engine, macros with variables, MIDI and OSC control surfaces, hotkey chords and layers, a LAN touch panel, a tally-light service, PTZ camera control, and a timed show rundown — every surface dispatching through one fixed command allowlist, off by default. Capture depth: the low-latency passthrough monitor, pixel-perfect scaling, punch-in zoom, auto black-bar crop, window↔app-audio auto-link, HDR→SDR tone-mapping, the scene backdrop, and true reverse playback.</p>
-            </div>
-            <span class="soon">Done — Jul 13, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.300.0</span>
-            <div>
-              <strong>New sources &amp; overlays</strong>
-              <p>Ten new things for the canvas: instant-replay playback, a LAN SRT/RTMP ingest source, Freally Link (instance-to-instance program share), an input overlay, a system-stats overlay, an audio visualizer, a title &amp; scoreboard designer, a gapless media playlist, a speedrun split timer, and cursor click effects — the LAN sources off by default and never touching the internet. 0.301.0 followed with the OBS-style menu bar and the Apply-only Settings modal.</p>
-            </div>
-            <span class="soon">Done — Jul 14, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.400.0</span>
-            <div>
-              <strong>Compositor &amp; FX depth</strong>
-              <p>Shipped in two parts (0.310.0 → 0.400.0): 3D corner-pin, downstream keyer layers, freeze-frame, source cloning, an expanded blur family, the move (morph) transition, per-scene-pair transition rules, the WGSL shader studio, the bezier mask editor, and track-matte stingers with program-audio duck.</p>
-            </div>
-            <span class="soon">Done — Jul 15, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.500.0</span>
-            <div>
-              <strong>Audio production depth</strong>
-              <p>The mixer becomes a broadcast console: physical output routing and aux/cue mixes, a ducking matrix, a gain-sharing auto-mixer, EBU R128 loudness normalization, a parametric EQ over a live spectrum, a de-esser and rumble guard, a soundboard, audio-only podcast recording, per-guest mix-minus with voice-chain presets, and CLAP + VST3 plugin discovery — every filter a live visual instrument, all owned classic DSP (no ML), off by default.</p>
-            </div>
-            <span class="soon">Done — Jul 15, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.600.0</span>
-            <div>
-              <strong>Recording &amp; replay depth</strong>
-              <p>Per-source ISO recording (clean per-source and per-guest files, timecode-aligned to the program), a replay &amp; clip trimmer with smart stream-copy export and one-click 9:16 reframe, alpha-channel <code>.frec</code> recording with ProRes 4444/QTRLE export, split-on-scene-change and split-on-marker, auto-markers from studio events, a sandboxed post-record pipeline, a recording integrity verifier, and SMPTE LTC timecode generate/read with a burn-in overlay.</p>
-            </div>
-            <span class="soon">Done — Jul 16, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.700.0</span>
-            <div>
-              <strong>Streaming reliability &amp; insight</strong>
-              <p>A network-condition simulator for pre-show drills, a dry-run mode that keeps every byte on the machine, a dropped-frame forensic timeline, a post-show session report, an encoder benchmark wizard, and per-output source visibility (stream-only / recording-only items) — plus looping text effects (a "Star Wars" perspective tilt and a fade-in/out loop) for unattended promos.</p>
-            </div>
-            <span class="soon">Done — Jul 17, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.800.0</span>
-            <div>
-              <strong>Remote guests &amp; show production</strong>
-              <p>A green room with private tech checks, a cue &amp; talk system over the existing P2P channels, a per-guest connection-quality dashboard, a telestrator, a teleprompter, and auto-grid guest layouts with nameplates — plus multi-guest remote sessions (up to eight guests on the opt-in P2P transport).</p>
-            </div>
-            <span class="soon">Done — Jul 17, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.900.0</span>
-            <div>
-              <strong>Studio management &amp; workflow</strong>
-              <p>Scene-collection pack export/import, collection diff &amp; merge, named version snapshots, portable mode (run from a USB stick), one-file backup &amp; restore, a theme editor, dock layout presets, settings search, and a quick-actions grid dock.</p>
-            </div>
-            <span class="soon">Done — Jul 18, 2026</span>
-          </li>
-          <li>
-            <span class="badge">0.910.0</span>
-            <div>
-              <strong>Teleprompter rework</strong>
-              <p>Caesura pause chips (atomic, un-splittable pause markers), a 3-2-1 start countdown on preview and projector, BPM scroll pacing for lyrics, real SVG transport icons, a projector that frees the main window and auto-counts-in from the top, read-aloud through the OS speech engine, and ghost-text autocomplete with a per-language dictionary for all 18 languages — plus preview↔projector wrap matching and a seek-bar timer that no longer overruns.</p>
-            </div>
-            <span class="soon">Done — Jul 19, 2026</span>
-          </li>
-          <li>
-            <span class="badge">1.0.0</span>
-            <div>
-              <strong>First stable</strong>
-              <p>All 100 roadmap features are in — the 26 must-haves (done at 0.99.0) plus the 74 nice-to-haves — capped with the launch polish: the Starting Soon countdown slate, background music, a social bar, a featured chat banner, modal depth-of-field, and scene-history hygiene. The virtual camera, a true browser source, and game-capture GPU hooking remain their own milestones beyond 1.0.0.</p>
-            </div>
-            <span class="soon">Done — Jul 19, 2026</span>
-          </li>
-        </ol>
       </section>
     </main>
 
-    <footer>
-      <p>© 2026 Mike Weaver — All Rights Reserved · free core · local-first · no account · your stream never routes through our cloud</p>
-      <p>
-        <a href="https://github.com/MikesRuthless12/freally-capture">GitHub</a> ·
-        <a href="https://github.com/MikesRuthless12/freally-capture/releases">All releases</a> ·
-        <a href="https://github.com/MikesRuthless12/freally-capture/blob/main/LICENSE">License</a> ·
-        <a href="documentation.html">Documentation</a> ·
-        <a href="changelog.html">Changelog</a>
-      </p>
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p data-i18n="footer.licence">
+          Proprietary — All Rights Reserved. © Mike Weaver. Free to use today; future versions may be sold. Not open source.
+        </p>
+        <p data-i18n="footer.yours">
+          What you record and stream is yours, and so is the responsibility for it. Freally Capture's author never receives, stores or relays any of it.
+        </p>
+      </div>
     </footer>
-    <script>
-      // Populate the per-OS download counters from GitHub's real release stats.
-      // GitHub counts each asset download server-side, so these are true,
-      // auto-incrementing numbers per platform — no backend, no seeding.
-      (function () {
-        var API =
-          "https://api.github.com/repos/MikesRuthless12/freally-capture/releases?per_page=100";
-        function osOf(name) {
-          name = (name || "").toLowerCase();
-          if (/\.(exe|msi)$/.test(name)) return "win";
-          if (/\.dmg$/.test(name)) return "mac";
-          if (/\.(appimage|deb|rpm)$/.test(name)) return "linux";
-          return null;
-        }
-        var fmt = function (n) {
-          return n.toLocaleString("en-US");
-        };
-        fetch(API, { headers: { Accept: "application/vnd.github+json" } })
-          .then(function (r) {
-            return r.ok ? r.json() : Promise.reject(r.status);
-          })
-          .then(function (releases) {
-            var counts = { win: 0, mac: 0, linux: 0 };
-            releases.forEach(function (rel) {
-              (rel.assets || []).forEach(function (asset) {
-                var os = osOf(asset.name);
-                if (os) counts[os] += asset.download_count || 0;
-              });
-            });
-            document.getElementById("dl-win").textContent = fmt(counts.win);
-            document.getElementById("dl-mac").textContent = fmt(counts.mac);
-            document.getElementById("dl-linux").textContent = fmt(counts.linux);
-            document.getElementById("dl-total").textContent = fmt(
-              counts.win + counts.mac + counts.linux,
-            );
-            document.getElementById("dl-stats").hidden = false;
-          })
-          .catch(function () {
-            // Rate-limited or offline: show nothing rather than a fake number.
-          });
-      })();
-    </script>
+
+    <script src="site.js"></script>
   </body>
 </html>

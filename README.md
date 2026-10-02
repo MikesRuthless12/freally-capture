@@ -204,9 +204,12 @@ packages each, and opens a **draft GitHub Release** with the downloadable instal
 Signed/notarized installers and the **signed, self-hosted auto-updater** shipped in **0.95.0** — the
 updater refuses any package it can't verify against a public key baked into the binary.
 
-A **Releases & Updates** web page lives in [`docs/`](docs/) (a static site). Publish it via
-**Settings → Pages → Deploy from a branch → `main` / `docs`** to serve it at
-`https://mikesruthless12.github.io/freally-capture/`.
+The docs site lives in [`docs/`](docs/): a static site in the Freally family's design, dark only,
+in 18 languages — Home, Features, Documentation (written in `docs/manual.md`), Changelog (rendered
+from `CHANGELOG.md`) and the remote guest's join page. It offers no downloads.
+`npm run site:build` regenerates its derived parts; `npm run site:check`, `npm run check:downloads`
+and `npm run test:site` gate it (all three run in `npm run ci:local`). It is published with the
+other Freally sites at `https://freallyproducts.com/freally-capture/`.
 
 ## Workspace layout
 
@@ -224,7 +227,7 @@ A **Releases & Updates** web page lives in [`docs/`](docs/) (a static site). Pub
 ├── src-tauri/               # `freally-capture` app crate (Tauri v2)
 ├── crates/                  # owned: capture, compositor (wgpu), encode, stream, audio, sources, scene
 ├── ui/                      # React + TypeScript control UI (Vite)
-└── docs/                    # GitHub Pages site (Releases & Updates + Documentation)
+└── docs/                    # the docs site (Home, Features, Documentation, Changelog), 18 languages
 ```
 
 > The planning, spec, roadmap, build-prompts, and go-to-market documents are kept **private** and are deliberately **not** part of this public repository.
