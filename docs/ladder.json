@@ -1,0 +1,200 @@
+{
+  "note": "The public version ladder, rendered into index.html by scripts/build-docs-site.mjs. Every `done` rung is a released version with its own section in CHANGELOG.md (scripts/site.test.mjs checks it). The planned steps are the ones the 1.2.0 and 1.2.1 notes already name as still owed; a step is given a version number only when it ships. `summary` is written for the site and translated in docs/i18n (key ladder.rung.<id>). States: done, planned, goal.",
+  "rungs": [
+    {
+      "id": "v0.10.0",
+      "version": "v0.10.0",
+      "state": "done",
+      "summary": "The foundation: the desktop app on Windows, macOS and Linux, its Rust workspace, and the checks every later release has to pass."
+    },
+    {
+      "id": "v0.25.0",
+      "version": "v0.25.0",
+      "state": "done",
+      "summary": "Capture: screens, windows and webcams, live in the preview on all three systems."
+    },
+    {
+      "id": "v0.40.0",
+      "version": "v0.40.0",
+      "state": "done",
+      "summary": "The GPU compositor: scenes built from shared sources, filters such as chroma key, colour correction and LUTs on the GPU, and handles to move and resize on the canvas."
+    },
+    {
+      "id": "v0.55.0",
+      "version": "v0.55.0",
+      "state": "done",
+      "summary": "Audio and recording: a mixer with up to six tracks and classic filters, and multi-track recording with hardware encoders or the app's own lossless format."
+    },
+    {
+      "id": "v0.56.0",
+      "version": "v0.56.0",
+      "state": "done",
+      "summary": "A preview that feels instant: the compositor's frame painted straight to the screen on Windows, macOS and Linux, and better window capture."
+    },
+    {
+      "id": "v0.70.0",
+      "version": "v0.70.0",
+      "state": "done",
+      "summary": "The studio MVP and the first public build: streaming to one platform with reconnects, Studio Mode with transitions, hotkeys, profiles and a stats dock."
+    },
+    {
+      "id": "v0.85.0",
+      "version": "v0.85.0",
+      "state": "done",
+      "summary": "Streaming depth: several platforms at once, SRT and WHIP, a vertical canvas, nested scenes, a replay buffer and a chat overlay that needs no key."
+    },
+    {
+      "id": "v0.90.0",
+      "version": "v0.90.0",
+      "state": "done",
+      "summary": "Extend it: a remote-control API, browser docks, sandboxed Lua scripting and a plugin kit — all on your computer and off by default."
+    },
+    {
+      "id": "v0.95.0",
+      "version": "v0.95.0",
+      "state": "done",
+      "summary": "Distribution: signed updates that install only after you say yes, audio from a single application, and the licence agreement on first run."
+    },
+    {
+      "id": "v0.95.1",
+      "version": "v0.95.1",
+      "state": "done",
+      "summary": "Crash reporting: after a crash the studio comes back with the report open, plus fixes found while testing on real hardware."
+    },
+    {
+      "id": "v0.96.0",
+      "version": "v0.96.0",
+      "state": "done",
+      "summary": "Launch polish: 18 languages with Arabic right to left, full keyboard and screen-reader use, a first-run setup wizard, a command palette and themes."
+    },
+    {
+      "id": "v0.97.0",
+      "version": "v0.97.0",
+      "state": "done",
+      "summary": "Scene authoring: undo and redo, an OBS scene importer, a missing-file doctor, alignment guides, a keying workbench, multiview and projectors."
+    },
+    {
+      "id": "v0.98.0",
+      "version": "v0.98.0",
+      "state": "done",
+      "summary": "Broadcast safety: a go-live checklist, alarms, encoder failover, crash-safe recordings, a quit guard, a panic button and a diagnostics bundle."
+    },
+    {
+      "id": "v0.99.0",
+      "version": "v0.99.0",
+      "state": "done",
+      "summary": "Sources and calibration: test signals, an A/V sync workbench, timers and clocks, text from a file, a hotkey map, mixer pan and solo, and camera controls."
+    },
+    {
+      "id": "v0.200.0",
+      "version": "v0.200.0",
+      "state": "done",
+      "summary": "Automation and capture depth: rules, macros, MIDI and OSC control, a control page for your phone, PTZ cameras, a show rundown, a passthrough monitor and HDR tone-mapping."
+    },
+    {
+      "id": "v0.300.0",
+      "version": "v0.300.0",
+      "state": "done",
+      "summary": "New sources: instant replay, a gapless playlist, titles and scoreboards, an audio visualizer, a stats overlay, a split timer, an input overlay and two feeds over your own network."
+    },
+    {
+      "id": "v0.300.1",
+      "version": "v0.300.1",
+      "state": "done",
+      "summary": "A cleanup pass over 0.300.0, with one visible fix to the edges of the input overlay."
+    },
+    {
+      "id": "v0.301.0",
+      "version": "v0.301.0",
+      "state": "done",
+      "summary": "A real menu bar, and a Settings window where nothing changes until you press Apply."
+    },
+    {
+      "id": "v0.310.0",
+      "version": "v0.310.0",
+      "state": "done",
+      "summary": "Effects, part one: a 3D tilt, downstream keyers, freeze-frame, source clones and new blurs."
+    },
+    {
+      "id": "v0.400.0",
+      "version": "v0.400.0",
+      "state": "done",
+      "summary": "Effects, part two: a move transition, transition rules for each pair of scenes, a shader studio, a bezier mask editor and track-matte stingers."
+    },
+    {
+      "id": "v0.500.0",
+      "version": "v0.500.0",
+      "state": "done",
+      "summary": "Audio production: output routing, a ducking matrix, an auto-mixer, loudness normalisation, a parametric EQ, a soundboard and podcast recording."
+    },
+    {
+      "id": "v0.600.0",
+      "version": "v0.600.0",
+      "state": "done",
+      "summary": "Recording depth: a clean recording of each source, a clip trimmer, recording with transparency, automatic markers, a post-record pipeline and SMPTE timecode."
+    },
+    {
+      "id": "v0.700.0",
+      "version": "v0.700.0",
+      "state": "done",
+      "summary": "Streaming insight: a network simulator, a rehearsal mode that sends nothing, a dropped-frame timeline, a session report and an encoder benchmark."
+    },
+    {
+      "id": "v0.800.0",
+      "version": "v0.800.0",
+      "state": "done",
+      "summary": "Show production: up to eight remote guests, a green room, private cues, a connection dashboard, a telestrator and a teleprompter."
+    },
+    {
+      "id": "v0.900.0",
+      "version": "v0.900.0",
+      "state": "done",
+      "summary": "Studio management: scene packs, compare and merge, snapshots, a portable mode, backup and restore, a theme editor and a quick-actions grid."
+    },
+    {
+      "id": "v0.910.0",
+      "version": "v0.910.0",
+      "state": "done",
+      "summary": "The teleprompter reworked: pause chips, a start countdown, BPM pacing, read-aloud, and autocomplete in 18 languages."
+    },
+    {
+      "id": "v1.0.0",
+      "version": "v1.0.0",
+      "state": "done",
+      "summary": "The first stable release: all 100 planned features, plus a Starting Soon countdown, background music, a social bar and a featured chat banner."
+    },
+    {
+      "id": "v1.1.0",
+      "version": "v1.1.0",
+      "state": "done",
+      "summary": "A shareable MP4 saved beside every lossless recording, automatically, once you switch it on."
+    },
+    {
+      "id": "v1.2.0",
+      "version": "v1.2.0",
+      "state": "done",
+      "summary": "Deep capture: a virtual camera, a true browser source and game capture — all three on Windows first."
+    },
+    {
+      "id": "v1.2.1",
+      "version": "v1.2.1",
+      "state": "done",
+      "summary": "An audit of the whole app: security and crash fixes, and the virtual camera, the browser source and game capture made to work as promised."
+    },
+    {
+      "id": "signing",
+      "state": "planned",
+      "summary": "Code-signing for the virtual camera and the browser runtime, and the live checks still owed: the camera in a real video call, and game capture in a protected title."
+    },
+    {
+      "id": "vcam-macos-linux",
+      "state": "planned",
+      "summary": "The virtual camera on macOS and Linux, each as its own component that you install once, on purpose."
+    },
+    {
+      "id": "browser-depth",
+      "state": "planned",
+      "summary": "The browser source sandboxed on macOS and Linux, as it already is on Windows, and carrying the page's sound as well as its picture."
+    }
+  ]
+}

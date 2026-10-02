@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title data-i18n="meta.title.features">Features — Freally Capture</title>
+    <meta
+      name="description"
+      content="Everything Freally Capture 1.2.1 does — a GPU compositor, multi-track recording, multistream over RTMP, SRT and WHIP, a vertical canvas, replay, remote guests and broadcast safety — side by side with OBS Studio, Streamlabs, XSplit, vMix, Wirecast, Restream and Meld. Free today; future versions may be sold."
+    />
+    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="icon" href="favicon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main" data-i18n="nav.skip">Skip to the content</a>
+
+    <header class="site-header">
+      <div class="site-header-inner">
+        <a class="wordmark" href="index.html">
+          <img src="capture-icon.png" alt="" width="28" height="28" />
+          <span>Freally Capture</span>
+        </a>
+        <nav class="site-nav" aria-label="Site" data-i18n-attr="aria-label:nav.site">
+          <a href="index.html" data-i18n="nav.home">Home</a>
+          <a href="features.html" data-i18n="nav.features">Features</a>
+          <a href="documentation.html" data-i18n="nav.documentation">Documentation</a>
+          <a href="changelog.html" data-i18n="nav.changelog">Changelog</a>
+          <select class="locale" aria-label="Language" data-i18n-attr="aria-label:nav.language">
+          </select>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero">
+        <img class="mark" src="capture-icon.png" alt="" width="96" height="96" />
+        <h1 data-i18n="featuresPage.title">Everything it does</h1>
+        <p class="tagline" data-i18n="featuresPage.lead">
+          A live-streaming and recording studio for Windows, macOS and Linux that composes on your
+          GPU, records on several tracks and streams to several platforms at once.
+        </p>
+        <p class="sub" data-i18n="featuresPage.version">
+          This page describes Freally Capture 1.2.1, the released version: everything on it is in
+          1.2.1, and nothing still planned is on it.
+        </p>
+        <ul class="chips">
+          <li>Windows</li>
+          <li>macOS</li>
+          <li>Linux</li>
+          <li data-i18n="hero.chipDesktop">Desktop app</li>
+          <li data-i18n="hero.chipLanguages">18 languages</li>
+          <li data-i18n="hero.chipNoAccount">No account</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 id="numbers" data-i18n="featuresPage.numbers.title">By the numbers</h2>
+        <p data-i18n="featuresPage.numbers.intro">
+          Each figure is what version 1.2.1 does, counted from its code and its release notes.
+          Nothing is rounded up.
+        </p>
+        <ul class="stat-grid">
+          <li class="stat">
+            <span class="stat__n">3</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.systems">operating systems: Windows, macOS and Linux</span>
+          </li>
+          <li class="stat">
+            <span class="stat__n">4</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.protocols">ways to stream: RTMP, RTMPS, SRT and WHIP</span>
+          </li>
+          <li class="stat">
+            <span class="stat__n">6</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.tracks">audio tracks in one recording</span>
+          </li>
+          <li class="stat">
+            <span class="stat__n">5</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.encoders">families of hardware encoder: NVENC, Quick Sync, AMF, VAAPI and VideoToolbox</span>
+          </li>
+          <li class="stat">
+            <span class="stat__n">8</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.guests">remote guests in one session, peer to peer</span>
+          </li>
+          <li class="stat">
+            <span class="stat__n">100</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.roadmap">features on the road to 1.0.0, every one shipped</span>
+          </li>
+          <li class="stat">
+            <span class="stat__n">18</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.languages">languages in the app, Arabic right to left</span>
+          </li>
+          <li class="stat">
+            <span class="stat__n">0</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.accounts">accounts to make</span>
+          </li>
+          <li class="stat stat--free">
+            <span class="stat__n">$0</span>
+            <span class="stat__l" data-i18n="featuresPage.numbers.price">price today</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="free-banner">
+        <h2 id="free" data-i18n="featuresPage.free.title">Free today</h2>
+        <p data-i18n="featuresPage.free.body">
+          Everything Freally Capture 1.2.1 does is free today, for everyone: no paid tier, no
+          subscription, no account, no watermark and no trial that runs out.
+        </p>
+        <p data-i18n="notice.price">
+          Freally Capture is free today, but it might not be free forever: future versions may be sold.
+        </p>
+      </section>
+
+      <section>
+        <h2 id="inside" data-i18n="featuresPage.cards.title">What version 1.2.1 does</h2>
+        <div class="grid">
+          <article class="card">
+            <h3 id="compositor" data-i18n="featuresPage.cards.compositor.title">A GPU compositor of its own</h3>
+            <p data-i18n="featuresPage.cards.compositor.body">
+              Every scene is composed on your graphics card, 60 frames a second at 1080p, with
+              blend modes, crop, rotation and a 3D tilt, and painted straight into the preview.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="sources" data-i18n="featuresPage.cards.sources.title">Every kind of source</h3>
+            <p data-i18n="featuresPage.cards.sources.body">
+              Displays, windows, games, webcams and capture cards, web pages, media and playlists,
+              images, text read from a file, timers, test signals and feeds from your own network.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="filters" data-i18n="featuresPage.cards.filters.title">Filters on the GPU</h3>
+            <p data-i18n="featuresPage.cards.filters.body">
+              Chroma key with a keying workbench, colour correction, LUTs, five kinds of blur,
+              masks, sharpening, freeze-frame and shaders you write yourself in WGSL.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="studio" data-i18n="featuresPage.cards.studio.title">Studio Mode and transitions</h3>
+            <p data-i18n="featuresPage.cards.studio.body">
+              Stage the next scene in preview and send it to program with a cut, fade, slide,
+              swipe, stinger, luma wipe, or a move transition that animates what both scenes share.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="recording" data-i18n="featuresPage.cards.recording.title">Recording</h3>
+            <p data-i18n="featuresPage.cards.recording.body">
+              Hardware encoders or x264, into mp4, mkv, mov or webm with up to six audio tracks, or
+              lossless in the app's own format — with file splitting, markers and a clip trimmer.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="streaming" data-i18n="featuresPage.cards.streaming.title">Streaming and multistream</h3>
+            <p data-i18n="featuresPage.cards.streaming.body">
+              RTMP, RTMPS, SRT and WHIP to Twitch, YouTube, Kick, Facebook, Trovo or your own
+              server, several at once, with automatic reconnects and an optional delay.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="vertical" data-i18n="featuresPage.cards.vertical.title">A vertical canvas</h3>
+            <p data-i18n="featuresPage.cards.vertical.body">
+              A second, 9:16 canvas with its own layout, streamed and recorded independently of the
+              main one, for the platforms that want a phone-shaped picture.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="replay" data-i18n="featuresPage.cards.replay.title">Replay buffer and instant replay</h3>
+            <p data-i18n="featuresPage.cards.replay.body">
+              Save the last seconds with a hotkey while you stream, or roll them back into the
+              program at full, half or quarter speed.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="audio" data-i18n="featuresPage.cards.audio.title">A broadcast mixer</h3>
+            <p data-i18n="featuresPage.cards.audio.body">
+              Up to six tracks, noise removal, gate, compressor, limiter, EQ and ducking, loudness
+              metering and normalisation, a soundboard, and one application's audio on Windows.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="safety" data-i18n="featuresPage.cards.safety.title">Broadcast safety</h3>
+            <p data-i18n="featuresPage.cards.safety.body">
+              A go-live checklist, alarms for silence, clipping, a black or frozen picture and low
+              disk, encoder failover mid-show, crash-safe recordings and a panic button.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="guests" data-i18n="featuresPage.cards.guests.title">Remote guests</h3>
+            <p data-i18n="featuresPage.cards.guests.body">
+              Up to eight guests who join from a browser or from the app, peer to peer, with a green
+              room, private cues, a connection dashboard and an automatic grid.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="automation" data-i18n="featuresPage.cards.automation.title">Automation and control</h3>
+            <p data-i18n="featuresPage.cards.automation.body">
+              Rules, macros, hotkey chords, MIDI, OSC, a control page and tally lights for phones,
+              PTZ cameras and a show rundown — every one off by default.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="extend" data-i18n="featuresPage.cards.extend.title">An API, scripts and plugins</h3>
+            <p data-i18n="featuresPage.cards.extend.body">
+              A password-protected WebSocket API for Stream Deck-style controllers, sandboxed Lua
+              scripts, browser docks and a plugin kit.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="deep" data-i18n="featuresPage.cards.deep.title">Virtual camera, browser source, game capture</h3>
+            <p data-i18n="featuresPage.cards.deep.body">
+              Your program as a webcam in video calls, any web page as a source, and full-screen
+              games captured through a hook — Windows first, with every gap stated.
+            </p>
+          </article>
+          <article class="card">
+            <h3 id="private" data-i18n="featuresPage.cards.private.title">No account, no cloud</h3>
+            <p data-i18n="featuresPage.cards.private.body">
+              No account, no telemetry and no restream server of ours. The only things that go
+              online are the ones you start.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- The comparison. Every cell for another product is from its maker's own pages, checked on 2026-10-02; a cell that could not be verified reads "—". -->
+      <section>
+        <h2 id="compare" data-i18n="featuresPage.compare.title">Side by side with the other studios</h2>
+        <p data-i18n="featuresPage.compare.intro">Freally Capture 1.2.1 — the released version, the one you can use today — next to seven other streaming and recording studios. Every cell for another product comes from its maker's own pages, checked on 2 October 2026, and prices are in US dollars as of October 2026.</p>
+        <ul class="cmp-legend">
+          <li><span class="cmp-mark yes" aria-hidden="true">✓</span> <span data-i18n="featuresPage.compare.legend.yes">has it</span></li>
+          <li><span class="cmp-mark part" aria-hidden="true">◐</span> <span data-i18n="featuresPage.compare.legend.partly">partly</span></li>
+          <li><span class="cmp-mark no" aria-hidden="true">✗</span> <span data-i18n="featuresPage.compare.legend.no">does not</span></li>
+          <li><span class="cmp-mark unknown" aria-hidden="true">—</span> <span data-i18n="featuresPage.compare.legend.unknown">not verified</span></li>
+        </ul>
+        <div class="cmp-wrap" role="region" tabindex="0" aria-labelledby="compare">
+          <table class="cmp">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden" data-i18n="featuresPage.compare.feature">Feature</span></th>
+                <th scope="col" class="us">Freally Capture&nbsp;1.2.1</th>
+                <th scope="col">OBS Studio</th>
+                <th scope="col">Streamlabs Desktop</th>
+                <th scope="col">XSplit Broadcaster</th>
+                <th scope="col">vMix</th>
+                <th scope="col">Wirecast</th>
+                <th scope="col">Restream Studio</th>
+                <th scope="col">Meld Studio</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.price">Price (USD, October 2026)</th>
+                <td class="us yes"><span data-i18n="featuresPage.compare.freeToday">Free today</span></td>
+                <td class="price">$0<span class="note" data-i18n="featuresPage.compare.note.openSource">free and open source</span></td>
+                <td class="price">$0<span class="note" data-i18n="featuresPage.compare.note.slUltra">Ultra: $27 a month or $189 a year</span></td>
+                <td class="price">$14.99<span class="note" data-i18n="featuresPage.compare.unit.perMonth">a month</span><span class="note" data-i18n="featuresPage.compare.note.xsplitPrices">or $59.99 a year, or $119.99 one-time; the free version is watermarked</span></td>
+                <td class="price">$60<span class="note" data-i18n="featuresPage.compare.unit.once">one-time</span><span class="note" data-i18n="featuresPage.compare.note.vmixEditions">Basic HD; HD $350, 4K $700, Pro $1,200</span></td>
+                <td class="price">$34<span class="note" data-i18n="featuresPage.compare.unit.perMonthYearly">a month, billed yearly</span><span class="note" data-i18n="featuresPage.compare.note.wirecastPro">Wirecast Studio; Pro is $42</span></td>
+                <td class="price">$0<span class="note" data-i18n="featuresPage.compare.note.restreamPlans">with a watermark; Standard $19 a month, Professional $49</span></td>
+                <td class="price">$0<span class="note" data-i18n="featuresPage.compare.note.meldFree">no watermark, no time limit</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.systems">Desktop app for Windows, macOS and Linux</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note">Windows · macOS · Linux</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note">Windows · macOS · Linux</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note">Windows · macOS</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note">Windows</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note">Windows</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note">Windows · macOS</span></td>
+                <td class="no"><span aria-hidden="true">✗</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.no">does not</span><span class="note" data-i18n="featuresPage.compare.note.browserOnly">runs in a web browser</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note">Windows · macOS</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.noAccount">Use it without making an account</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.slAccount">recording only; streaming asks you to sign in</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.watermark">watermarked unless you sign in with a paid licence</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="no"><span aria-hidden="true">✗</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.no">does not</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.multistream">Streams to several platforms at once</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.direct">straight from your computer</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.plugin">with a third-party plugin</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.slMulti">two free, one horizontal and one vertical; more with Ultra</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.paidLicence">with a paid licence</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.vmixFive">up to five destinations</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.restreamMulti">two channels free; more on paid plans</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.builtIn">built in</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.vertical">Horizontal and vertical output at the same time</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.ourVertical">a second canvas, streamed and recorded on its own</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.aitumVertical">with the Aitum Vertical plugin</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.dualOutput">Dual Output; one of each free</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.vmixCrop">a stream can be cropped to 9:16</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.multiCanvas">Multi-Canvas outputs</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.srt">Streams over SRT</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.whipToo">and WHIP</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.whipToo">and WHIP</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.restreamSrt">Business and Enterprise plans only</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.vcam">Virtual camera for video calls</th>
+                <td class="us part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.windowsOnly">Windows only, so far</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.watermarkFree">watermarked in the free version</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.replay">Instant replay</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.ourReplay">a replay buffer, and slow-motion playback</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.vmixReplay">full instant replay in 4K and Pro</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.guests">Remote guests who join from a browser</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.ourGuests">up to eight, peer to peer</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.slGuests">one free, up to 11 with Ultra</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.vdoNinja">through VDO.Ninja, a separate service</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.vmixCall">vMix Call: up to 8, not in Basic HD</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.rendezvous">Rendezvous: 2 in Studio, 7 in Pro</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.restreamGuests">up to 5 free, 9 on paid plans</span></td>
+                <td class="no"><span aria-hidden="true">✗</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.no">does not</span><span class="note" data-i18n="featuresPage.compare.note.meldGuests">through another app, such as Zoom or Discord</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.api">Remote-control API or scripting</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.ourApi">WebSocket API and Lua, off by default</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.obsApi">WebSocket, Lua and Python</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.slRemote">a remote-control app</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.vmixApi">HTTP and TCP API, and scripting</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.appleScript">AppleScript, on Mac</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.meldApi">a WebSocket server</span></td>
+              </tr>
+              <tr>
+                <th scope="row" data-i18n="featuresPage.compare.row.tracks">Several audio tracks in one recording</th>
+                <td class="us yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.sixTracks">up to six</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="unknown"><span aria-hidden="true">—</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.unknown">not verified</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.proOnly">Wirecast Pro only</span></td>
+                <td class="part"><span aria-hidden="true">◐</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.partly">partly</span><span class="note" data-i18n="featuresPage.compare.note.restreamTracks">a file per participant, Professional plan and up</span></td>
+                <td class="yes"><span aria-hidden="true">✓</span><span class="visually-hidden" data-i18n="featuresPage.compare.legend.yes">has it</span><span class="note" data-i18n="featuresPage.compare.note.eightTracks">up to eight</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p data-i18n="featuresPage.compare.summary">The short version: of these eight, only Freally Capture runs on Windows, macOS and Linux, needs no account, streams to several platforms at once with nothing to buy or add, and lets guests join from a browser — with no payment at all.</p>
+        <p data-i18n="featuresPage.compare.theyWin">Where they win: OBS Studio is open source, has years of plugins behind it, and its virtual camera runs on all three systems, while Freally Capture's runs on Windows only so far. vMix and Wirecast are built for professional productions, with multi-camera instant replay and guest systems of their own. Streamlabs, Restream and Meld connect to online services of their own for alerts, cloud multistreaming and more, and Restream needs nothing installed at all.</p>
+        <p data-i18n="featuresPage.compare.asOf">Freally Capture's column is version 1.2.1, which is released, so the table compares what you can use today. Its price is today's: Freally Capture is free today, and future versions may be sold. The other products change too; this table is as of 2 October 2026. Twitch Studio is not in it: Twitch ended support for it in 2024.</p>
+      </section>
+
+      <section class="why">
+        <h2 id="why" data-i18n="featuresPage.why.title">Why it is built the way it is</h2>
+
+        <h3 data-i18n="featuresPage.why.engine.title">An engine of its own</h3>
+        <p data-i18n="featuresPage.why.engine.body">
+          The compositor that builds every frame on your GPU, and the lossless format it records
+          into, are the app's own code rather than borrowed parts, so a scene looks the same on
+          Windows, macOS and Linux.
+        </p>
+
+        <h3 data-i18n="featuresPage.why.codecs.title">Codecs fetched, never bundled</h3>
+        <p data-i18n="featuresPage.why.codecs.body">
+          The patent-encumbered codecs the platforms require come from ffmpeg, which the app
+          downloads the first time you need it and checks against a known fingerprint. The lossless
+          format needs nothing downloaded at all.
+        </p>
+
+        <h3 data-i18n="featuresPage.why.off.title">Off until you switch it on</h3>
+        <p data-i18n="featuresPage.why.off.body">
+          The remote API, MIDI, OSC, the phone control page and the network sources all start
+          switched off, and listen only on your own computer unless you open them to your network.
+        </p>
+
+        <h3 data-i18n="featuresPage.why.allowlist.title">One list of commands</h3>
+        <p data-i18n="featuresPage.why.allowlist.body">
+          Every rule, macro, hotkey, control surface and API call goes through one fixed list of
+          studio commands, so none of them can name a file, start a program or reach the internet.
+        </p>
+
+        <h3 data-i18n="featuresPage.why.crash.title">A crash does not cost the recording</h3>
+        <p data-i18n="featuresPage.why.crash.body">
+          mp4 and mov recordings are written so that a crash or a power cut still leaves a playable
+          file, and the next launch offers to repair it into a copy, leaving the original untouched.
+        </p>
+
+        <h3 data-i18n="featuresPage.why.keyboard.title">Within reach of the keyboard</h3>
+        <p data-i18n="featuresPage.why.keyboard.body">
+          Every control works from the keyboard, a screen reader hears going live, recording and
+          dropped frames, and the app speaks 18 languages, with Arabic right to left.
+        </p>
+      </section>
+
+      <section>
+        <h2 id="coming" data-i18n="featuresPage.coming.title">What is still coming</h2>
+        <p data-i18n="featuresPage.coming.intro">
+          Stated plainly, because a feature list that hides its gaps is not worth reading.
+          Everything on this page is in 1.2.1; the steps after it are on the ladder, each marked
+          with its state.
+        </p>
+        <p>
+          <a href="index.html#ladder" data-i18n="featuresPage.coming.ladder">See every release and the steps planned next</a>
+        </p>
+
+        <h3 data-i18n="featuresPage.limits.title">What 1.2.1 does not do</h3>
+        <ul>
+          <li data-i18n="featuresPage.limits.vcam">
+            The virtual camera works on Windows only; the macOS and Linux versions are separate
+            components that are not released yet.
+          </li>
+          <li data-i18n="featuresPage.limits.signing">
+            The virtual-camera driver and the browser runtime are not code-signed yet, so Windows
+            may warn about them.
+          </li>
+          <li data-i18n="featuresPage.limits.game">
+            Game capture is Windows only, and its hook does not capture Direct3D 12 games.
+          </li>
+          <li data-i18n="featuresPage.limits.browserAudio">
+            The browser source shows a page's picture, but not its sound yet.
+          </li>
+          <li data-i18n="featuresPage.limits.macAudio">
+            On macOS, capturing what you hear needs macOS 13 or later, or a virtual audio device
+            such as BlackHole.
+          </li>
+          <li data-i18n="featuresPage.limits.wayland">
+            Under Wayland on Linux, the instant GPU preview is not available, and the standard
+            preview is used instead.
+          </li>
+          <li data-i18n="featuresPage.limits.phone">
+            There is no phone or tablet app: a phone can join as a guest, or drive the studio from
+            the control page.
+          </li>
+        </ul>
+        <p data-i18n="featuresPage.coming.downloads">
+          There are no downloads on this site, and none on this page.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <p data-i18n="footer.licence">
+          Proprietary — All Rights Reserved. © Mike Weaver. Free to use today; future versions may be sold. Not open source.
+        </p>
+        <p data-i18n="footer.yours">
+          Your recordings are yours. They stay on your computer, your stream goes straight to the
+          platforms you chose, and the app's author never receives, stores or relays either.
+        </p>
+      </div>
+    </footer>
+
+    <script src="site.js"></script>
+  </body>
+</html>

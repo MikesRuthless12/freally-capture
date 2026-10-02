@@ -8,6 +8,8 @@
 //         cargo-audit when installed)
 //   UI:   prettier (format:check) · eslint · i18n:lint · theme:lint · vitest
 //         (test:ui) · build (tsc --noEmit && vite build) · Playwright e2e
+//   Site: site:check (the docs site's generated parts are current) ·
+//         site:no-downloads · site:test (node --test, no dependency)
 //   Tauri: debug compile smoke  (npm run tauri -- build --debug --no-bundle)
 //
 // Speed: the Rust lane and the UI lane share no toolchain and no build lock, so
@@ -119,6 +121,16 @@ if (!uiOnly && hasRust) {
 // and the build, then e2e (which needs the build).
 const uiLintSteps = [];
 const uiSeqSteps = [];
+// The docs site (docs/): plain Node, no install needed, so it runs in every
+// mode but --rust-only — read-only, so it joins the parallel lint batch. Same
+// three steps as the `ui` job in ci.yml.
+if (!rustOnly) {
+  uiLintSteps.push(
+    { name: "site: check", cmd: "npm run site:check", cwd: repoRoot },
+    { name: "site: no downloads", cmd: "npm run site:no-downloads", cwd: repoRoot },
+    { name: "site: test", cmd: "npm run site:test", cwd: repoRoot },
+  );
+}
 if (!rustOnly && hasUi) {
   uiLintSteps.push(
     { name: "ui: format:check", cmd: "npm run format:check", cwd: repoRoot },
