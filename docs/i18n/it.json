@@ -183,5 +183,7 @@
   "what.p1": "Andare in diretta di solito richiede un'app per catturare, un'altra per mixare l'audio, un servizio per inviare il flusso a più piattaforme e un account presso ciascuno.",
   "what.p2": "Freally Capture è un unico studio sul tuo computer. Crea una scena con il tuo schermo, finestre, videocamere, media e sovrimpressioni; componila sulla scheda grafica; registrala su un massimo di sei tracce audio; e trasmettila a più piattaforme contemporaneamente, direttamente dalla tua macchina, senza intermediari.",
   "what.p3": "Non richiede account e non invia telemetria. Dal tuo computer esce il flusso che hai scelto di inviare, più le poche connessioni che attivi tu stesso, ognuna descritta chiaramente nella documentazione.",
-  "what.title": "Cos'è"
+  "what.title": "Cos'è",
+  "featuresPage.limits.heading": "I limiti, detti chiaramente",
+  "featuresPage.limits.intro": "Un elenco di funzioni che nasconde le sue lacune non vale la pena di essere letto. Tutto ciò che è sopra è nella versione 1.2.1, e questo è ciò che non fa."
 }

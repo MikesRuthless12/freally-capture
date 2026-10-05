@@ -183,5 +183,7 @@
   "what.p1": "Entrar ao vivo costuma exigir um app para capturar, outro para mixar o som, um serviço para enviar a transmissão a várias plataformas e uma conta em cada um deles.",
   "what.p2": "O Freally Capture é um único estúdio no seu próprio computador. Monte uma cena com sua tela, janelas, câmeras, mídias e sobreposições; componha-a na placa de vídeo; grave-a em até seis faixas de áudio; e transmita-a para várias plataformas ao mesmo tempo, direto da sua máquina, sem intermediários.",
   "what.p3": "Ele não precisa de conta e não envia telemetria. O que sai do seu computador é a transmissão que você escolheu enviar, mais as poucas conexões que você mesmo ativa — cada uma descrita com clareza na documentação.",
-  "what.title": "O que é"
+  "what.title": "O que é",
+  "featuresPage.limits.heading": "Os limites, sem rodeios",
+  "featuresPage.limits.intro": "Uma lista de recursos que esconde suas lacunas não vale a leitura. Tudo acima está na versão 1.2.1, e isto é o que ela não faz."
 }

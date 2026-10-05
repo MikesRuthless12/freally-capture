@@ -267,16 +267,21 @@
 </kit-section>
 
 <kit-section id="limits" label="kit.label.limits">
-  <h2 data-i18n="featuresPage.limits.title">What 1.2.1 does not do</h2>
-  <div class="prose">
-    <ul>
-      <li data-i18n="featuresPage.limits.vcam">The virtual camera works on Windows only; the macOS and Linux cameras are not in this release.</li>
-      <li data-i18n="featuresPage.limits.game">Game capture works on Windows only and copies Direct3D 11 games; HDR and Direct3D 12 games fall back to window capture.</li>
-      <li data-i18n="featuresPage.limits.browser">The browser source shows a page's picture but not its sound yet.</li>
-      <li data-i18n="featuresPage.limits.signed">The virtual camera's system component and the browser runtime are not code-signed yet, and two live tests are still owed: the camera inside a real video call, and game capture in a protected game.</li>
-      <li data-i18n="featuresPage.limits.cursor">Cursor effects and the keyboard and mouse input overlay work on Windows only.</li>
-      <li data-i18n="featuresPage.limits.ai">It has no AI features — no AI background removal, captions or highlight clips — by design.</li>
-    </ul>
+  <h2 data-i18n="featuresPage.limits.heading">The limits, stated plainly</h2>
+  <p class="lead" data-i18n="featuresPage.limits.intro">A feature list that hides its gaps is not worth reading. Everything above is in version 1.2.1, and this is what it does not do.</p>
+  <div class="cards cards--2">
+    <kit-states></kit-states>
+    <article class="card"><div class="card__body">
+      <h3 data-i18n="featuresPage.limits.title">What 1.2.1 does not do</h3>
+      <ul>
+        <li data-i18n="featuresPage.limits.vcam">The virtual camera works on Windows only; the macOS and Linux cameras are not in this release.</li>
+        <li data-i18n="featuresPage.limits.game">Game capture works on Windows only and copies Direct3D 11 games; HDR and Direct3D 12 games fall back to window capture.</li>
+        <li data-i18n="featuresPage.limits.browser">The browser source shows a page's picture but not its sound yet.</li>
+        <li data-i18n="featuresPage.limits.signed">The virtual camera's system component and the browser runtime are not code-signed yet, and two live tests are still owed: the camera inside a real video call, and game capture in a protected game.</li>
+        <li data-i18n="featuresPage.limits.cursor">Cursor effects and the keyboard and mouse input overlay work on Windows only.</li>
+        <li data-i18n="featuresPage.limits.ai">It has no AI features — no AI background removal, captions or highlight clips — by design.</li>
+      </ul>
+    </div></article>
   </div>
   <p class="fineprint" data-i18n="featuresPage.limits.downloads">There are no downloads on this site, and none on this page.</p>
 </kit-section>

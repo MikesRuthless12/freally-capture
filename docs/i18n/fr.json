@@ -183,5 +183,7 @@
   "what.p1": "Passer en direct demande généralement une application pour capturer, une autre pour mixer le son, un service pour envoyer le flux à plusieurs plateformes, et un compte chez chacun.",
   "what.p2": "Freally Capture est un seul studio sur votre propre ordinateur. Composez une scène à partir de votre écran, de fenêtres, de caméras, de médias et d'incrustations ; assemblez-la sur la carte graphique ; enregistrez-la sur jusqu'à six pistes audio ; et diffusez-la sur plusieurs plateformes à la fois, directement depuis votre machine, sans relais intermédiaire.",
   "what.p3": "Il ne demande aucun compte et n'envoie aucune télémétrie. Ce qui quitte votre ordinateur, c'est le flux que vous avez choisi d'envoyer, plus les quelques connexions que vous activez vous-même — chacune décrite clairement dans la documentation.",
-  "what.title": "Ce que c'est"
+  "what.title": "Ce que c'est",
+  "featuresPage.limits.heading": "Les limites, sans détour",
+  "featuresPage.limits.intro": "Une liste de fonctionnalités qui cache ses lacunes ne vaut pas la peine d’être lue. Tout ce qui précède est dans la version 1.2.1, et voici ce qu’elle ne fait pas."
 }

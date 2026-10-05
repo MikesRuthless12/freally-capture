@@ -183,5 +183,7 @@
   "what.p1": "Live zu gehen braucht meist eine App zum Aufnehmen, eine zweite zum Mischen des Tons, einen Dienst, der den Stream an mehrere Plattformen schickt, und bei jedem davon ein Konto.",
   "what.p2": "Freally Capture ist ein einziges Studio auf deinem eigenen Rechner. Baue eine Szene aus deinem Bildschirm, Fenstern, Kameras, Medien und Overlays; setze sie auf der Grafikkarte zusammen; nimm sie mit bis zu sechs Audiospuren auf; und streame sie an mehrere Plattformen gleichzeitig — direkt von deinem Rechner, ohne Zwischenstation.",
   "what.p3": "Es braucht kein Konto und sendet keine Telemetrie. Deinen Rechner verlässt der Stream, den du senden willst, und die wenigen Verbindungen, die du selbst einschaltest — jede davon steht klar in der Dokumentation.",
-  "what.title": "Was es ist"
+  "what.title": "Was es ist",
+  "featuresPage.limits.heading": "Die Grenzen, klar gesagt",
+  "featuresPage.limits.intro": "Eine Funktionsliste, die ihre Lücken verschweigt, ist das Lesen nicht wert. Alles oben ist in Version 1.2.1 enthalten, und das hier kann sie nicht."
 }

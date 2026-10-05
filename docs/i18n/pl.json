@@ -183,5 +183,7 @@
   "what.p1": "Wyjście na żywo zwykle wymaga jednej aplikacji do przechwytywania, drugiej do miksowania dźwięku, usługi wysyłającej stream na kilka platform i konta w każdej z nich.",
   "what.p2": "Freally Capture to jedno studio na twoim własnym komputerze. Zbuduj scenę z ekranu, okien, kamer, multimediów i nakładek; złóż ją na karcie graficznej; nagraj na maksymalnie sześć ścieżek audio; i streamuj na kilka platform naraz, prosto ze swojego komputera, bez pośredników.",
   "what.p3": "Nie wymaga konta i nie wysyła telemetrii. Twój komputer opuszcza stream, który postanowisz wysłać, oraz kilka połączeń, które sam włączysz — każde jest jasno opisane w dokumentacji.",
-  "what.title": "Czym to jest"
+  "what.title": "Czym to jest",
+  "featuresPage.limits.heading": "Ograniczenia, bez owijania w bawełnę",
+  "featuresPage.limits.intro": "Lista funkcji, która ukrywa swoje braki, nie jest warta czytania. Wszystko powyżej jest w wersji 1.2.1, a oto czego ona nie robi."
 }

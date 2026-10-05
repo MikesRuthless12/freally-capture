@@ -183,5 +183,7 @@
   "what.p1": "Untuk siaran langsung, biasanya Anda butuh satu aplikasi untuk menangkap layar, aplikasi lain untuk mencampur suara, layanan untuk mengirim siaran ke beberapa platform, dan akun di masing-masing.",
   "what.p2": "Freally Capture adalah satu studio di komputer Anda sendiri. Susun adegan dari layar, jendela, kamera, media, dan overlay; gabungkan di kartu grafis; rekam hingga enam trek audio; dan siarkan ke beberapa platform sekaligus, langsung dari mesin Anda tanpa perantara.",
   "what.p3": "Tidak perlu akun dan tidak mengirim telemetri. Yang keluar dari komputer Anda hanyalah siaran yang Anda pilih untuk dikirim, ditambah beberapa koneksi yang Anda nyalakan sendiri — masing-masing dijelaskan dengan gamblang di dokumentasi.",
-  "what.title": "Apa ini"
+  "what.title": "Apa ini",
+  "featuresPage.limits.heading": "Batasannya, terus terang",
+  "featuresPage.limits.intro": "Daftar fitur yang menyembunyikan kekurangannya tidak layak dibaca. Semua di atas ada di versi 1.2.1, dan inilah yang tidak dilakukannya."
 }

@@ -183,5 +183,7 @@
   "what.p1": "Để phát trực tiếp, thường bạn cần một ứng dụng để ghi màn hình, một ứng dụng khác để trộn âm thanh, một dịch vụ để gửi luồng phát tới nhiều nền tảng, và một tài khoản ở mỗi nơi.",
   "what.p2": "Freally Capture là một studio duy nhất trên chính máy tính của bạn. Dựng cảnh từ màn hình, cửa sổ, camera, tệp đa phương tiện và lớp phủ; ghép cảnh trên card đồ họa; ghi lại với tối đa sáu rãnh âm thanh; và phát tới nhiều nền tảng cùng lúc, thẳng từ máy của bạn mà không qua trung gian.",
   "what.p3": "Nó không cần tài khoản và không gửi dữ liệu sử dụng. Thứ rời khỏi máy tính của bạn là luồng phát bạn chọn gửi đi, cùng vài kết nối do chính bạn bật — mỗi kết nối đều được ghi rõ trong tài liệu.",
-  "what.title": "Đây là gì"
+  "what.title": "Đây là gì",
+  "featuresPage.limits.heading": "Những giới hạn, nói thẳng",
+  "featuresPage.limits.intro": "Một danh sách tính năng giấu đi những thiếu sót của nó thì không đáng đọc. Mọi thứ ở trên đều có trong phiên bản 1.2.1, và đây là những gì nó không làm."
 }

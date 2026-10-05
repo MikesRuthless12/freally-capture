@@ -183,5 +183,7 @@
   "what.p1": "Canlı yayına çıkmak genellikle yakalama için bir uygulama, sesi miksajlamak için bir başkası, yayını birkaç platforma göndermek için bir hizmet ve her birinde bir hesap gerektirir.",
   "what.p2": "Freally Capture, kendi bilgisayarınızda tek bir stüdyodur. Ekranınızdan, pencerelerden, kameralardan, medyadan ve katmanlardan bir sahne kurun; onu ekran kartında birleştirin; altı ses kanalına kadar kaydedin; ve aynı anda birkaç platforma, aracı olmadan doğrudan kendi makinenizden yayınlayın.",
   "what.p3": "Hesap gerektirmez ve telemetri göndermez. Bilgisayarınızdan çıkan şey, göndermeyi seçtiğiniz yayın ile kendi açtığınız birkaç bağlantıdır — her biri belgelerde açıkça anlatılır.",
-  "what.title": "Nedir"
+  "what.title": "Nedir",
+  "featuresPage.limits.heading": "Sınırlar, açıkça",
+  "featuresPage.limits.intro": "Eksiklerini saklayan bir özellik listesi okunmaya değmez. Yukarıdakilerin hepsi 1.2.1 sürümünde var; yapmadıkları da şunlar."
 }

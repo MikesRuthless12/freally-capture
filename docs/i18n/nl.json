@@ -183,5 +183,7 @@
   "what.p1": "Live gaan vraagt meestal om één app om op te nemen, een tweede om het geluid te mixen, een dienst die de stream naar meerdere platforms stuurt, en bij elk daarvan een account.",
   "what.p2": "Freally Capture is één studio op je eigen computer. Bouw een scène uit je scherm, vensters, camera's, media en overlays; stel die samen op de videokaart; neem op met tot zes audiosporen; en stream naar meerdere platforms tegelijk, rechtstreeks vanaf je eigen machine, zonder tussenstation.",
   "what.p3": "Het heeft geen account nodig en stuurt geen telemetrie. Wat je computer verlaat, is de stream die je zelf wilt versturen, plus de paar verbindingen die je zelf aanzet — elk duidelijk beschreven in de documentatie.",
-  "what.title": "Wat het is"
+  "what.title": "Wat het is",
+  "featuresPage.limits.heading": "De grenzen, eerlijk gezegd",
+  "featuresPage.limits.intro": "Een functielijst die zijn gaten verzwijgt, is het lezen niet waard. Alles hierboven zit in versie 1.2.1, en dit is wat die niet doet."
 }

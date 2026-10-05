@@ -109,6 +109,8 @@
   "featuresPage.limits.cursor": "Cursor effects and the keyboard and mouse input overlay work on Windows only.",
   "featuresPage.limits.downloads": "There are no downloads on this site, and none on this page.",
   "featuresPage.limits.game": "Game capture works on Windows only and copies Direct3D 11 games; HDR and Direct3D 12 games fall back to window capture.",
+  "featuresPage.limits.heading": "The limits, stated plainly",
+  "featuresPage.limits.intro": "A feature list that hides its gaps is not worth reading. Everything above is in version 1.2.1, and this is what it does not do.",
   "featuresPage.limits.signed": "The virtual camera's system component and the browser runtime are not code-signed yet, and two live tests are still owed: the camera inside a real video call, and game capture in a protected game.",
   "featuresPage.limits.title": "What 1.2.1 does not do",
   "featuresPage.limits.vcam": "The virtual camera works on Windows only; the macOS and Linux cameras are not in this release.",
