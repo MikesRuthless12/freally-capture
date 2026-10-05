@@ -13,8 +13,6 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
 > actually reachable and working. The ladder below records how it got here, from the 0.70.0
 > studio MVP up.
 
-## [Unreleased]
-
 ## [1.2.1] — 2026-08-20 (Operation_Optimization — audit, hardening & reachability)
 
 > **A full-codebase audit, and the fixes it turned up.** Every section of the app — all ~147k
@@ -836,7 +834,7 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
 > visualizer, a performance HUD, a speedrun split timer, an input overlay, and cursor effects.
 > Two LAN sources round it out: an SRT/RTMP listener so a phone or second PC can feed a scene, and
 > **Freally Link**, an owned instance-to-instance share that needs no ffmpeg on either end.
->
+
 > **The network invariant holds:** both LAN features are **off until you add them**, bind only the
 > local machine, and never touch the internet. Nothing discovers, nothing dials out, and the app
 > says so in every language. The input overlay and cursor effects read input **only while enabled**
@@ -914,7 +912,7 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
 > path: a low-latency passthrough monitor, pixel-perfect scaling, punch-in zoom, auto black-bar crop,
 > window↔app-audio auto-linking, and HDR→SDR tone-mapping. Ships alongside the **scene backdrop** and
 > **true reverse media playback** built earlier in the cycle.
->
+
 > **The whole automation surface shares one design invariant:** every rule, macro, MIDI pad, OSC
 > address, panel button, and rundown step dispatches through a single fixed command allowlist — the
 > same one the WebSocket remote API exposes. No control surface can name a file, spawn a process, or
@@ -1061,8 +1059,8 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
   recording continues in a new file; an honest toast + a sticky stats-dock note say exactly what
   happened. Network faults never trigger a swap.
 - **Broadcast safety alarms** (CAP-M10). Always-on watchdogs while output runs: **silent program
-  audio**, **sustained clipping**, a **black or frozen program picture** (classic CV — sampled luma
-  + frame delta over the existing readback, no ML), and a **low-disk forecast** ("~22 min left at
+  audio**, **sustained clipping**, a **black or frozen program picture** (classic CV — sampled luma +
+  frame delta over the existing readback, no ML), and a **low-disk forecast** ("~22 min left at
   the current bitrate"). Non-modal: a dismissible banner + the screen-reader announcer.
 - **A panic button** (CAP-M22). One global hotkey cuts program (and the vertical canvas, and any
   projectors) to a configurable privacy slate, stops every capture, and hard-mutes all audio — the
@@ -1135,7 +1133,7 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
 
 > Phase 9: the launch polish. The studio now speaks eighteen languages, is fully operable from the
 > keyboard and audible to a screen reader, configures itself on first run, and can be themed light.
->
+
 > Two of the bugs below would have shipped in 1.0.0 and are worth naming, because both were invisible
 > in review and both are now enforced by a lint or a test rather than by memory. The light theme was
 > only half-repaired — dark mode looks perfect whether or not a surface has a light override, so
@@ -1588,8 +1586,8 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
   core is pure and **device-free — every routing rule is unit-tested without hardware**.
 - **The owned classic-DSP filter set — no ML anywhere, per charter**: **Denoise** (STFT spectral
   suppression with an owned radix-2 FFT — 512-sample √Hann frames, 50% overlap, per-bin noise-floor
-  tracking + spectral subtraction; steady noise drops while speech passes), **Noise Gate** (hysteresis
-  + hold), **Compressor** (peak-sensing, make-up gain), **Limiter** (instant-attack with a hard
+  tracking + spectral subtraction; steady noise drops while speech passes), **Noise Gate** (hysteresis +
+  hold), **Compressor** (peak-sensing, make-up gain), **Limiter** (instant-attack with a hard
   ceiling), **3-Band EQ** (RBJ shelf/peak biquads), **Gain**, and sidechain **Ducking** (dip one source
   under another). Every processor is clamped defensively so a hand-edited scene can't build a runaway.
 - **Monitoring, ducking, PTT/PTM, and LUFS**: a **monitor output** on any device (bounded, underrun-safe);
@@ -1757,9 +1755,3 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
 - Signed/notarized installers (Win MSI/NSIS, macOS .app/.dmg + the virtual-camera plugin, Linux AppImage/.deb/.rpm/Flatpak) + self-hosted auto-update.
 - Accessibility (keyboard-first, screen-reader-labeled, high-contrast) and UI localization into 18 languages (`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, English first, RTL Arabic); onboarding + templates.
 
-[Unreleased]: https://github.com/MikesRuthless12/freally-capture/commits/main
-[0.56.0]: https://github.com/MikesRuthless12/freally-capture/releases/tag/v0.56.0
-[0.55.0]: https://github.com/MikesRuthless12/freally-capture/releases/tag/v0.55.0
-[0.40.0]: https://github.com/MikesRuthless12/freally-capture/releases/tag/v0.40.0
-[0.25.0]: https://github.com/MikesRuthless12/freally-capture/releases/tag/v0.25.0
-[0.10.0]: https://github.com/MikesRuthless12/freally-capture/releases/tag/v0.10.0

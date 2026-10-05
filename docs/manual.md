@@ -1,4 +1,4 @@
-## Getting started {#getting-started}
+## Getting started
 
 Freally Capture is a desktop studio for Windows, macOS and Linux. This manual describes version 1.2.1, the current release.
 
@@ -7,7 +7,7 @@ Freally Capture is a desktop studio for Windows, macOS and Linux. This manual de
 3. On **macOS**, allow **Screen Recording** — and **Camera** and **Microphone** if you use them — in System Settings → Privacy & Security, then reopen the app. On **Linux with Wayland**, the desktop's own dialog asks which screen or window to share.
 4. Add your first source (see [Build a scene](#build-a-scene)) and you are ready to record or go live.
 
-## Build a scene {#build-a-scene}
+## Build a scene
 
 A scene is a stack of sources composed on the graphics card. A source can be shared by several scenes.
 
@@ -21,7 +21,7 @@ A scene is a stack of sources composed on the graphics card. A source can be sha
 
 > **The preview:** on Windows, macOS and Linux with X11, the program preview is painted straight from the graphics card, so dragging, scaling and rotating feel instant. On Wayland a standard preview is used, with the same on-canvas editing.
 
-## Filters and transitions {#filters}
+## Filters and transitions
 
 Stack filters on each source, on the graphics card, and choose how one scene gives way to the next.
 
@@ -37,7 +37,7 @@ Stack filters on each source, on the graphics card, and choose how one scene giv
 2. For a **Stinger**, pick the media and its transition point; for a **Luma Wipe**, pick the gradient and its softness.
 3. Switch scenes to see the transition play. In Studio Mode it plays when you send the preview to the program.
 
-## Compositor and visual effects {#compositor-fx}
+## Compositor and visual effects
 
 3D tilt, downstream keyers, freeze and clone, a family of blurs, motion transitions with rules, a shader studio, bezier masks and track-matte stingers.
 
@@ -79,7 +79,7 @@ Stack filters on each source, on the graphics card, and choose how one scene giv
 
 1. Set a stinger to carry its transparency as a **track matte**, with the fill and the matte **side by side** or **stacked**, so transparency survives codecs that drop it (H.264 and HEVC). Optionally **duck the program audio** under the stinger's own sound while it plays.
 
-## Overlays and more sources {#overlays}
+## Overlays and more sources
 
 Replay, playlists, titles, meters, a stats overlay, timers, an input overlay and two network feeds, all from the **Sources** dock's **+ / Add Source** menu.
 
@@ -138,7 +138,7 @@ Replay, playlists, titles, meters, a stats overlay, timers, an input overlay and
 
 > **Note:** Both network sources are **off until you add them**, stay on your own network, and never touch the internet: nothing finds you, and nothing dials out.
 
-## The Starting Soon countdown {#countdown}
+## The Starting Soon countdown
 
 A pre-show holding screen in one click: a big countdown to showtime over an image, a GIF, a video, a gradient or music, which flashes at zero and waits for you to cut to the show.
 
@@ -156,7 +156,7 @@ A pre-show holding screen in one click: a big countdown to showtime over an imag
 
 > **Tip:** For music behind a plain screen, leave the backdrop on Gradient or Transparent and add the music: a clean countdown with a soundtrack.
 
-## The audio mixer {#audio}
+## The audio mixer
 
 Mix every audio source, send it to up to 6 tracks, and clean up your microphone — all live.
 
@@ -167,7 +167,7 @@ Mix every audio source, send it to up to 6 tracks, and clean up your microphone 
 
 > **macOS note:** macOS does not give apps "what you hear" by itself. Use ScreenCaptureKit audio (macOS 13 or later) where it is available, or install a virtual device such as BlackHole and choose it as your system-audio source. Freally Capture guides you, and keeps recording even if one source cannot open.
 
-## Record {#record}
+## Record
 
 Record the program on several tracks with your graphics card's hardware encoder, or losslessly in Capture's own format.
 
@@ -178,7 +178,7 @@ Record the program on several tracks with your graphics card's hardware encoder,
 
 > **Codec note:** MP4 with H.264 and AAC (and HEVC or AV1) uses codecs covered by patents, provided by **ffmpeg**, which is *not bundled*: Freally Capture downloads it the first time you need it and checks it. The lossless **freally-video** format needs nothing downloaded.
 
-## Recording and replay depth {#recording-depth}
+## Recording and replay depth
 
 Everything around the file: separate recordings of each source, a clip trimmer, real transparency, splitting and markers on events, tasks after recording, an integrity check and SMPTE timecode. All of it is off until you turn it on, and none of it goes online.
 
@@ -219,7 +219,7 @@ Everything around the file: separate recordings of each source, a clip trimmer, 
 
 1. Open **SMPTE Timecode (LTC)**, turn on **Generate LTC onto a track**, and pick the mixer track and frame rate to feed external recorders and cameras. Set **Read LTC from** to an audio input to show a timecode line on the stats overlay and to stamp LTC chapter markers. Classic audio timecode, fully offline, accurate to one frame at 24, 25 and 30 fps.
 
-## Go live {#go-live}
+## Go live
 
 Stream straight from your computer to a platform over RTMP or RTMPS — never through a server of ours.
 
@@ -229,7 +229,7 @@ Stream straight from your computer to a platform over RTMP or RTMPS — never th
 4. If your connection drops, Freally Capture **reconnects by itself**, and your local recording keeps running whatever the stream does. Set a **stream delay** if you want one.
 5. Click **End Stream** to stop.
 
-## Broadcast safety {#broadcast-safety}
+## Broadcast safety
 
 Not losing the show — before, during and after.
 
@@ -251,7 +251,7 @@ Clicking **Go Live** first runs a checklist: stream targets have keys, a usable 
 3. **Recording file names** follow a template (**Settings → Output**) built from tokens — `{prefix}` `{date}` `{time}` `{scene}` `{profile}` `{canvas}` `{marker-count}` `{counter}` — for recordings, replays and stills, with their own folders for replays and stills.
 4. **Export diagnostics** saves a bundle of technical details to a file on your computer, built from a strict allowlist so that stream keys, passwords, file paths and names are never in it. You can read what it holds first; it stays where you save it and is never sent anywhere.
 
-## Sources and devices {#sources-devices}
+## Sources and devices
 
 Everything between the glass and the canvas: test signals, sync calibration, text from a file, timers, the hotkey map, mixer depth and real device controls.
 
@@ -275,7 +275,7 @@ Everything between the glass and the canvas: test signals, sync calibration, tex
 1. A video capture device's **Properties** offer **deinterlacing** for interlaced feeds, such as capture cards fed by older cameras and consoles: discard, bob, linear, blend or motion-adaptive, with the field order. It runs the same on every system; changing it restarts the device.
 2. **Camera controls** — exposure, white balance, focus, zoom, gain and more — appear in the same **Properties** while the camera runs. Windows and Linux use the standard UVC controls; macOS shows whatever the system reports, which is often nothing, and the panel says so rather than showing sliders that do nothing. Every adjustment is saved in a **profile for that camera**, applied again when it is plugged back in or the app restarts; **Reset profile** returns the defaults.
 
-## Automation and control {#automation}
+## Automation and control
 
 Let the studio drive itself with rules, macros and hardware controllers — every one of them limited to one fixed list of studio commands, so no automation can name a file, start a program or reach the internet.
 
@@ -302,7 +302,7 @@ Let the studio drive itself with rules, macros and hardware controllers — ever
 
 > **Note:** Every rule, macro, MIDI or OSC binding, panel button and rundown step goes through the same fixed list of commands as the remote-control API, so no controller can do what the app's own buttons cannot. Every network listener is off by default and stays on this computer unless you allow your network, and the OSC and panel settings warn you that network traffic is unencrypted before the port opens.
 
-## Multistream {#multistream}
+## Multistream
 
 Stream to several platforms at once — straight from your computer, with no relay service in between.
 
@@ -313,7 +313,7 @@ Stream to several platforms at once — straight from your computer, with no rel
 
 > **Free today:** every feature — multistream, SRT and WHIP, every filter, scripting, replay, the transition packs and the remote-control API — is free today, for everyone. Future versions may be sold.
 
-## Streaming reliability and insight {#streaming-insight}
+## Streaming reliability and insight
 
 Rehearse, measure and explain your show. Everything here is off or neutral by default, and none of it goes online.
 
@@ -340,7 +340,7 @@ Rehearse, measure and explain your show. Everything here is off or neutral by de
 
 1. On a source's row, use **Show on stream** / **Hide on stream** and **Show in recording** / **Hide in recording** to keep alerts and chat on the live stream while the recording stays clean, from one canvas. The main eye button still controls everything, and the preview, projectors and multiview always show the whole program.
 
-## Virtual camera {#virtual-camera}
+## Virtual camera
 
 Use your program as a webcam in any video-call app. **Windows only in 1.2.1.**
 
@@ -350,7 +350,7 @@ Use your program as a webcam in any video-call app. **Windows only in 1.2.1.**
 
 > **Per system:** on **Windows** the camera registers for your user, with no administrator rights, and is removed when you stop it. It is **not yet code-signed**, so Windows may warn about it and a hardened video-call app may refuse it; a full test inside a live call is still to be done. The **macOS** and **Linux** cameras are separate components that are *not in this release*. Freally Capture never installs a system component without asking, on any system.
 
-## Browser source {#browser-source}
+## Browser source
 
 Put a live web page — an alert overlay, a scoreboard, a chat widget — straight into a scene.
 
@@ -360,7 +360,7 @@ Put a live web page — an alert overlay, a scoreboard, a chat widget — straig
 
 > **Only http and https load.** The rule covers every page change, not just the address you type: if a page tries to move to `file://`, `javascript:` or `data:` — by a redirect, a script, a pop-up or a frame — the move is **cancelled**, so a page cannot read your files. On Windows the page runs in Chromium's sandbox. The runtime is **not yet code-signed**. The page's sound is not captured yet: this version is picture only.
 
-## Game capture {#game-capture}
+## Game capture
 
 Capture an exclusive-fullscreen game that ordinary window capture cannot see. **Windows only.**
 
@@ -370,7 +370,7 @@ Capture an exclusive-fullscreen game that ordinary window capture cannot see. **
 
 > **Read this before you use it.** Game capture works by **loading a DLL into the game**. Anti-cheat and antivirus software may treat that as tampering, and it can get an account **banned**. Nothing is ever loaded automatically: you agree **for one game at a time**, and that agreement can never be used for another game — and it never travels inside a shared scene collection. If a game refuses the hook, Freally Capture falls back to ordinary **Window Capture** with a message rather than failing. HDR games and Direct3D 12 games use Window Capture too. On macOS and Linux this source is not offered.
 
-## Replay buffer {#replay}
+## Replay buffer
 
 Keep the last moments in memory, so a hotkey saves what just happened.
 
@@ -378,7 +378,7 @@ Keep the last moments in memory, so a hotkey saves what just happened.
 2. Bind a global **Save Replay** hotkey in **Settings**.
 3. Press it to save the last seconds to a file — without interrupting your stream or your main recording. A "Replay saved" message confirms it.
 
-## Teleprompter {#teleprompter}
+## Teleprompter
 
 A smooth-scrolling script for the person on camera — on a panel in the app, a fullscreen projector that can be mirrored, and the LAN touch panel, all at once.
 
@@ -389,7 +389,7 @@ A smooth-scrolling script for the person on camera — on a panel in the app, a 
 5. **Read aloud** previews the script with your system's own speech: Windows' built-in voices, macOS's, and on Linux `spd-say` or `espeak-ng` where installed. No speech engine is bundled.
 6. **Autocomplete** suggests words and phrases in light grey as you type; press Tab to accept. Each of the 18 languages has its own dictionary on your computer, loaded only for the language you are writing in.
 
-## Remote control {#remote}
+## Remote control
 
 Drive the studio from a Stream Deck or a Companion-style controller — off by default, password-protected, on your own computer.
 
@@ -397,7 +397,7 @@ Drive the studio from a Stream Deck or a Companion-style controller — off by d
 2. It listens on `127.0.0.1` — this computer only — unless you explicitly allow your network.
 3. Point a Companion or Stream Deck client at the address shown. Switch scenes, run transitions, mute and unmute, start and stop recording, and save replays from hardware buttons.
 
-## Remote guests and show production {#production}
+## Remote guests and show production
 
 Turn a remote-guest session into a produced show: up to eight guests, drawing on the live program, a green room, private cues, each guest's connection at a glance, and an automatic grid. Everything here is off or unbound by default, and nothing connects until you invite someone.
 
@@ -429,7 +429,7 @@ Turn a remote-guest session into a produced show: up to eight guests, drawing on
 
 1. Turn on **Auto-grid** to keep seated guests in a tidy grid of one to nine that rearranges itself as guests join, leave or are seated, or press the arrange button to do it now. Each seat publishes its guest's name as a `{{guestN}}` variable, so a title source becomes a nameplate that updates by itself.
 
-## Studio management and workflow {#studio-management}
+## Studio management and workflow
 
 Make a whole layout portable and shareable, keep named versions of your scenes, theme the app, and put your favourite actions one tap away — all on your computer, with no server.
 
@@ -460,7 +460,7 @@ Make a whole layout portable and shareable, keep named versions of your scenes, 
 
 > **Tip:** Quick-action buttons run the same studio commands as hotkeys, and the grid is shared with the LAN touch panel: set it up once and it is on your phone too.
 
-## Settings {#settings}
+## Settings
 
 Profiles, scene collections, hotkeys and language. Everything is free today, so there is nothing to activate. **Settings** is one window with categories — General, Appearance, Streaming, Output, Replay, Hotkeys, Network, Accessibility and About — opened from the **menu bar** (File, Edit, View, Docks, Profile, Scene Collection, Tools and Help).
 
@@ -470,7 +470,7 @@ Profiles, scene collections, hotkeys and language. Everything is free today, so 
 4. **Accessibility:** choose the mixer's meter colors, including a color-blind-safe set. The whole app works from the keyboard, and screen readers announce going live, recording, reconnecting and dropped frames.
 5. **Language:** choose one of 18 languages; the app changes at once, and Arabic reads right to left.
 
-## Reporting a problem {#report}
+## Reporting a problem
 
 You decide whether a problem reaches the developer, and you see exactly what would be sent.
 
@@ -479,7 +479,7 @@ You decide whether a problem reaches the developer, and you see exactly what wou
 3. **Report** opens Freally Capture's report page on this site in your browser, with the technical facts already filled in: you can read them, but not change them. Add what you were doing and, if you like, an email address. Nothing is sent unless you press **Send** there.
 4. Nothing is ever sent in the background, and **Dismiss** sends nothing at all.
 
-## Privacy and the network {#privacy}
+## Privacy and the network
 
 Freally Capture has no account and no telemetry, and there is no cloud service of ours. Here is exactly what goes online, and what does not.
 
@@ -491,5 +491,5 @@ Freally Capture has no account and no telemetry, and there is no cloud service o
 6. **A chat overlay reads public chat** from the channel you point it at, the way a signed-out viewer would — no account, key or sign-in.
 7. **Two components are downloaded only when you first need them:** ffmpeg, for the codecs the platforms require, and the browser runtime, for the browser source. Each comes from its own publisher and is checked before use.
 8. **An update check** fetches one small file once per launch, and when you choose **Check for updates…**. Nothing about you or your computer is sent with it, and nothing is installed unless you say yes.
-9. **A problem report is sent only when you press Send** on the report page, after you have read what it holds (see [Reporting a problem](#report)).
+9. **A problem report is sent only when you press Send** on the report page, after you have read what it holds (see [Reporting a problem](#reporting-a-problem)).
 10. **No AI.** Every filter — noise suppression, chroma key, tone-mapping — is classic signal processing. The app contains no machine-learning model and downloads none.

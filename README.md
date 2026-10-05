@@ -204,9 +204,11 @@ packages each, and opens a **draft GitHub Release** with the downloadable instal
 Signed/notarized installers and the **signed, self-hosted auto-updater** shipped in **0.95.0** — the
 updater refuses any package it can't verify against a public key baked into the binary.
 
-The docs site lives in [`docs/`](docs/): a static site in the Freally family's design, dark only,
-in 18 languages — Home, Features, Documentation (written in `docs/manual.md`), Changelog (rendered
-from `CHANGELOG.md`) and the remote guest's join page. It offers no downloads.
+The docs site lives in [`docs/`](docs/): built by the Freally site kit (`docs/kit/`, the same
+byte for byte on every Freally site — never edited here) from `docs/site.json` and `docs/src/`,
+dark only, in 18 languages — Home, Features, Documentation (written in `docs/manual.md`) and
+Changelog (rendered from `CHANGELOG.md`) — plus the remote guest's join page (`docs/join.html`,
+its own page, with its strings in `docs/i18n/join/`). It offers no downloads.
 `npm run site:build` regenerates its derived parts; `npm run site:check`, `npm run check:downloads`
 and `npm run test:site` gate it (all three run in `npm run ci:local`). It is published with the
 other Freally sites at `https://freallyproducts.com/freally-capture/`.

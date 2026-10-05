@@ -1,22 +1,30 @@
 /**
- * ⛔ The docs site's gate — ported from Freally Flipcopy's `scripts/site.test.mjs`
- * (there it runs under Vitest; here under Node's own test runner, so the site
- * needs no dependency at all: `node --test scripts/site.test.mjs`).
+ * ⛔ The docs site's gate, run on the Freally site kit's output under Node's own
+ * test runner, so the site needs no dependency at all:
+ * `node --test scripts/site.test.mjs`.
  *
- *  - every relative link and source on every page resolves;
+ * Every page but one is built by the kit (`docs/kit/build.mjs`, from
+ * `docs/site.json` and `docs/src/`); `docs/join.html`, the guest's join page,
+ * is its own (with `site.js`, `styles.css` and `i18n/join/`). This holds both
+ * to the owner's rules:
+ *
+ *  - every relative link, source and in-page anchor resolves;
  *  - nothing is requested from a third party (no CDN, analytics, tracker or
- *    embedded font) — the only absolute URLs are links a reader clicks;
- *  - dark only, in the family's tokens, with the owner's green icon;
- *  - the owner's words: free today (never "free forever"), no report-a-bug link
- *    in the footer, none of the scrubbed pack names;
- *  - the 18 catalogs pass the locale rules (`scripts/lib/locales.mjs`), English
- *    is exactly what the markup and the join page's script say, and the long
- *    pages (changelog, manual) are translated whole in every language;
- *  - the changelog has a section for every rung the ladder calls done;
+ *    remote font) — the only absolute URLs are links a reader clicks;
+ *  - dark only, in the Freally lime, with the owner's green Capture icon;
+ *  - the owner's words: free today and future versions may be sold (never
+ *    "free forever"), no downloads, no report-a-bug link in the footer, none
+ *    of the scrubbed pack names, no private repository's URL;
+ *  - 18 languages: the site's own catalogues and the join page's pass the
+ *    locale rules (`scripts/lib/locales.mjs`), and the long pages (changelog,
+ *    manual) are translated whole in every language;
+ *  - the version ladder wears its "Done" pills, and the changelog has a
+ *    section for every rung the ladder calls done;
  *  - the guest's join page reads the token the app puts in the fragment.
  *
- * That the generated parts are current is `npm run site:check`'s; that there
- * is no download anywhere is `npm run check:downloads`'s.
+ * That the generated parts are current (and the kit untouched) is
+ * `npm run site:check`'s; that there is no download link anywhere is
+ * `npm run check:downloads`'s.
  */
 
 import assert from 'node:assert/strict';
@@ -24,16 +32,22 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { ROOT, SITE as DOCS, walk } from './lib/common.mjs';
+import { textOf } from '../docs/kit/markdown.mjs';
+import { joinEnglish } from './build-join-i18n.mjs';
+import { ROOT, SITE as DOCS, VERSION, walk } from './lib/common.mjs';
 import { CODES, problems } from './lib/locales.mjs';
-import { textOf } from './lib/markdown.mjs';
 
-const PAGES = ['index.html', 'features.html', 'documentation.html', 'changelog.html', 'join.html'];
+const SITE_JSON = JSON.parse(readFileSync(join(DOCS, 'site.json'), 'utf8'));
+const KIT_PAGES = ['index.html', 'features.html', 'documentation.html', 'changelog.html'];
+const PAGES = [...KIT_PAGES, 'join.html'];
 const html = Object.fromEntries(PAGES.map((p) => [p, readFileSync(join(DOCS, p), 'utf8')]));
+const KIT_JS = readFileSync(join(DOCS, 'kit', 'kit.js'), 'utf8');
+const KIT_CSS = readFileSync(join(DOCS, 'kit', 'kit.css'), 'utf8');
 const SITE_JS = readFileSync(join(DOCS, 'site.js'), 'utf8');
-const SEARCH_JS = readFileSync(join(DOCS, 'search.js'), 'utf8');
-const CSS = readFileSync(join(DOCS, 'styles.css'), 'utf8');
+const JOIN_CSS = readFileSync(join(DOCS, 'styles.css'), 'utf8');
 const JOIN_SCRIPT = /<script>([\s\S]*?)<\/script>/.exec(html['join.html'])?.[1] ?? '';
+const readJson = (...path) => JSON.parse(readFileSync(join(DOCS, ...path), 'utf8'));
+const OTHERS = CODES.filter((c) => c !== 'en');
 
 /** Words that are the same in every language on purpose: names and standards. */
 const INVARIANT = [
@@ -72,64 +86,56 @@ const INVARIANT = [
 
 /**
  * Strings that are correctly the same as English in one language, each with
- * its reason — per locale and per key, never a blanket word list, and the
+ * its reason — per catalogue, locale and key, never a blanket word list; the
  * locale rules fail when an excuse outlives the match it excuses.
  */
 const SAME_AS_ENGLISH = {
-  de: { 'ladder.version': '"Version" is the German word.' },
-  fr: {
-    'ladder.version': '"Version" is the French word.',
-    'nav.site': '"Site" is the French word.',
-    'nav.documentation': '"Documentation" is the French word.',
-    'docs.title': '"Documentation" is the French word.',
+  site: {
+    it: { 'featuresPage.compare.note.beta': '"in beta" is the Italian phrase.' },
   },
-  it: { 'featuresPage.compare.note.beta': '"in beta" is the Italian phrase.' },
-  'pt-BR': { 'nav.site': '"Site" is the Brazilian Portuguese word.' },
-  tr: { 'nav.site': '"Site" is the Turkish word.' },
+  join: {
+    fr: {
+      'nav.site': '"Site" is the French word.',
+      'nav.documentation': '"Documentation" is the French word.',
+    },
+    'pt-BR': { 'nav.site': '"Site" is the Brazilian Portuguese word.' },
+    tr: { 'nav.site': '"Site" is the Turkish word.' },
+  },
 };
 
-/** `data-i18n-attr="placeholder:search.placeholder"` as `[[attribute, key]]`, as site.js reads it. */
-const attrPairs = (value) =>
-  value.split(',').map((pair) => {
-    const [attr, key] = pair.split(':');
-    return [attr.trim(), key.trim()];
-  });
-
-/** Every `data-i18n` key on the pages and in the join page's script, with its English. */
-function markupEnglish() {
-  const out = new Map();
-  const set = (key, value, where) => {
-    if (out.has(key)) assert.equal(value, out.get(key), `${key} has two Englishes (${where})`);
-    out.set(key, value);
-  };
-  for (const [page, source] of Object.entries(html)) {
-    for (const m of source.matchAll(/<(\w+)[^>]*?\sdata-i18n="([^"]+)"[^>]*>([\s\S]*?)<\/\1\s*>/g)) {
-      set(m[2], textOf(m[3]), page);
-    }
-    for (const m of source.matchAll(/<\w+[^>]*data-i18n-attr="([^"]+)"[^>]*>/g)) {
-      for (const [attr, key] of attrPairs(m[1])) {
-        const value = new RegExp(`\\s${attr}="([^"]*)"`).exec(m[0])?.[1] ?? '';
-        set(key, textOf(value), page);
-      }
-    }
+/** Every `data-i18n`/`data-i18n-html`/`data-i18n-attr`/`data-cycle` key on a page. */
+function keysOn(source) {
+  const keys = new Set();
+  for (const m of source.matchAll(/\sdata-i18n(?:-html)?="([^"]+)"/g)) keys.add(m[1]);
+  for (const m of source.matchAll(/\sdata-cycle="([^"]+)"/g)) keys.add(m[1]);
+  for (const m of source.matchAll(/\sdata-i18n-attr="([^"]+)"/g)) {
+    for (const pair of m[1].split(',')) keys.add(pair.split(':')[1].trim());
   }
-  for (const m of JOIN_SCRIPT.matchAll(/\bT\(\s*"([\w.]+)",\s*"((?:[^"\\]|\\.)*)"/g)) {
-    set(m[1], JSON.parse(`"${m[2]}"`), 'join.html script');
-  }
-  return out;
+  return keys;
 }
 
-const catalog = (code) => JSON.parse(readFileSync(join(DOCS, 'i18n', `${code}.json`), 'utf8'));
+/** Every element id on a page. */
+const idsOn = (source) => new Set([...source.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 
 describe('the docs site: files and requests', () => {
   for (const page of PAGES) {
-    it(`${page} links only files that exist`, () => {
-      const local = [...html[page].matchAll(/\b(?:href|src|poster)="([^"]+)"/g)]
-        .map((m) => m[1])
-        .filter((url) => !/^[a-z]+:|^\/\/|^#/i.test(url))
-        .map((url) => url.replace(/[?#].*$/, ''));
+    it(`${page} links only files that exist, and anchors that exist`, () => {
+      const urls = [...html[page].matchAll(/\b(?:href|src|poster)="([^"]+)"/g)].map((m) => m[1]);
+      const local = urls.filter((url) => !/^[a-z]+:|^\/\//i.test(url));
       assert.ok(local.length > 3, `${page} links almost nothing`);
-      for (const url of local) assert.ok(existsSync(join(DOCS, url)), `${page}: ${url} is missing`);
+      for (const url of local) {
+        const [file, anchor] = url.split('#');
+        const target = file === '' ? page : file.replace(/\?.*$/, '');
+        assert.ok(existsSync(join(DOCS, target)), `${page}: ${target} is missing`);
+        if (anchor && target in html) {
+          assert.ok(idsOn(html[target]).has(anchor), `${page}: ${url} — ${target} has no #${anchor}`);
+        }
+      }
+    });
+
+    it(`${page} names every element id once`, () => {
+      const ids = [...html[page].matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+      assert.deepEqual(ids.filter((id, at) => ids.indexOf(id) !== at), []);
     });
 
     it(`${page} loads nothing from a third party`, () => {
@@ -141,10 +147,18 @@ describe('the docs site: files and requests', () => {
     });
   }
 
+  it('the only absolute links are https, to the Freally family', () => {
+    for (const page of KIT_PAGES) {
+      for (const [, url] of html[page].matchAll(/\shref="((?:[a-z]+:)?\/\/[^"]+)"/gi)) {
+        assert.match(url, /^https:\/\/freallyproducts\.com\//, `${page}: ${url}`);
+      }
+    }
+  });
+
   it('the scripts build no absolute URL to load and fetch nothing', () => {
     for (const [name, source] of [
+      ['kit/kit.js', KIT_JS],
       ['site.js', SITE_JS],
-      ['search.js', SEARCH_JS],
     ]) {
       const code = source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
       assert.doesNotMatch(code, /(?:[a-z]+:)?\/\/[\w.-]+\.[a-z]{2,}/i, name);
@@ -152,60 +166,93 @@ describe('the docs site: files and requests', () => {
     }
   });
 
-  it('the stylesheet imports nothing and embeds no font', () => {
-    const css = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.doesNotMatch(css, /@import|@font-face|url\(\s*['"]?(?:https?:)?\/\//);
+  it("the stylesheets import nothing, and a font is only ever this site's own file", () => {
+    for (const [name, source] of [
+      ['kit/kit.css', KIT_CSS],
+      ['styles.css', JOIN_CSS],
+    ]) {
+      const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
+      assert.doesNotMatch(css, /@import/, name);
+      assert.doesNotMatch(css, /url\(\s*['"]?(?:[a-z]+:)?\/\//i, name);
+      for (const [, url] of css.matchAll(/@font-face\s*\{[^}]*?url\(\s*['"]?([^'")]+)/g)) {
+        assert.ok(existsSync(join(DOCS, 'kit', url)), `${name}: the font ${url} is not on the site`);
+      }
+    }
   });
 
-  it('is published as-is (no Jekyll)', () => {
+  it('is published as-is (no Jekyll), with nothing left that the kit replaced', () => {
     assert.ok(existsSync(join(DOCS, '.nojekyll')));
+    assert.ok(!existsSync(join(DOCS, 'search.js')), "search.js is the kit's now");
+    for (const bundle of ['changelog', 'manual']) {
+      const scripts = readdirSync(join(DOCS, 'i18n', bundle)).filter((n) => n.endsWith('.js'));
+      assert.deepEqual(scripts, [], `i18n/${bundle}/*.js: the kit folds the long pages into i18n/<code>.js`);
+    }
+  });
+
+  it('every kit page has no inline script; the join page keeps its own', () => {
+    for (const page of KIT_PAGES) assert.doesNotMatch(html[page], /<script(?![^>]*\ssrc=)[^>]*>/, page);
+    assert.ok(JOIN_SCRIPT.length > 1000, 'the join page still carries its guest script');
   });
 });
 
 describe('the docs site: the family look', () => {
   it('is dark only: no light palette, no theme switch, no light media query', () => {
-    const css = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.match(css, /color-scheme:\s*dark/);
-    assert.doesNotMatch(css, /prefers-color-scheme/);
-    assert.doesNotMatch(css, /\[data-theme|\.light\b|theme-toggle/);
+    for (const [name, source] of [
+      ['kit/kit.css', KIT_CSS],
+      ['styles.css', JOIN_CSS],
+    ]) {
+      const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
+      assert.match(css, /color-scheme:\s*dark/, name);
+      assert.doesNotMatch(css, /prefers-color-scheme/, name);
+      assert.doesNotMatch(css, /\[data-theme|\.light\b|theme-toggle/, name);
+    }
     for (const [page, source] of Object.entries(html)) {
       assert.match(source, /<meta name="color-scheme" content="dark" \/>/, page);
       assert.doesNotMatch(source, /data-theme|theme-toggle|prefers-color-scheme/, page);
     }
-    assert.doesNotMatch(SITE_JS.replace(/\/\*[\s\S]*?\*\//g, ''), /theme/i);
-  });
-
-  it("uses the Freally family's token values (Flipcopy's site)", () => {
-    const FAMILY = {
-      '--color-bg': '#090c09',
-      '--color-surface': '#131813',
-      '--color-surface-2': '#1a211a',
-      '--color-border': '#27302a',
-      '--color-primary': '#79d920',
-      '--color-primary-hot': '#8cf523',
-      '--color-on-primary': '#090c09',
-      '--color-signal': '#22d3ee',
-      '--color-text': '#e8eaf0',
-      '--color-text-2': '#9aa3b2',
-      '--color-text-3': '#858fa0',
-      '--color-success': '#4ade80',
-      '--color-warning': '#fbbf24',
-      '--color-error': '#f87171',
-    };
-    for (const [name, value] of Object.entries(FAMILY)) {
-      assert.equal(new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(CSS)?.[1], value, name);
+    for (const [name, source] of [
+      ['kit/kit.js', KIT_JS],
+      ['site.js', SITE_JS],
+    ]) {
+      assert.doesNotMatch(source.replace(/\/\*[\s\S]*?\*\//g, ''), /data-theme|prefers-color-scheme/, name);
     }
   });
 
-  it('lets the manual contents scroll away on a phone (the static rule comes after the sticky one)', () => {
-    const sticky = CSS.indexOf('.manual-toc {\n  position: sticky;');
-    const phone = CSS.indexOf('@media (max-width: 860px)');
-    assert.ok(sticky !== -1 && phone !== -1, 'both rules exist');
-    assert.ok(phone > sticky, 'the one-column rule must follow the sticky rule, or the contents slide over the manual');
-    assert.match(CSS.slice(phone), /\.manual-toc \{\s*position: static;/);
+  it('stands on the Freally ground in the Freally lime', () => {
+    assert.equal(/--bg-base:\s*(#[0-9a-f]{6})/i.exec(KIT_CSS)?.[1], '#090c09');
+    assert.equal(/--accent:\s*(#[0-9a-f]{6})/i.exec(KIT_CSS)?.[1], '#79d920');
+    assert.equal(/--color-bg:\s*(#[0-9a-f]{6})/i.exec(JOIN_CSS)?.[1], '#090c09', 'the join page too');
+    assert.equal(/--color-primary:\s*(#[0-9a-f]{6})/i.exec(JOIN_CSS)?.[1], '#79d920', 'the join page too');
+    for (const page of KIT_PAGES) {
+      assert.match(html[page], /<meta name="theme-color" content="#090c09" \/>/, page);
+    }
   });
 
-  it("wears the owner's green Capture icon, 96px in the hero, and never the old one", () => {
+  it("is the kit's Capture site, locked to its own origin", () => {
+    assert.equal(SITE_JSON.product, 'capture');
+    assert.equal(SITE_JSON.name, 'Freally Capture');
+    for (const page of KIT_PAGES) {
+      assert.match(
+        html[page],
+        /<html lang="en" dir="ltr" class="no-js" data-page="\w+" data-product="capture" data-name="Freally Capture"/,
+        page,
+      );
+      assert.match(html[page], /<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self';/, page);
+      assert.match(html[page], /<link rel="stylesheet" href="kit\/kit\.css" \/>/, page);
+      assert.match(html[page], /<script src="kit\/kit\.js"><\/script>/, page);
+    }
+  });
+
+  it('names the released version in every footer — the one the app reports', () => {
+    assert.equal(SITE_JSON.version, VERSION, 'site.json "version" is package.json\'s');
+    assert.equal(SITE_JSON.status, 'kit.status.version');
+    for (const page of KIT_PAGES) {
+      assert.ok(html[page].includes(`<span class="status" data-i18n="kit.status.version">Version ${VERSION}</span>`), page);
+    }
+  });
+
+  it("wears the owner's green Capture icon, large in the hero, and never the old one", () => {
+    assert.equal(SITE_JSON.icon, 'capture-icon.png');
     for (const name of [
       'capture-icon.png',
       'favicon.ico',
@@ -218,29 +265,39 @@ describe('the docs site: the family look', () => {
       assert.ok(existsSync(join(DOCS, name)), name);
     }
     assert.ok(!existsSync(join(DOCS, 'freally-icon.png')), 'the old icon is gone');
-    for (const [page, source] of Object.entries(html)) {
-      assert.match(source, /class="wordmark"[\s\S]*?<img src="capture-icon\.png"/, page);
-      assert.doesNotMatch(source, /freally-icon\.png/, page);
+    for (const [page, source] of Object.entries(html)) assert.doesNotMatch(source, /freally-icon\.png/, page);
+    for (const page of KIT_PAGES) {
+      assert.match(html[page], /<a class="nav__brand" href="index\.html"><img src="capture-icon\.png"/, page);
     }
-    assert.match(html['index.html'], /<img class="mark" src="capture-icon\.png" alt="" width="96" height="96" \/>/);
+    assert.match(
+      html['index.html'],
+      /<div class="hero__core"><img src="capture-icon\.png" alt="" width="200" height="200" \/>/,
+    );
+    assert.match(html['join.html'], /<img class="mark" src="capture-icon\.png" alt="" width="96" height="96" \/>/);
   });
 
-  it('has the header and footer on every page, and the footer has no link (no report-a-bug)', () => {
+  it('has the navigation and the language picker on every page, and no report-a-bug link in the footer', () => {
     for (const [page, source] of Object.entries(html)) {
       assert.match(source, /<select class="locale"/, `${page}: the language picker`);
-      for (const nav of ['index.html', 'features.html', 'documentation.html', 'changelog.html']) {
-        assert.match(source, new RegExp(`<nav class="site-nav"[\\s\\S]*href="${nav}"`), `${page}: ${nav}`);
+      for (const nav of KIT_PAGES) {
+        assert.match(source, new RegExp(`<nav class="site-nav"[\\s\\S]*?href="${nav}"`), `${page}: ${nav}`);
       }
-      const footer = /<footer class="site-footer">([\s\S]*?)<\/footer>/.exec(source)?.[1];
+      const footer = /<footer\b[^>]*>([\s\S]*?)<\/footer>/.exec(source)?.[1];
       assert.ok(footer, `${page} has the footer`);
-      assert.doesNotMatch(footer, /<a\b/, `${page}: a link in the footer`);
-      assert.doesNotMatch(footer, /report/i, `${page}: a report link in the footer`);
+      assert.doesNotMatch(footer, /href="[^"]*report/i, `${page}: a report link in the footer`);
+      assert.doesNotMatch(textOf(footer), /report a (?:bug|problem)/i, `${page}: report-a-bug in the footer`);
     }
   });
 });
 
 describe("the docs site: the owner's words", () => {
-  const files = [...walk(DOCS, { skipDirs: new Set(['vendor']), ext: new Set(['.html', '.js', '.json', '.md', '.css']) })];
+  const files = [
+    ...walk(DOCS, {
+      skipDirs: new Set(['vendor', 'fonts']),
+      ext: new Set(['.html', '.js', '.json', '.md', '.css']),
+    }),
+    join(ROOT, 'CHANGELOG.md'),
+  ];
 
   it('never says "free forever"; says free today and that future versions may be sold', () => {
     for (const file of files) {
@@ -252,10 +309,17 @@ describe("the docs site: the owner's words", () => {
       );
       assert.doesNotMatch(text, /free\s+forever|forever\s+free|always\s+(?:be\s+)?free|free\s+for\s+ever/i, file);
     }
-    const en = catalog('en');
-    assert.match(en['notice.price'], /free today/);
-    assert.match(en['notice.price'], /future versions may be sold/);
-    for (const page of ['index.html', 'features.html']) assert.match(html[page], /data-i18n="notice.price"/, page);
+    const price =
+      'Freally Capture is free today, but it might not be free forever: future versions may be sold.';
+    for (const page of ['index.html', 'features.html']) {
+      assert.ok(html[page].includes(`<p class="fineprint" data-i18n="kit.price">${price}</p>`), page);
+    }
+    assert.match(SITE_JSON.strings['footer.licence'], /Free to use today; future versions may be sold/);
+  });
+
+  it('offers no download, and the home page says so', () => {
+    assert.match(html['index.html'], /<strong data-i18n="kit.noDownloads">There are no downloads yet/);
+    for (const page of PAGES) assert.doesNotMatch(html[page], /<a\b[^>]*\sdownload(?=[\s=>])/i, page);
   });
 
   it('never writes the scrubbed pack names', () => {
@@ -270,76 +334,129 @@ describe("the docs site: the owner's words", () => {
       assert.doesNotMatch(text, scrubbed, file);
     }
   });
+
+  it("names no private repository's URL (the changelog keeps no reference links)", () => {
+    for (const page of PAGES) assert.doesNotMatch(html[page], /github\.com\/MikesRuthless12/i, page);
+    // ⚠ The kit renders a reference-link definition (`[1.0.0]: https://…`) as
+    // a paragraph, so the changelog carries none.
+    assert.doesNotMatch(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), /^\s{0,3}\[[^\]]+\]:\s+\S+/m);
+  });
 });
 
 describe('the docs site: 18 languages', () => {
-  const english = markupEnglish();
-  const catalogs = Object.fromEntries(
-    readdirSync(join(DOCS, 'i18n'))
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => f.replace(/\.json$/, ''))
-      .map((code) => [code, catalog(code)]),
-  );
+  const english = readJson('i18n', 'en.json');
+  const siteCatalogs = Object.fromEntries(CODES.map((code) => [code, readJson('i18n', `${code}.json`)]));
 
-  it('the picker offers exactly the 18, English first, Arabic right to left', () => {
-    const picker = [...SITE_JS.matchAll(/\{ code: '([\w-]+)'/g)].map((m) => m[1]);
+  it("the kit's picker offers exactly the 18, English first, Arabic right to left", () => {
+    const picker = [...KIT_JS.matchAll(/\{ code: '([\w-]+)'/g)].map((m) => m[1]);
     assert.deepEqual(picker, CODES);
-    assert.match(SITE_JS, /\{ code: 'ar', name: 'العربية', rtl: true \}/);
+    assert.match(KIT_JS, /\{ code: 'ar', name: 'العربية', rtl: true \}/);
+    const joinPicker = [...SITE_JS.matchAll(/\{ code: '([\w-]+)'/g)].map((m) => m[1]);
+    assert.deepEqual(joinPicker, CODES, 'the join page offers the same 18');
     assert.match(SITE_JS, /document\.documentElement\.dir = locale\.rtl === true \? 'rtl' : 'ltr'/);
   });
 
-  it('en.json is exactly the English on the pages', () => {
-    for (const [key, value] of english) assert.equal(catalogs.en?.[key], value, key);
+  it('one language choice holds on every page, the join page included', () => {
+    const kitKey = /var STORE_LOCALE = '([^']+)'/.exec(KIT_JS)?.[1];
+    assert.ok(kitKey, 'the kit stores the choice');
+    assert.equal(/var STORE_LOCALE = '([^']+)'/.exec(SITE_JS)?.[1], kitKey);
   });
 
-  it('the 18 catalogs pass the locale rules: same keys, translated, no mojibake', () => {
-    const used = new Set([
-      ...english.keys(),
-      ...Object.keys(catalogs.en ?? {}).filter((key) => SEARCH_JS.includes(`'${key}'`)),
-    ]);
-    assert.deepEqual(problems(catalogs, used, { preserved: INVARIANT, sameAsEnglish: SAME_AS_ENGLISH }), []);
-  });
-
-  it('each language but English has its catalogue script, and each long page its bundle', () => {
-    assert.ok(SITE_JS.includes("'i18n/' + code + '.js'"));
-    assert.ok(SITE_JS.includes("'i18n/' + named[b] + '/' + code + '.js'"));
-    for (const code of CODES.filter((c) => c !== 'en')) {
-      for (const path of [`${code}.js`, `changelog/${code}.js`, `manual/${code}.js`]) {
-        assert.ok(existsSync(join(DOCS, 'i18n', path)), `i18n/${path}`);
+  it("en.json is exactly the site's own keys on the kit's pages", () => {
+    const used = new Set();
+    for (const page of KIT_PAGES) {
+      for (const key of keysOn(html[page])) {
+        if (!/^(?:kit|changelog|manual)\./.test(key)) used.add(key);
       }
     }
-    assert.ok(!existsSync(join(DOCS, 'i18n', 'en.js')), 'English is the markup');
-    assert.match(html['changelog.html'], /<html lang="en" dir="ltr" data-i18n-bundles="changelog">/);
-    assert.match(html['documentation.html'], /<html lang="en" dir="ltr" data-i18n-bundles="manual">/);
+    assert.deepEqual([...used].sort(), Object.keys(english).sort());
   });
 
-  it('every rung of the ladder carries its "Done" pill, translated', () => {
-    const rows = [...html['index.html'].matchAll(/<tr>\s*<td><code>(v[\d.]+)<\/code><\/td>\s*<td>(<span[^>]*>[^<]*<\/span>)/g)];
-    assert.ok(rows.length >= 20, 'the ladder is on the home page');
-    for (const [, version, pill] of rows) {
-      assert.match(pill, /class="state state-done" data-i18n="ladder.state.done">Done</, version);
+  it("the site's 18 catalogues pass the locale rules: same keys, translated, no mojibake", () => {
+    assert.deepEqual(
+      problems(siteCatalogs, new Set(Object.keys(english)), {
+        preserved: INVARIANT,
+        sameAsEnglish: SAME_AS_ENGLISH.site,
+      }),
+      [],
+    );
+  });
+
+  it('each language but English has its catalogue scripts; English is the markup', () => {
+    for (const code of OTHERS) {
+      assert.ok(existsSync(join(DOCS, 'i18n', `${code}.js`)), `i18n/${code}.js`);
+      assert.ok(existsSync(join(DOCS, 'i18n', 'join', `${code}.js`)), `i18n/join/${code}.js`);
+    }
+    assert.ok(!existsSync(join(DOCS, 'i18n', 'en.js')), 'English is the markup');
+    assert.ok(!existsSync(join(DOCS, 'i18n', 'join', 'en.js')), 'English is the markup');
+  });
+
+  it('a translated headline keeps its two colours and its cycling phrases', () => {
+    for (const code of OTHERS) {
+      const headline = siteCatalogs[code]['hero.headline'];
+      assert.match(
+        headline,
+        /^<span class="hl-muted">[^<]+<\/span> ?<span class="cycle" data-cycle="hero.cycle">[^<]+<\/span>$/,
+        code,
+      );
+      const phrases = siteCatalogs[code]['hero.cycle'].split('|');
+      assert.equal(phrases.length, 3, `${code}: three cycling phrases`);
+      assert.ok(headline.includes(`>${phrases[0]}</span>`), `${code}: the headline shows the first phrase`);
+    }
+  });
+
+  it("the join page's 18 catalogues are exactly its English, and pass the locale rules", () => {
+    const joinEn = Object.fromEntries(joinEnglish(html['join.html']));
+    assert.deepEqual(readJson('i18n', 'join', 'en.json'), joinEn);
+    const catalogs = Object.fromEntries(CODES.map((code) => [code, readJson('i18n', 'join', `${code}.json`)]));
+    assert.deepEqual(
+      problems(catalogs, new Set(Object.keys(joinEn)), {
+        preserved: INVARIANT,
+        sameAsEnglish: SAME_AS_ENGLISH.join,
+      }),
+      [],
+    );
+    assert.ok(SITE_JS.includes("script.src = 'i18n/join/' + code + '.js';"));
+  });
+
+  it('every rung of the ladder carries its "Done" pill, translated by the kit', () => {
+    const rungs = [
+      ...html['index.html'].matchAll(
+        /<li class="rung rung--(\w+)[^"]*"><code class="rung__ver">(v[\d.]+)<\/code>(<span[^>]*>[^<]*<\/span>)/g,
+      ),
+    ];
+    const ladder = readJson('ladder.json').rungs;
+    assert.equal(rungs.length, ladder.length, 'the whole ladder is on the home page');
+    assert.ok(rungs.length >= 20);
+    for (const [, state, version, pill] of rungs) {
+      assert.equal(state, 'done', version);
+      assert.match(pill, /class="state state-done" data-i18n="kit.ladder.done">Done</, version);
+    }
+    for (const code of OTHERS) {
+      const done = readJson('kit', 'i18n', `${code}.json`)['kit.ladder.done'];
+      assert.ok(typeof done === 'string' && done !== '' && done !== 'Done', `${code}: "Done" translated`);
     }
   });
 });
 
 /** The long pages, each keyed block by block and translated whole. */
-for (const [bundle, page] of [
-  ['changelog', 'changelog.html'],
-  ['manual', 'documentation.html'],
+for (const [bundle, page, start] of [
+  ['changelog', 'changelog.html', '<div class="releases">'],
+  ['manual', 'documentation.html', '<div class="manual-body">'],
 ]) {
   describe(`the ${bundle}, in every language`, () => {
-    const folder = join(DOCS, 'i18n', bundle);
-    const blocks = JSON.parse(readFileSync(join(folder, 'en.json'), 'utf8'));
-    const marker = bundle === 'changelog' ? 'CHANGELOG' : 'MANUAL';
+    const blocks = readJson('i18n', bundle, 'en.json');
+    const source = html[page];
+    const body = source.slice(source.indexOf(start), source.indexOf('</main>'));
 
     it('keys every heading, paragraph and item on the page, and en.json is exactly those', () => {
-      const source = html[page];
-      const body = source.slice(source.indexOf(`<!-- ${marker}:START`), source.indexOf(`<!-- ${marker}:END`));
+      assert.ok(source.includes(start), `${page} has its ${bundle}`);
+      assert.ok(Object.keys(blocks).length > 250, `${bundle}: the whole of it`);
       const unkeyed = [...body.matchAll(/<(h[2-6]|p|li)(\s[^>]*)?>/g)]
         .filter((m) => !/\sdata-i18n-html="/.test(m[2] ?? ''))
         .map((m) => m[0]);
       assert.deepEqual(unkeyed, []);
-      const keys = new Set([...source.matchAll(/data-i18n-html="([^"]+)"/g)].map((m) => m[1]));
+      const keys = new Set([...body.matchAll(/data-i18n-html="([^"]+)"/g)].map((m) => m[1]));
       assert.deepEqual([...keys].sort(), Object.keys(blocks).sort());
     });
 
@@ -347,9 +464,13 @@ for (const [bundle, page] of [
       const spans = (s) => (s.match(/`[^`]+`/g) ?? []).sort();
       const targets = (s) => [...s.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).sort();
       const bolds = (s) => (s.match(/\*\*/g) ?? []).length;
-      for (const code of CODES.filter((c) => c !== 'en')) {
-        const translated = JSON.parse(readFileSync(join(folder, `${code}.json`), 'utf8'));
-        assert.deepEqual(Object.keys(translated), Object.keys(blocks), `${code}: the keys of en.json, in order`);
+      for (const code of OTHERS) {
+        const translated = readJson('i18n', bundle, `${code}.json`);
+        assert.deepEqual(
+          Object.keys(translated).sort(),
+          Object.keys(blocks).sort(),
+          `${code}: the keys of en.json`,
+        );
         for (const [key, englishText] of Object.entries(blocks)) {
           const text = translated[key];
           assert.equal(typeof text, 'string', `${code} ${key}`);
@@ -363,10 +484,25 @@ for (const [bundle, page] of [
   });
 }
 
+describe('the manual', () => {
+  it('is docs/manual.md, chapter by chapter, with a contents entry for each', () => {
+    const chapters = [...readFileSync(join(DOCS, 'manual.md'), 'utf8').matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+    assert.ok(chapters.length >= 20);
+    for (const chapter of chapters) {
+      assert.doesNotMatch(chapter, /\{#/, `"${chapter}": the kit takes no explicit heading ids`);
+    }
+    const toc = /<nav class="manual-toc"[\s\S]*?<\/nav>/.exec(html['documentation.html'])?.[0] ?? '';
+    const entries = [...toc.matchAll(/<li><a href="#([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(entries.length, chapters.length);
+    const ids = idsOn(html['documentation.html']);
+    for (const id of entries) assert.ok(ids.has(id), `#${id}`);
+  });
+});
+
 describe('the changelog', () => {
   const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8');
   const headings = [...changelog.matchAll(/^## \[(\d[^\]]*)\]/gm)].map((m) => `v${m[1]}`);
-  const done = JSON.parse(readFileSync(join(DOCS, 'ladder.json'), 'utf8'))
+  const done = readJson('ladder.json')
     .rungs.filter((rung) => rung.state === 'done')
     .map((rung) => rung.version);
 
@@ -374,7 +510,7 @@ describe('the changelog', () => {
     for (const version of done) assert.ok(headings.includes(version), `CHANGELOG.md has no ${version}`);
   });
 
-  it('lists each version once, newest first', () => {
+  it('lists each version once, newest first, and the page has no empty release', () => {
     assert.equal(new Set(headings).size, headings.length);
     const order = (v) => v.slice(1).split(/[.-]/).map((n) => Number.parseInt(n, 10) || 0);
     const sorted = [...headings].sort((a, b) => {
@@ -383,12 +519,17 @@ describe('the changelog', () => {
       return 0;
     });
     assert.deepEqual(headings, sorted);
+    // ⚠ The kit renders every `##` as a release card: an empty `## [Unreleased]`
+    // between releases would be a card with nothing in it.
+    for (const card of html['changelog.html'].matchAll(/<article class="release[^"]*"[^>]*>([\s\S]*?)<\/article>/g)) {
+      assert.match(card[1], /<\/h2>\s*\S/, 'a release card with nothing in it');
+    }
   });
 
-  it('is filled by site.js as HTML, and given back its English', () => {
-    assert.ok(SITE_JS.includes("root.querySelectorAll('[data-i18n-html]')"));
-    assert.match(SITE_JS, /strings === null \? englishMarkup :/);
-    assert.match(SITE_JS, /\.innerHTML = markup;/);
+  it("is the site's changelog page, one card per version", () => {
+    assert.equal(SITE_JSON.changelog, '../CHANGELOG.md');
+    const cards = [...html['changelog.html'].matchAll(/<article class="release/g)].length;
+    assert.equal(cards, [...changelog.matchAll(/^## /gm)].length);
   });
 });
 
@@ -398,7 +539,7 @@ describe("the guest's join page", () => {
     `${/function parseToken\(input\) \{[\s\S]*?\n {6}\}/.exec(JOIN_SCRIPT)?.[0]}; return parseToken;`,
   )();
 
-  it("reads the token the app puts in the fragment, and the older query form", () => {
+  it('reads the token the app puts in the fragment, and the older query form', () => {
     // ui/src/remote/invite.ts `webJoinLink`: `join.html#token=…`.
     assert.equal(parseToken('#token=abc_-123'), 'abc_-123');
     assert.equal(parseToken('?token=abc'), 'abc');
@@ -406,10 +547,26 @@ describe("the guest's join page", () => {
     assert.equal(parseToken(''), null);
   });
 
-  it('still speaks the app\'s protocol and offers the app link', () => {
-    for (const piece of ['t === "host"', 't === "cue"', 't === "greenRoom"', 't === "bye"', 'kind: "screen"', 'freally://join?token=']) {
+  it("still speaks the app's protocol and offers the app link", () => {
+    for (const piece of [
+      't === "host"',
+      't === "cue"',
+      't === "greenRoom"',
+      't === "bye"',
+      'kind: "screen"',
+      'freally://join?token=',
+    ]) {
       assert.ok(JOIN_SCRIPT.includes(piece), piece);
     }
     assert.match(html['join.html'], /<script src="vendor\/peerjs\.min\.js"><\/script>/);
+    assert.match(html['join.html'], /<script src="site\.js"><\/script>/);
+    assert.match(html['join.html'], /<link rel="stylesheet" href="styles\.css" \/>/);
+  });
+
+  it('gets its strings from site.js, in the language on the page', () => {
+    assert.ok(SITE_JS.includes('window.CAPTURE_T = function (key, english, values)'));
+    assert.ok(SITE_JS.includes("new CustomEvent('capture:locale'"));
+    assert.ok(JOIN_SCRIPT.includes('window.CAPTURE_T(key, english, values)'));
+    assert.ok(JOIN_SCRIPT.includes('document.addEventListener("capture:locale"'));
   });
 });

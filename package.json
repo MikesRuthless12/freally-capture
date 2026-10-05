@@ -19,8 +19,8 @@
     "test:e2e": "npm run test:e2e --workspace ui",
     "i18n:lint": "npm run i18n:lint --workspace ui",
     "theme:lint": "npm run theme:lint --workspace ui",
-    "site:build": "node scripts/build-docs-site.mjs",
-    "site:check": "node scripts/build-docs-site.mjs --check",
+    "site:build": "node docs/kit/build.mjs && node scripts/build-join-i18n.mjs",
+    "site:check": "node docs/kit/build.mjs --check && node scripts/build-join-i18n.mjs --check",
     "check:downloads": "node scripts/check-no-downloads.mjs",
     "test:site": "node --test scripts/site.test.mjs",
     "ci:local": "node scripts/ci-local.mjs"
