@@ -1,0 +1,48 @@
+# Freally Capture — The Roadmap (the work after v1.2.1)
+
+> Written 2026-10-06 from Capture's docs site (`docs/`), `README.md`, `CHANGELOG.md`, `SECURITY.md`, `PRIVACY.md`, `THIRD-PARTY-NOTICES.md`, `THIRD-PARTY.md`, `Cargo.toml` and `package.json`, on the owner's instruction below. Checkboxes are updated as tasks are completed.
+> The coding agent MUST mark tasks `- [x]` as they are finished, and MUST end every phase with **THE PHASE CLOSEOUT** below.
+
+**Status:** 0/69 tasks complete · 0/15 future-ladder items
+**Released:** `v1.2.1` (2026-08-20). Everything up to it is done, and is recorded in § 2 rather than re-planned.
+**Current Phase:** Phase 1 — House Rules and Loose Ends (`v1.3.0`)
+
+Read with `build-prompts-guide.md`, which sits beside this file: how an agent works here, and the copy-paste prompt for each phase. Capture has no separate vision, PRD or go-to-market file in this tree. The site, the README and the changelog describe what exists; this file plans what comes next.
+
+⛔ **Private.** This file and the guide sit at the repo root and are gitignored (`.gitignore` lists `product-roadmap.md`, and `*[Pp]rompt*.md` covers the guide). Never move them into `docs/`: in Capture, `docs/` *is* the public docs site, published from the pushed `main` by `Freally Bugs/publish.py`. By Capture's own rule (the `note` in `docs/ladder.json`), the public ladder lists only versions that have shipped. Nothing in this file appears on the site until it ships.
+
+---
+
+## ⛔⛔ THE OWNER'S FLEET-WIDE INSTRUCTION — 2026-10-12: PRIVATE DOCS NEVER REACH A DOCS SITE (every Freally app; above everything below)
+
+> *"you must never publish private docs to the docs sites"* · *"yes, put that in all my builds roadmaps for every Freally based product"* — the owner, 2026-10-12, verbatim.
+
+- **What is private:**
+  - Every planning doc: the PRD, this roadmap, the vision, the GTM, the build-prompts guide, the name notes, `vision.json`, `Live-To-Do.md` and any research.
+  - Internal notes that were not written for users: runbooks, dataset protocols, test matrices, legal analyses.
+- **Never on a site:** neither these files nor their private content. That means task ids, Open Question numbers, private file names, pricing that hasn't been announced, and owner-only items. Site text is written for the public. The changelog the site renders follows the same rule.
+- **Publish only the built site:** pages, `i18n/`, `kit/`, media, favicons, `ladder.json`, `site.json` and `.nojekyll`. Where a site's folder also holds private files, that site's entry in Freally Bugs' `publish.py` excludes them by name. Before any publish, look at the exact file list.
+- **A gate, not a promise:** add `scripts/check-no-private-docs.mjs` to `ci:local` and the docs-site checks. Freally Handscore wrote it on 2026-10-12; copy it. It fails when:
+  - the site folder holds a private doc, or any Markdown;
+  - a published file carries a task id, an Open Question, the planning tool's name, or a private file's name.
+
+  Build it at this product's next phase closeout, with a test watched failing. Fix whatever it finds then; a live changelog that lists task ids loses them.
+- **Found 2026-10-12:** five internal docs were live on freallyproducts.com:
+  - Freally MIDI Master's crash runbook, dataset protocol and DAW matrix;
+  - Freally Oscillate's collaboration notes;
+  - Freally Unloop's dataset protocol.
+
+  `publish.py` now excludes them, and they are being scrubbed from the public pages repo's history.
+
+## ⛔⛔ THE OWNER'S FLEET-WIDE INSTRUCTION — 2026-10-09: SELLING, THROUGH POLAR (Polar until later that night) (every Freally app; above everything below)
+
+- ⛔⛔ **THE STORE IS POLAR, NOT LEMON SQUEEZY — switched the same night** (owner, 2026-10-09: *"does Polar do the taxes for me as far as sales tax if there is any, if it does, let's use polar instead"*). It does: **Polar is the merchant of record** — it charges each buyer their own location's sales tax/VAT/GST (US sales tax, EU VAT, Canadian GST) and files and remits it; the owner pays only his own income tax. **Starter plan: no monthly fee, 5% + 50¢ per sale** (+1.5% on non-US cards; paid plans from $20/month lower the rate; $15 per chargeback). It hosts the paid download (up to 10 GB per file), issues licence keys, and new files reach existing customers automatically. The owner's quotes below still say *Lemon Squeezy* because that is what was said — read the store as **Polar**.
+
+*"so can you put on all my apps that I will eventually use 'Lemon Squeezy' as long as i can keep my 'freallyproducts.com' site, and no, i will eventually be selling Oscillate as well, i told you that for all my repos, i might eventually be selling them, so they are free for now, but i have not posted downloads, and eventually i will ensure that they have a 'trial version' and a 'paid version' for all apps"*
+
+- **Freally Capture is free *for now*, and will be sold.** It gets a **trial version** and a **paid version**.
+- **Polar** is the store: checkout, sales tax/VAT (merchant of record), licence keys and the paid version's download (Starter plan: 5% + 50¢ per sale, no monthly fee, as checked 2026-10-09). **freallyproducts.com stays** (GitHub Pages, the Freally site kit) and links to Polar's checkout; it never hosts an installer (GitHub Pages: 1 GB per site, 100 MB per file).
+- ⛔ **No installer is ever public** (owner, 2026-10-09, later the same night: *"and i am doing LemonSqueezy, i do not want installers to be public at all"*). Every download — the trial and the paid version — is delivered **only through Polar**; there is no public installers repository on GitHub or anywhere else, and the source repository stays private. ⚠ So an auto-updater cannot read a public release: where updates come from is designed together with the Polar integration (licence-gated), never as a public file.
+- ▶ **Updates without a public installer — the approach for every app** (owner, 2026-10-09: *"how will i get to do the auto-updater using 'LemonSqueezy'? is that possible, because i don't want my downloads for installers to be public, so how do i get them to be private and available for end users to access updates?"*). Polar sells, issues licence keys and gives a buyer every file attached to the product in their customer portal; it runs no update feed, so the app's updater is built on top of it in one of two shapes. **(1) Notify only — first, with no server:** the app reads a tiny public version file on freallyproducts.com (a version number and its notes, never an installer) and, when a newer version exists, sends the buyer to their Polar order email / *customer portal* for the new file. **(2) Real one-click auto-update — when silent updates are wanted:** installers live in private storage (e.g. a Cloudflare R2 bucket nobody can browse); a small update service (e.g. a Cloudflare Worker on `updates.freallyproducts.com`) receives each update check with the licence key (or the trial's id), validates it with Polar's licence API, and answers with the update manifest and a download link that expires within minutes; the installer stays signed with the app's own updater key, so a tampered file is refused. Trial installs get trial builds the same way. Likely within the free tiers of both at the start (check current pricing). ⚠ Nothing of this is built before the owner turns sales on.
+- ⛔ **OPTION 1 CHOSEN — notify only** (owner, 2026-10-09: *"Option 1, notify only … this is the option i am going with as long as people that already own a serial key can get access to the updates"*). The app reads a small public version file on freallyproducts.com (version and notes, never an installer) and sends the buyer to their Polar order to download; no update server. ✅ Polar confirms existing buyers get every new file added to the product from their *customer portal* (polar.sh/docs/features/benefits/file-downloads: "Adding or re-enabling files gives all current customers … access") — ⚠ and lose a file that is deleted, so a new version is uploaded before the old one is removed (Polar can also *disable* a file, which keeps it for existing customers and hides it from new o
+⟦RECOVERY: 141781 bytes of this file could not be recovered here⟧
