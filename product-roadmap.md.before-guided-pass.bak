@@ -29,7 +29,7 @@ Read with `build-prompts-guide.md`, which sits beside this file: how an agent wo
   Build it at this product's next phase closeout, with a test watched failing. Fix whatever it finds then; a live changelog that lists task ids loses them.
 - **Found 2026-10-12:** five internal docs were live on freallyproducts.com:
   - Freally MIDI Master's crash runbook, dataset protocol and DAW matrix;
-  - Freally Oscillate's collaboration notes;
+  - Freally Wavelyne's collaboration notes;
   - Freally Unloop's dataset protocol.
 
   `publish.py` now excludes them, and they are being scrubbed from the public pages repo's history.
@@ -38,7 +38,7 @@ Read with `build-prompts-guide.md`, which sits beside this file: how an agent wo
 
 - ⛔⛔ **THE STORE IS POLAR, NOT LEMON SQUEEZY — switched the same night** (owner, 2026-10-09: *"does Polar do the taxes for me as far as sales tax if there is any, if it does, let's use polar instead"*). It does: **Polar is the merchant of record** — it charges each buyer their own location's sales tax/VAT/GST (US sales tax, EU VAT, Canadian GST) and files and remits it; the owner pays only his own income tax. **Starter plan: no monthly fee, 5% + 50¢ per sale** (+1.5% on non-US cards; paid plans from $20/month lower the rate; $15 per chargeback). It hosts the paid download (up to 10 GB per file), issues licence keys, and new files reach existing customers automatically. The owner's quotes below still say *Lemon Squeezy* because that is what was said — read the store as **Polar**.
 
-*"so can you put on all my apps that I will eventually use 'Lemon Squeezy' as long as i can keep my 'freallyproducts.com' site, and no, i will eventually be selling Oscillate as well, i told you that for all my repos, i might eventually be selling them, so they are free for now, but i have not posted downloads, and eventually i will ensure that they have a 'trial version' and a 'paid version' for all apps"*
+*"so can you put on all my apps that I will eventually use 'Lemon Squeezy' as long as i can keep my 'freallyproducts.com' site, and no, i will eventually be selling Wavelyne as well, i told you that for all my repos, i might eventually be selling them, so they are free for now, but i have not posted downloads, and eventually i will ensure that they have a 'trial version' and a 'paid version' for all apps"*
 
 - **Freally Capture is free *for now*, and will be sold.** It gets a **trial version** and a **paid version**.
 - **Polar** is the store: checkout, sales tax/VAT (merchant of record), licence keys and the paid version's download (Starter plan: 5% + 50¢ per sale, no monthly fee, as checked 2026-10-09). **freallyproducts.com stays** (GitHub Pages, the Freally site kit) and links to Polar's checkout; it never hosts an installer (GitHub Pages: 1 GB per site, 100 MB per file).
