@@ -857,10 +857,16 @@ impl Collection {
         // scene (duplicates included) and was then probed linearly once per
         // source — 50 sources over 500 items is 25k comparisons for a single
         // item delete.
+        //
+        // A downstream keyer keeps its source alive too, as
+        // `is_source_referenced` says: counted only through scene items, a
+        // source only a keyer used was deleted with its last item, and the
+        // next sanitize dropped the keyer (Gemini's review, B-15).
         let referenced: HashSet<SourceId> = self
             .scenes
             .iter()
             .flat_map(|scene| scene.items.iter().map(|item| item.source))
+            .chain(self.downstream.iter().map(|dsk| dsk.source))
             .collect();
         self.sources
             .retain(|source| referenced.contains(&source.id));
@@ -3921,6 +3927,29 @@ mod tests {
             collection.source(block).unwrap().audio.is_none(),
             "video kinds shed junk audio state"
         );
+    }
+
+    /// B-15 (Gemini, 2026-12-01): the source gc counted scene items only, so
+    /// removing any item deleted a source only a downstream keyer used, and
+    /// the next sanitize dropped the keyer with it.
+    #[test]
+    fn a_source_only_a_keyer_uses_outlives_its_scene_item() {
+        let mut c = Collection::new();
+        let scene = c.active_scene;
+        let logo = Source::new(
+            "Logo",
+            SourceSettings::Color {
+                color: Rgba::WHITE,
+                width: 100,
+                height: 100,
+            },
+        );
+        let (source, item) = c.add_item_with_new_source(scene, logo).unwrap();
+        c.add_downstream(source).expect("keyer added");
+        c.remove_item(scene, item).unwrap();
+        assert!(c.source(source).is_some(), "the keyer's source is kept");
+        c.sanitize();
+        assert_eq!(c.downstream.len(), 1, "and so is the keyer");
     }
 
     #[test]
