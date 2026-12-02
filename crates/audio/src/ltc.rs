@@ -226,6 +226,14 @@ impl LtcDecoder {
             if interval < self.half_period / 3.0 {
                 continue;
             }
+            // A run far longer than a whole cell is a dropout (silence), not a
+            // bit: learnt from, it pulled the period estimate far up, every real
+            // transition after it looked like a glitch, and the decoder never
+            // locked again (Gemini's review, B-17). It only breaks the bit.
+            if interval > self.half_period * 4.0 {
+                self.pending_half = false;
+                continue;
+            }
             let is_half = interval < self.half_period * 1.5;
             // Adapt the period estimate toward what we see.
             let seen_half = if is_half { interval } else { interval / 2.0 };
@@ -319,6 +327,56 @@ mod tests {
                 got.display()
             );
         }
+    }
+
+    /// B-17 (Gemini, 2026-12-01): silence is one long run without a sign
+    /// change; taken as a bit, it pulled the period estimate far up, every
+    /// real transition after it looked like a glitch and was skipped, and the
+    /// decoder never locked again.
+    #[test]
+    fn a_dropout_does_not_stop_the_decoder_locking_again() {
+        let sample_rate = 48_000u32;
+        let mut decoder = LtcDecoder::new(sample_rate);
+        let feed = |decoder: &mut LtcDecoder, generator: &mut LtcGenerator, seconds: f64| {
+            let total = (f64::from(sample_rate) * seconds) as usize;
+            let mut rendered = 0usize;
+            while rendered < total {
+                let block = 480.min(total - rendered);
+                let mut samples = vec![0.0f32; block * 2];
+                generator.render(&mut samples);
+                decoder.feed(&samples);
+                rendered += block;
+            }
+        };
+        let first = LtcTime {
+            hours: 1,
+            minutes: 0,
+            seconds: 0,
+            frames: 0,
+        };
+        feed(
+            &mut decoder,
+            &mut LtcGenerator::new(sample_rate, 30, first),
+            2.0,
+        );
+        assert!(decoder.latest().is_some(), "locked before the dropout");
+        decoder.feed(&vec![0.0f32; sample_rate as usize * 2]);
+        let later = LtcTime {
+            hours: 2,
+            minutes: 0,
+            seconds: 0,
+            frames: 0,
+        };
+        feed(
+            &mut decoder,
+            &mut LtcGenerator::new(sample_rate, 30, later),
+            2.0,
+        );
+        assert_eq!(
+            decoder.latest().map(|t| t.hours),
+            Some(2),
+            "locked again after it"
+        );
     }
 
     /// Field coding: known values survive the bit round-trip exactly.
