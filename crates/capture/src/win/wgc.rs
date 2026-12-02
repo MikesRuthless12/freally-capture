@@ -326,11 +326,17 @@ fn on_frame(
             .map_err(|err| CaptureError::Backend(format!("Map staging: {err}")))?;
     }
     let stride = mapped.RowPitch;
-    let len = stride as usize * height as usize;
-    // SAFETY: bounds from the driver-reported RowPitch × copied height.
-    let data = unsafe { std::slice::from_raw_parts(mapped.pData as *const u8, len) }.to_vec();
-    // SAFETY: paired with the successful Map above.
-    unsafe { context.Unmap(staging_tex, 0) };
+    let data = {
+        // Unmapped at the end of this block, panic or not (S-7).
+        let _unmap = super::UnmapOnDrop {
+            context,
+            texture: staging_tex,
+        };
+        let len = super::mapped_len(mapped.pData, stride, width, height, 4)?;
+        // SAFETY: `mapped_len` checked the pointer is non-null, each row holds
+        // a full row of pixels and the length does not overflow.
+        unsafe { std::slice::from_raw_parts(mapped.pData as *const u8, len) }.to_vec()
+    };
 
     let mut frame = Frame {
         width,

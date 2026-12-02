@@ -205,16 +205,24 @@ fn is_youtube_https(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
-    // The authority ends at the first '/', '?' or '#'; drop any userinfo.
+    // Anything the HTTP client's URL parser would read differently from the
+    // split below is refused outright: a backslash (which it treats as '/'),
+    // whitespace or a control character. A YouTube link needs none of them
+    // (Gemini's review, S-8).
+    if rest
+        .chars()
+        .any(|c| c == '\\' || c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    // The authority ends at the first '/', '?' or '#' (with no backslash
+    // left, the same place the client ends it), and carries no userinfo and
+    // no port. A channel's `/@handle` is in the path, after the authority.
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let host = authority
-        .rsplit('@')
-        .next()
-        .unwrap_or("")
-        .split(':')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    if authority.contains(['@', ':']) {
+        return false;
+    }
+    let host = authority.to_ascii_lowercase();
     host == "youtube.com"
         || host == "youtu.be"
         || host.ends_with(".youtube.com")
@@ -286,6 +294,25 @@ mod tests {
         assert!(!is_youtube_https("https://youtube.com.evil.example/live"));
         assert!(!is_youtube_https("https://youtube.com@evil.example/live"));
         assert!(!is_youtube_https("file:///etc/passwd"));
+    }
+
+    /// S-8 (Gemini, 2026-12-01): a backslash ends the host for the HTTP
+    /// client's URL parser but not for a split on '/', so the check and the
+    /// fetch disagreed about which host this is. Userinfo, a port, a backslash
+    /// or whitespace anywhere is refused outright.
+    #[test]
+    fn a_url_the_fetcher_would_read_differently_is_refused() {
+        assert!(!is_youtube_https(
+            "https://169.254.169.254\\@youtube.com/live"
+        ));
+        assert!(!is_youtube_https(
+            "https://169.254.169.254\\.youtube.com/live"
+        ));
+        assert!(!is_youtube_https("https://user@www.youtube.com/live"));
+        assert!(!is_youtube_https("https://www.youtube.com:8443/live"));
+        assert!(!is_youtube_https("https://www.youtube.com /live"));
+        assert!(!is_youtube_https("https://www.youtube.com/\\..\\x"));
+        assert!(is_youtube_https("https://www.youtube.com/watch?v=abc_D-1"));
     }
 
     #[test]

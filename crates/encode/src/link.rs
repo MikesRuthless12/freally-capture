@@ -251,7 +251,9 @@ pub fn decode_join(payload: &[u8]) -> Option<String> {
 /// secret leaks its prefix through timing (the web panel's rule, same fix).
 pub fn key_matches(expected: &str, offered: &str) -> bool {
     let (expected, offered) = (expected.as_bytes(), offered.as_bytes());
-    if expected.len() != offered.len() {
+    // An empty key is no key: it matches nothing, not every empty offer
+    // (Gemini's review, S-13).
+    if expected.is_empty() || expected.len() != offered.len() {
         return false;
     }
     let mut diff = 0u8;
@@ -611,6 +613,16 @@ pub fn parse_response(packet: &[u8]) -> Vec<LinkPeer> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-13 (Gemini, 2026-12-01): an empty key is no key: it matches nothing,
+    /// not every empty offer.
+    #[test]
+    fn an_empty_key_matches_nothing() {
+        assert!(!key_matches("", ""));
+        assert!(!key_matches("", "anything"));
+        assert!(key_matches("studio-link-key", "studio-link-key"));
+        assert!(!key_matches("studio-link-key", "studio-link-kez"));
+    }
 
     #[test]
     fn frames_round_trip_and_refuse_nonsense() {

@@ -86,9 +86,32 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// One live object this DLL handed out. Held as a field by every COM object
+/// the DLL creates (the factory, the source, the stream), so the count
+/// `DllCanUnloadNow` reads is right whichever of them a consumer still holds,
+/// and cannot leak when a constructor fails half-way (Gemini's review, S-2).
+pub(crate) struct ModuleRef(());
+
+impl ModuleRef {
+    pub(crate) fn new() -> Self {
+        OBJECT_COUNT.fetch_add(1, Ordering::SeqCst);
+        Self(())
+    }
+}
+
+impl Drop for ModuleRef {
+    fn drop(&mut self) {
+        let _ = OBJECT_COUNT.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| {
+            Some(n.saturating_sub(1))
+        });
+    }
+}
+
 /// The class factory that hands out `IMFMediaSource` instances.
 #[implement(IClassFactory)]
-struct Factory;
+struct Factory {
+    _module: ModuleRef,
+}
 
 impl IClassFactory_Impl for Factory_Impl {
     fn CreateInstance(
@@ -102,6 +125,9 @@ impl IClassFactory_Impl for Factory_Impl {
         }
         // SAFETY: `ppvobject` is non-null per the check.
         unsafe { *ppvobject = std::ptr::null_mut() };
+        if riid.is_null() {
+            return Err(E_POINTER.into());
+        }
         if punkouter.is_some() {
             // No aggregation.
             return Err(windows::Win32::Foundation::CLASS_E_NOAGGREGATION.into());
@@ -154,11 +180,17 @@ pub unsafe extern "system" fn DllGetClassObject(
     }
     // SAFETY: non-null per the check.
     unsafe { *ppv = std::ptr::null_mut() };
-    // SAFETY: `rclsid` is a valid pointer per the ABI.
+    if rclsid.is_null() || riid.is_null() {
+        return E_POINTER;
+    }
+    // SAFETY: `rclsid` is non-null per the check, and valid per the ABI.
     if unsafe { *rclsid } != VCAM_SOURCE_CLSID {
         return CLASS_E_CLASSNOTAVAILABLE;
     }
-    let factory: IClassFactory = Factory.into();
+    let factory: IClassFactory = Factory {
+        _module: ModuleRef::new(),
+    }
+    .into();
     // SAFETY: hand the requested interface back.
     match unsafe { factory.query(&*riid, ppv) } {
         S_OK => S_OK,
@@ -287,4 +319,42 @@ fn write_value(subkey: &str, name: Option<&str>, value: &str) -> windows::core::
         let _ = RegCloseKey(key);
     }
     result.ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// S-2 (Gemini, 2026-12-01): a class factory handed out keeps the DLL
+    /// loaded until it is released; before, only a media source counted, so
+    /// `CoFreeUnusedLibraries` could unload the DLL under a live factory.
+    #[test]
+    fn a_factory_handed_out_keeps_the_dll_loaded() {
+        let mut factory = std::ptr::null_mut();
+        // SAFETY: valid pointers to our own CLSID and IClassFactory's IID.
+        let hr =
+            unsafe { DllGetClassObject(&VCAM_SOURCE_CLSID, &IClassFactory::IID, &mut factory) };
+        assert_eq!(hr, S_OK);
+        // SAFETY: COM export, no arguments.
+        assert_eq!(unsafe { DllCanUnloadNow() }, S_FALSE, "the factory is live");
+        // SAFETY: take ownership of the reference DllGetClassObject returned.
+        drop(unsafe { IClassFactory::from_raw(factory) });
+    }
+
+    /// S-2: a null class or interface id is refused, not dereferenced.
+    #[test]
+    fn null_ids_are_refused() {
+        let mut out = std::ptr::null_mut();
+        // SAFETY: deliberately null ids; the export must check before reading.
+        unsafe {
+            assert_eq!(
+                DllGetClassObject(std::ptr::null(), &IClassFactory::IID, &mut out),
+                E_POINTER
+            );
+            assert_eq!(
+                DllGetClassObject(&VCAM_SOURCE_CLSID, std::ptr::null(), &mut out),
+                E_POINTER
+            );
+        }
+    }
 }

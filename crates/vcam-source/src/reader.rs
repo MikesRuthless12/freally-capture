@@ -42,12 +42,35 @@ impl<'a> TransportView<'a> {
     }
 }
 
+/// The largest frame the camera will describe: 8K UHD.
+pub const MAX_WIDTH: u32 = 7680;
+pub const MAX_HEIGHT: u32 = 4320;
+
+/// `Some` only for a size a real camera can have. The size is read from
+/// shared memory another process wrote, so it is checked before any buffer is
+/// sized from it (Gemini's review, S-1).
+pub fn sane_geometry(width: u32, height: u32) -> Option<(u32, u32)> {
+    ((1..=MAX_WIDTH).contains(&width) && (1..=MAX_HEIGHT).contains(&height))
+        .then_some((width, height))
+}
+
+/// The bytes in one BGRA frame of a sane size; `None` for any other size, so
+/// no caller multiplies an unchecked size into a buffer length.
+pub fn frame_bytes(width: u32, height: u32) -> Option<usize> {
+    let (width, height) = sane_geometry(width, height)?;
+    (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(4)
+}
+
 /// Convert one tightly-packed RGBA frame to BGRA in place into `dst` (the layout
 /// MF's RGB32 / `MFVideoFormat_ARGB32` uses on little-endian Windows: B,G,R,A
 /// bytes). `dst` must be `width*height*4` bytes. Returns false on a size
 /// mismatch rather than writing a wrong frame the consumer would tear on.
 pub fn rgba_to_bgra(src: &[u8], dst: &mut [u8], width: u32, height: u32) -> bool {
-    let expected = (width as usize) * (height as usize) * 4;
+    let Some(expected) = frame_bytes(width, height) else {
+        return false;
+    };
     if src.len() != expected || dst.len() != expected {
         return false;
     }
@@ -77,6 +100,33 @@ pub fn no_signal_slate(width: u32, height: u32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-1 (Gemini, 2026-12-01): the size comes from shared memory another
+    /// process wrote, so only a real camera size is believed. 65536 × 16384 is
+    /// 4 GiB, whose byte count truncates to 0 in a 32-bit buffer size, which
+    /// would let the copy overrun the buffer inside the Frame Server.
+    #[test]
+    fn only_a_real_camera_size_is_believed() {
+        assert_eq!(sane_geometry(1920, 1080), Some((1920, 1080)));
+        assert_eq!(sane_geometry(7680, 4320), Some((7680, 4320)));
+        assert_eq!(sane_geometry(1, 1), Some((1, 1)));
+        for (w, h) in [
+            (0, 1080),
+            (1920, 0),
+            (7681, 4320),
+            (7680, 4321),
+            (65536, 16384),
+            (u32::MAX, u32::MAX),
+        ] {
+            assert_eq!(sane_geometry(w, h), None, "{w}x{h}");
+        }
+        assert_eq!(frame_bytes(7680, 4320), Some(7680 * 4320 * 4));
+        assert_eq!(
+            frame_bytes(u32::MAX, u32::MAX),
+            None,
+            "no size that cannot be a camera"
+        );
+    }
     use fcap_stream::vcam::transport::{FrameHeader, FrameWriter};
 
     #[test]

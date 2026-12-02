@@ -26,7 +26,7 @@
 
 use std::io::ErrorKind;
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -47,6 +47,45 @@ const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 const AUTH_DEADLINE: Duration = Duration::from_secs(10);
 /// The idle read-timeout tick — how often shutdown + queued events are seen.
 const TICK: Duration = Duration::from_millis(50);
+/// At most this many connections at once; one more is closed at the door
+/// instead of costing a thread (Gemini's review, S-9).
+const MAX_CLIENTS: usize = 16;
+
+/// Slows password guessing across every connection: each wrong answer makes
+/// the next attempt, from anywhere, wait twice as long as the last (from
+/// 0.5 s, capped at 30 s); a right one clears it (Gemini's review, S-9).
+#[derive(Debug, Default)]
+struct Throttle {
+    failures: u32,
+    until: Option<Instant>,
+}
+
+impl Throttle {
+    fn open(&self, now: Instant) -> bool {
+        self.until.map_or(true, |until| now >= until)
+    }
+
+    fn failed(&mut self, now: Instant) {
+        self.failures = self.failures.saturating_add(1);
+        let wait = Duration::from_millis(250)
+            .saturating_mul(1u32 << self.failures.min(8))
+            .min(Duration::from_secs(30));
+        self.until = Some(now + wait);
+    }
+
+    fn succeeded(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// Holds one of the `MAX_CLIENTS` places while a connection is served.
+struct Place(Arc<AtomicUsize>);
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 /// The app-provided command surface. Implementations validate the command
 /// name against their own allowlist and must never take a file path to read —
@@ -64,6 +103,10 @@ pub struct RemoteServer {
     clients: Arc<Mutex<Vec<mpsc::Sender<String>>>>,
     port: u16,
     lan: bool,
+    /// Connections being served (the accept loop holds its own handle; this
+    /// one is read by the tests' cap check).
+    #[cfg_attr(not(test), allow(dead_code))]
+    active: Arc<AtomicUsize>,
 }
 
 impl RemoteServer {
@@ -91,24 +134,37 @@ impl RemoteServer {
 
         let shutdown = Arc::new(AtomicBool::new(false));
         let clients: Arc<Mutex<Vec<mpsc::Sender<String>>>> = Arc::new(Mutex::new(Vec::new()));
+        let active = Arc::new(AtomicUsize::new(0));
+        let throttle = Arc::new(Mutex::new(Throttle::default()));
         let password = password.to_owned();
         {
             let shutdown = Arc::clone(&shutdown);
             let clients = Arc::clone(&clients);
+            let active = Arc::clone(&active);
             thread::Builder::new()
                 .name("fcap-remote-accept".into())
                 .spawn(move || {
                     while !shutdown.load(Ordering::Relaxed) {
                         match listener.accept() {
                             Ok((stream, _addr)) => {
+                                if active.load(Ordering::SeqCst) >= MAX_CLIENTS {
+                                    continue; // dropped here: closed at the door
+                                }
+                                active.fetch_add(1, Ordering::SeqCst);
+                                let place = Place(Arc::clone(&active));
                                 let shutdown = Arc::clone(&shutdown);
                                 let clients = Arc::clone(&clients);
                                 let handler = Arc::clone(&handler);
+                                let throttle = Arc::clone(&throttle);
                                 let password = password.clone();
                                 let spawned = thread::Builder::new()
                                     .name("fcap-remote-client".into())
                                     .spawn(move || {
-                                        serve_client(stream, &password, handler, clients, shutdown)
+                                        let _place = place;
+                                        serve_client(
+                                            stream, &password, handler, clients, shutdown,
+                                            &throttle,
+                                        )
                                     });
                                 if let Err(err) = spawned {
                                     eprintln!("remote: client thread spawn failed: {err}");
@@ -132,12 +188,18 @@ impl RemoteServer {
             clients,
             port,
             lan,
+            active,
         })
     }
 
     /// The bound port (resolves an ephemeral bind).
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    #[cfg(test)]
+    fn active(&self) -> usize {
+        self.active.load(Ordering::SeqCst)
     }
 
     /// Whether the server accepts LAN connections (vs loopback only).
@@ -194,7 +256,14 @@ fn serve_client(
     handler: Arc<dyn RemoteHandler>,
     clients: Arc<Mutex<Vec<mpsc::Sender<String>>>>,
     shutdown: Arc<AtomicBool>,
+    throttle: &Mutex<Throttle>,
 ) {
+    // On Windows an accepted socket inherits the listener's non-blocking mode,
+    // and a non-blocking read ignores the timeouts below: the handshake failed
+    // at once whenever the client's upgrade bytes were not already waiting.
+    if stream.set_nonblocking(false).is_err() {
+        return;
+    }
     let _ = stream.set_nodelay(true);
     // The handshake needs a GENEROUS read timeout, not the 20 Hz poll tick:
     // `accept_with_config` does not retry on WouldBlock/TimedOut (it returns
@@ -210,8 +279,27 @@ fn serve_client(
         max_frame_size: Some(MAX_MESSAGE_BYTES),
         ..Default::default()
     };
-    let Ok(mut ws) = tungstenite::accept_with_config(stream, Some(config)) else {
-        return; // not a WebSocket handshake — drop it
+    // A web page in the user's browser can open a socket to 127.0.0.1 and
+    // would send its Origin; a controller (a Stream Deck plugin, a script)
+    // sends none. So a handshake that names an Origin is refused before
+    // anything else is said (Gemini's review, S-9). The error type is
+    // tungstenite's `ErrorResponse`, fixed by its callback signature.
+    #[allow(clippy::result_large_err)]
+    let refuse_browsers =
+        |request: &tungstenite::handshake::server::Request,
+         response: tungstenite::handshake::server::Response| {
+            if request.headers().contains_key("origin") {
+                let mut refused = tungstenite::handshake::server::ErrorResponse::new(Some(
+                    "browser pages may not use the remote API".to_string(),
+                ));
+                *refused.status_mut() = tungstenite::http::StatusCode::FORBIDDEN;
+                return Err(refused);
+            }
+            Ok(response)
+        };
+    let Ok(mut ws) = tungstenite::accept_hdr_with_config(stream, refuse_browsers, Some(config))
+    else {
+        return; // not a WebSocket handshake, or a browser's — drop it
     };
     // NOW switch to the short poll timeout for the serve loop, so the loop
     // wakes ~20×/s to see shutdown + drain queued events.
@@ -262,7 +350,30 @@ fn serve_client(
                         if events.is_some() {
                             continue; // already authenticated — ignore
                         }
-                        if verify_digest(&expected, &auth) {
+                        // Judged and recorded under one lock, so two guesses
+                        // racing on two connections cannot both slip through.
+                        let accepted = {
+                            let mut throttle = lock(throttle);
+                            let now = Instant::now();
+                            if !throttle.open(now) {
+                                None
+                            } else if verify_digest(&expected, &auth) {
+                                throttle.succeeded();
+                                Some(true)
+                            } else {
+                                throttle.failed(now);
+                                Some(false)
+                            }
+                        };
+                        let Some(accepted) = accepted else {
+                            let _ = ws.send(Message::Text(
+                                json!({"op":"authFail","error":"too many failed attempts — try again in a moment"})
+                                    .to_string(),
+                            ));
+                            let _ = ws.close(None);
+                            return;
+                        };
+                        if accepted {
                             let (tx, rx) = mpsc::channel();
                             lock(&clients).push(tx);
                             events = Some(rx);
@@ -436,6 +547,9 @@ mod tests {
             assert_eq!(read_json(&mut ws)["op"], "authFail");
         }
 
+        // A wrong password makes the next attempt wait (the throttle, S-9).
+        thread::sleep(Duration::from_millis(600));
+
         // Right password: authOk → request → response → pushed event.
         let mut ws = connect(port);
         let hello = read_json(&mut ws);
@@ -476,6 +590,81 @@ mod tests {
             assert!(Instant::now() < deadline, "the port stayed open after stop");
             thread::sleep(Duration::from_millis(100));
         }
+    }
+
+    /// S-9 (Gemini, 2026-12-01): a web page in the user's browser can open a
+    /// socket to 127.0.0.1, so a handshake that carries a browser's Origin is
+    /// refused. Controllers (Stream Deck plugins, scripts) send none.
+    #[test]
+    fn a_browser_page_cannot_open_the_socket() {
+        use tungstenite::client::IntoClientRequest;
+        let server =
+            RemoteServer::start(0, false, "pw", Arc::new(EchoHandler)).expect("server starts");
+        let mut request = format!("ws://127.0.0.1:{}", server.port())
+            .into_client_request()
+            .unwrap();
+        request
+            .headers_mut()
+            .insert("Origin", "https://evil.example".parse().unwrap());
+        assert!(tungstenite::connect(request).is_err(), "refused");
+        let mut ws = connect(server.port());
+        assert_eq!(
+            read_json(&mut ws)["op"],
+            "hello",
+            "a controller still connects"
+        );
+    }
+
+    /// S-9: a wrong password makes the next attempt from anywhere wait, longer
+    /// each time, so the password cannot be tried at wire speed.
+    #[test]
+    fn wrong_passwords_slow_every_next_attempt() {
+        let start = Instant::now();
+        let mut throttle = Throttle::default();
+        assert!(throttle.open(start));
+        throttle.failed(start);
+        assert!(!throttle.open(start + Duration::from_millis(100)));
+        assert!(throttle.open(start + Duration::from_millis(600)));
+        throttle.failed(start);
+        throttle.failed(start);
+        assert!(!throttle.open(start + Duration::from_millis(1500)));
+        for _ in 0..20 {
+            throttle.failed(start);
+        }
+        assert!(
+            throttle.open(start + Duration::from_secs(31)),
+            "capped at 30 s"
+        );
+        throttle.succeeded();
+        assert!(throttle.open(start));
+    }
+
+    /// S-9: at most MAX_CLIENTS connections at once; one more is closed at the
+    /// door instead of costing a thread.
+    #[test]
+    fn connections_past_the_cap_are_turned_away() {
+        use std::io::Read;
+        let server =
+            RemoteServer::start(0, false, "pw", Arc::new(EchoHandler)).expect("server starts");
+        let port = server.port();
+        let _held: Vec<TcpStream> = (0..MAX_CLIENTS)
+            .map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap())
+            .collect();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while server.active() < MAX_CLIENTS && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(server.active(), MAX_CLIENTS);
+        let mut extra = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        extra
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut byte = [0u8; 1];
+        assert_eq!(
+            extra.read(&mut byte).unwrap_or(0),
+            0,
+            "closed without a handshake"
+        );
     }
 
     #[test]

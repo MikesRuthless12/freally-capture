@@ -26,7 +26,7 @@ use windows::Win32::Media::MediaFoundation::{
     MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
 };
 
-use crate::reader::{no_signal_slate, rgba_to_bgra, TransportView};
+use crate::reader::{frame_bytes, no_signal_slate, rgba_to_bgra, sane_geometry, TransportView};
 use crate::win::shmem::SharedRegion;
 use crate::win::{DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH};
 use fcap_stream::vcam::transport::FrameHeader;
@@ -63,8 +63,10 @@ pub fn resolve_geometry(app_pid: u32) -> (u32, u32, u32) {
     // A quick, read-only peek at just the header (32 bytes) to size the stream.
     if let Ok(Some(region)) = SharedRegion::open(app_pid, std::mem::size_of::<FrameHeader>()) {
         if let Some(view) = TransportView::parse(region.bytes()) {
-            if view.header.width > 0 && view.header.height > 0 {
-                return (view.header.width, view.header.height, DEFAULT_FPS);
+            // Another process wrote this header: only a real camera size is
+            // believed, or every buffer sized from it could be wrong (S-1).
+            if let Some((width, height)) = sane_geometry(view.header.width, view.header.height) {
+                return (width, height, DEFAULT_FPS);
             }
         }
     }
@@ -175,6 +177,8 @@ pub struct VcamStream {
     /// geometry, and rebuilding it per sample costs an 8 MB alloc + fill at
     /// 1080p for every tick the app is not streaming.
     slate: OnceLock<Vec<u8>>,
+    /// Keeps the DLL loaded while a consumer holds this stream (S-2).
+    _module: crate::win::registration::ModuleRef,
 }
 
 impl VcamStream {
@@ -196,6 +200,7 @@ impl VcamStream {
             clock_hns: AtomicU64::new(0),
             active: AtomicBool::new(false),
             slate: OnceLock::new(),
+            _module: crate::win::registration::ModuleRef::new(),
         })
     }
 
@@ -220,7 +225,13 @@ impl VcamStream {
     /// Produce one RGB32 sample from the newest published frame (or the slate),
     /// stamped and queued as an `MEMediaSample`.
     fn produce_sample(&self, token: Option<&IUnknown>) -> windows::core::Result<()> {
-        let frame_bytes = (self.width as usize) * (self.height as usize) * 4;
+        // The stream's size was checked when it was made (`resolve_geometry`);
+        // checked again here, and as a 32-bit length, before any buffer is
+        // sized from it (S-1).
+        let frame_bytes = frame_bytes(self.width, self.height)
+            .ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_UNEXPECTED))?;
+        let frame_len = u32::try_from(frame_bytes)
+            .map_err(|_| windows::core::Error::from(windows::Win32::Foundation::E_UNEXPECTED))?;
 
         // Read the newest frame (or serve the slate when the app isn't
         // streaming). The conversion buffer is allocated only when there is
@@ -254,12 +265,17 @@ impl VcamStream {
         // in a matched pair and sized to exactly `frame_bytes`.
         let sample = unsafe {
             let sample = MFCreateSample()?;
-            let buffer = MFCreateMemoryBuffer(frame_bytes as u32)?;
+            let buffer = MFCreateMemoryBuffer(frame_len)?;
             let mut ptr = std::ptr::null_mut();
             let mut max = 0u32;
             buffer.Lock(&mut ptr, Some(&mut max), None)?;
+            // Never write past what was allocated, nor read past the frame.
+            if ptr.is_null() || (max as usize) < frame_bytes || bgra.len() < frame_bytes {
+                buffer.Unlock()?;
+                return Err(windows::Win32::Foundation::E_UNEXPECTED.into());
+            }
             std::ptr::copy_nonoverlapping(bgra.as_ptr(), ptr, frame_bytes);
-            buffer.SetCurrentLength(frame_bytes as u32)?;
+            buffer.SetCurrentLength(frame_len)?;
             buffer.Unlock()?;
             sample.AddBuffer(&buffer)?;
 
@@ -345,25 +361,14 @@ pub struct VcamSource {
     stream: IMFMediaStream,
     descriptor: IMFPresentationDescriptor,
     started: AtomicBool,
-}
-
-impl Drop for VcamSource {
-    fn drop(&mut self) {
-        // Balances the increment in `create` — see `DllCanUnloadNow`.
-        let _ = crate::win::registration::OBJECT_COUNT.fetch_update(
-            Ordering::SeqCst,
-            Ordering::SeqCst,
-            |n| Some(n.saturating_sub(1)),
-        );
-    }
+    /// Keeps the DLL loaded while a consumer holds this source (S-2).
+    _module: crate::win::registration::ModuleRef,
 }
 
 impl VcamSource {
     /// Build a source for the app process `app_pid`. Public so `DllGetClassObject`
     /// / the class factory can construct it.
     pub fn create(app_pid: u32) -> windows::core::Result<IMFMediaSource> {
-        // Counted so the DLL cannot be unloaded while this object is alive.
-        crate::win::registration::OBJECT_COUNT.fetch_add(1, Ordering::SeqCst);
         let (width, height, fps) = resolve_geometry(app_pid);
         let media_type = make_media_type(width, height, fps)?;
 
@@ -393,6 +398,7 @@ impl VcamSource {
             stream: stream.clone(),
             descriptor: pd,
             started: AtomicBool::new(false),
+            _module: crate::win::registration::ModuleRef::new(),
         };
         let source: IMFMediaSource = source_obj.into();
 

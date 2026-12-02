@@ -204,7 +204,21 @@ pub fn reconcile(app: &AppHandle) {
     }
 }
 
+/// The key the server will answer to, or why it will not start: the server
+/// checks it itself rather than trusting that the settings were validated
+/// (Gemini's review, S-13).
+fn startable_key(settings: &LinkSettings) -> Result<String, String> {
+    let key = settings.join_key();
+    if key.chars().count() < MIN_LINK_KEY {
+        return Err(format!(
+            "Freally Link needs a key of at least {MIN_LINK_KEY} characters before it can be turned on"
+        ));
+    }
+    Ok(key)
+}
+
 fn start(settings: &LinkSettings, shared: Arc<Shared>) -> Result<LinkServer, String> {
+    let key = startable_key(settings)?;
     // 0.0.0.0 on purpose: the entire point is another machine on the LAN.
     // The toggle is off by default and the Settings UI says what this opens.
     let listener = TcpListener::bind(("0.0.0.0", settings.port))
@@ -216,7 +230,6 @@ fn start(settings: &LinkSettings, shared: Arc<Shared>) -> Result<LinkServer, Str
 
     let shutdown = Arc::new(AtomicBool::new(false));
     let name = settings.display_name();
-    let key = settings.join_key();
 
     // The accept loop: ONE receiver at a time; extras get a busy hello. Every
     // connection must present the pairing key before it is served (see
@@ -548,6 +561,22 @@ pub fn link_url(state: tauri::State<'_, LinkState>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-13 (Gemini, 2026-12-01): the server checks the key itself, so a
+    /// settings file edited by hand (or written by an older build) cannot put
+    /// the program picture on the network behind a blank key.
+    #[test]
+    fn the_server_will_not_start_without_a_real_key() {
+        let mut settings = LinkSettings {
+            enabled: true,
+            ..LinkSettings::default()
+        };
+        assert!(startable_key(&settings).is_err(), "blank");
+        settings.key = "short".into();
+        assert!(startable_key(&settings).is_err(), "too short");
+        settings.key = "  long-enough-key  ".into();
+        assert_eq!(startable_key(&settings).unwrap(), "long-enough-key");
+    }
 
     #[test]
     fn settings_default_off_and_validate() {

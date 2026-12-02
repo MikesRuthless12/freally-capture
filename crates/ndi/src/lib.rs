@@ -175,8 +175,9 @@ pub fn detect() -> NdiStatus {
         // path and reopen exactly the exe-dir/CWD/PATH search this module
         // exists to avoid — and `DllMain` runs on load, inside the signed app.
         // `probe_library`'s `debug_assert!` cannot carry this: it is compiled
-        // out of the shipping build.
-        if !path.is_absolute() {
+        // out of the shipping build. A network share counts as "absolute", so
+        // the test is a local-disk path, not `is_absolute` (S-4).
+        if !is_local_absolute(&path) {
             continue;
         }
         // Every candidate is an absolute path from a trusted dir; skip the ones
@@ -200,6 +201,28 @@ fn path_exists(path: &Path) -> bool {
     path.exists()
 }
 
+/// Whether `path` is an absolute path on a local disk: on Windows a drive
+/// path (`C:\…`) and nothing else, so not a network share (`\\server\…`), a
+/// verbatim or device path (`\\?\…`, `\\.\…`), or a drive-relative one; on
+/// Unix an absolute path that is not `//host/…`. `Path::is_absolute` alone
+/// says yes to a share, which let a user-writable NDI_RUNTIME_DIR load a
+/// library from the network (Gemini's review, S-4).
+fn is_local_absolute(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        let on_a_drive = matches!(
+            path.components().next(),
+            Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_))
+        );
+        on_a_drive && path.is_absolute()
+    }
+    #[cfg(not(windows))]
+    {
+        path.is_absolute() && !path.to_string_lossy().starts_with("//")
+    }
+}
+
 /// Try to load `path` (an **absolute** path from a trusted dir) and resolve any
 /// NDI load entry point. Returns the path + the matched version on success.
 ///
@@ -209,10 +232,24 @@ fn path_exists(path: &Path) -> bool {
 /// pick up a planted DLL). `detect()` guarantees the path is absolute + exists.
 #[allow(unsafe_code)] // libloading load of a trusted, user-installed runtime path
 fn probe_library(path: &Path) -> Option<(PathBuf, String)> {
-    debug_assert!(path.is_absolute(), "only load absolute, trusted NDI paths");
+    debug_assert!(
+        is_local_absolute(path),
+        "only load local, trusted NDI paths"
+    );
     // SAFETY: loading a shared library from a trusted absolute path and checking
     // a symbol's presence; we do not call into it beyond its own load-time init.
     unsafe {
+        // On Windows the library's own dependencies resolve only from its own
+        // folder and System32, never the exe dir, CWD or PATH (S-4).
+        #[cfg(windows)]
+        let lib: libloading::Library = libloading::os::windows::Library::load_with_flags(
+            path.as_os_str(),
+            libloading::os::windows::LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR
+                | libloading::os::windows::LOAD_LIBRARY_SEARCH_SYSTEM32,
+        )
+        .ok()?
+        .into();
+        #[cfg(not(windows))]
         let lib = libloading::Library::new(path.as_os_str()).ok()?;
         for (symbol, version) in LOAD_SYMBOLS {
             if lib
@@ -303,6 +340,37 @@ mod tests {
         assert!(got
             .iter()
             .all(|p| p.parent().is_some_and(|par| !par.as_os_str().is_empty())));
+    }
+
+    /// S-4 (Gemini, 2026-12-01): a network share is "absolute" to
+    /// `Path::is_absolute`, so `\\attacker\share\x.dll` in a user-writable
+    /// NDI_RUNTIME_DIR passed the guard. Only a path on a local drive loads.
+    #[cfg(windows)]
+    #[test]
+    fn only_a_local_drive_path_may_be_loaded() {
+        assert!(is_local_absolute(Path::new(
+            r"C:\Program Files\NDI\NDI 6 Runtime\v6\Processing.NDI.Lib.x64.dll"
+        )));
+        for path in [
+            r"\\attacker\share\Processing.NDI.Lib.x64.dll",
+            r"\\?\UNC\attacker\share\x.dll",
+            r"\\.\pipe\x",
+            r"\\?\C:\x.dll",
+            r"relative\x.dll",
+            r"C:x.dll",
+            r"\x.dll",
+        ] {
+            assert!(!is_local_absolute(Path::new(path)), "{path}");
+        }
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn only_a_local_absolute_path_may_be_loaded() {
+        assert!(is_local_absolute(Path::new("/usr/lib/libndi.so")));
+        for path in ["//server/share/libndi.so", "relative/libndi.so"] {
+            assert!(!is_local_absolute(Path::new(path)), "{path}");
+        }
     }
 
     #[test]

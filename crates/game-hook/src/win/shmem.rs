@@ -22,6 +22,9 @@ use crate::protocol::ControlBlock;
 pub struct ControlMapping {
     mapping: HANDLE,
     view: MEMORY_MAPPED_VIEW_ADDRESS,
+    /// Whether the view was mapped for writing (the producer's) or read-only
+    /// (the consumer's). `write` checks it (Gemini's review, S-6).
+    writable: bool,
 }
 
 // The view is a plain shared page of POD; the handle is process-wide. Access is
@@ -45,7 +48,7 @@ impl ControlMapping {
             )
         }
         .map_err(|err| format!("could not create the control block: {err}"))?;
-        Self::map(mapping, FILE_MAP_ALL_ACCESS)
+        Self::map(mapping, FILE_MAP_ALL_ACCESS, true)
     }
 
     /// Open an existing control block read-only — the consumer side. `Ok(None)`
@@ -58,12 +61,13 @@ impl ControlMapping {
             // Not hooked yet is not an error — the protocol says so explicitly.
             Err(_) => return Ok(None),
         };
-        Self::map(mapping, FILE_MAP_READ).map(Some)
+        Self::map(mapping, FILE_MAP_READ, false).map(Some)
     }
 
     fn map(
         mapping: HANDLE,
         access: windows::Win32::System::Memory::FILE_MAP,
+        writable: bool,
     ) -> Result<Self, String> {
         // SAFETY: `mapping` is a live file mapping of exactly ControlBlock size.
         let view =
@@ -75,7 +79,11 @@ impl ControlMapping {
             }
             return Err("could not map the control block".into());
         }
-        Ok(Self { mapping, view })
+        Ok(Self {
+            mapping,
+            view,
+            writable,
+        })
     }
 
     /// Read the block. Volatile because the other process writes it without any
@@ -86,10 +94,16 @@ impl ControlMapping {
         unsafe { std::ptr::read_volatile(self.view.Value as *const ControlBlock) }
     }
 
-    /// Overwrite the block — producer only.
-    pub fn write(&self, block: &ControlBlock) {
-        // SAFETY: as `read`; the producer mapped this FILE_MAP_ALL_ACCESS.
+    /// Overwrite the block — producer only. `false`, writing nothing, on the
+    /// consumer's read-only view, where a write would be an access violation.
+    pub fn write(&self, block: &ControlBlock) -> bool {
+        if !self.writable {
+            return false;
+        }
+        // SAFETY: as `read`; `writable` means this view was mapped
+        // FILE_MAP_ALL_ACCESS by `create`.
         unsafe { std::ptr::write_volatile(self.view.Value as *mut ControlBlock, *block) }
+        true
     }
 }
 
@@ -130,6 +144,23 @@ mod tests {
         let seen = consumer.read();
         assert_eq!(seen, block, "the block crosses the mapping byte-for-byte");
         assert!(seen.has_frame());
+    }
+
+    /// S-6 (Gemini, 2026-12-01): `write` on the consumer's read-only view was
+    /// an access violation from safe code. It is now refused, and the block is
+    /// left as the producer wrote it.
+    #[test]
+    fn writing_through_a_read_only_view_is_refused_not_a_crash() {
+        let name = control_name(std::process::id().wrapping_add(17));
+        let producer = ControlMapping::create(&name).expect("create");
+        let mut block = ControlBlock::new(API_D3D11);
+        block.frame_index = 3;
+        assert!(producer.write(&block));
+        let consumer = ControlMapping::open(&name).expect("open").expect("live");
+        let mut other = block;
+        other.frame_index = 99;
+        assert!(!consumer.write(&other), "a read-only view does not write");
+        assert_eq!(consumer.read().frame_index, 3);
     }
 
     #[test]

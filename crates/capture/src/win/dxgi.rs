@@ -379,10 +379,21 @@ fn read_staging(
             .Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
             .map_err(|err| CaptureError::Backend(format!("Map staging: {err}")))?;
     }
+    // Unmapped when this goes out of scope, panic or not (S-7).
+    let _unmap = super::UnmapOnDrop {
+        context,
+        texture: staging,
+    };
     let stride = mapped.RowPitch;
-    let len = stride as usize * height as usize;
-    // SAFETY: bounds derived from the driver-reported RowPitch and the
-    // texture height; copied out before Unmap invalidates the pointer.
+    let bytes_per_pixel = if format == DXGI_FORMAT_R16G16B16A16_FLOAT {
+        8
+    } else {
+        4
+    };
+    let len = super::mapped_len(mapped.pData, stride, width, height, bytes_per_pixel)?;
+    // SAFETY: `mapped_len` checked the pointer is non-null, each row holds a
+    // full row of pixels and the length does not overflow; the bytes are
+    // copied out before the guard's Unmap invalidates the pointer.
     let raw = unsafe { std::slice::from_raw_parts(mapped.pData as *const u8, len) };
     let frame = if format == DXGI_FORMAT_R16G16B16A16_FLOAT {
         // An HDR desktop (CAP-N74): scRGB FP16 → SDR BGRA8 through the
@@ -414,8 +425,6 @@ fn read_staging(
             captured_at: Instant::now(),
         }
     };
-    // SAFETY: paired with the successful Map above.
-    unsafe { context.Unmap(staging, 0) };
     Ok(frame)
 }
 

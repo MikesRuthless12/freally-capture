@@ -572,3 +572,69 @@ fn resolve_window(target: &WindowKey) -> Option<isize> {
         .collect();
     resolve_best(target, &candidates).map(|hwnd| hwnd as isize)
 }
+
+/// Check a CPU mapping the driver handed back before any slice is made of it
+/// (Gemini's review, S-7): a non-null pointer, rows at least
+/// `width × bytes_per_pixel` wide, and `row_pitch × height` without overflow.
+/// Returns the mapping's length in bytes.
+pub(crate) fn mapped_len(
+    data: *const std::ffi::c_void,
+    row_pitch: u32,
+    width: u32,
+    height: u32,
+    bytes_per_pixel: u32,
+) -> Result<usize, CaptureError> {
+    if data.is_null() {
+        return Err(CaptureError::Backend("the driver mapped no frame".into()));
+    }
+    let row = (width as usize)
+        .checked_mul(bytes_per_pixel as usize)
+        .ok_or_else(|| CaptureError::Backend("frame width out of range".into()))?;
+    if (row_pitch as usize) < row {
+        return Err(CaptureError::Backend(format!(
+            "the driver's row pitch {row_pitch} is narrower than a {width}-pixel row"
+        )));
+    }
+    (row_pitch as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| CaptureError::Backend("frame size out of range".into()))
+}
+
+/// Unmaps subresource 0 of `texture` when dropped, so a panic between `Map`
+/// and `Unmap` cannot leave the staging texture mapped (S-7).
+pub(crate) struct UnmapOnDrop<'a> {
+    pub context: &'a ID3D11DeviceContext,
+    pub texture: &'a windows::Win32::Graphics::Direct3D11::ID3D11Texture2D,
+}
+
+impl Drop for UnmapOnDrop<'_> {
+    fn drop(&mut self) {
+        // SAFETY: built only right after a successful Map of this texture.
+        unsafe { self.context.Unmap(self.texture, 0) };
+    }
+}
+
+#[cfg(test)]
+mod mapping_tests {
+    use super::*;
+
+    #[test]
+    fn a_mapping_is_checked_before_it_is_read() {
+        let pixel = [0u8; 4];
+        let data = pixel.as_ptr().cast::<std::ffi::c_void>();
+        assert_eq!(
+            mapped_len(data, 7680 * 4, 7680, 2, 4).unwrap(),
+            7680 * 4 * 2
+        );
+        assert!(mapped_len(std::ptr::null(), 64, 16, 1, 4).is_err(), "null");
+        assert!(
+            mapped_len(data, 60, 16, 1, 4).is_err(),
+            "pitch narrower than a row"
+        );
+        assert!(
+            mapped_len(data, 128, 16, 1, 8).is_ok(),
+            "FP16 rows are 8 bytes a pixel"
+        );
+        assert!(mapped_len(data, 120, 16, 1, 8).is_err());
+    }
+}
