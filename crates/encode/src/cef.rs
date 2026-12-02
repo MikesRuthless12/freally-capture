@@ -263,11 +263,21 @@ fn cache_root() -> Option<PathBuf> {
 
 /// The installed-and-verified CEF runtime, if any (reads the marker; no process).
 pub fn installed() -> Option<CefRuntime> {
-    let root = cache_root()?.join("current");
+    installed_in(&cache_root()?.join("current"))
+}
+
+/// The runtime installed in `root` (the cache's `current`), if any.
+fn installed_in(root: &std::path::Path) -> Option<CefRuntime> {
     let marker: Marker =
         serde_json::from_str(&fs::read_to_string(root.join("verified.json")).ok()?).ok()?;
     let runtime_dir = root.join(&marker.dir);
     if !runtime_dir.is_dir() {
+        return None;
+    }
+    // A runtime of another CEF major is not this build's: its API hash fails
+    // at launch, and Install must replace it rather than report it done
+    // (Gemini's review, B-12).
+    if cef_major(&marker.cef_version) != Some(PINNED_CEF_MAJOR) {
         return None;
     }
     Some(CefRuntime {
@@ -310,7 +320,7 @@ pub fn install(
     cancel: &AtomicBool,
 ) -> Result<CefRuntime, CefError> {
     // Already installed → reuse it; never re-download (idempotent, like ffmpeg).
-    // To update to a newer build, `remove()` first, then install.
+    // A runtime of another CEF major does not count, so it is replaced below.
     if let Some(ready) = installed() {
         return Ok(ready);
     }
@@ -470,6 +480,35 @@ fn top_level_dir(dir: &Path) -> Result<String, CefError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-12 (Gemini, 2026-12-01): a runtime from before an app update that
+    /// moved PINNED_CEF_MAJOR counted as installed, so it was loaded (and
+    /// failed its API hash) and Install said it was done without upgrading.
+    #[test]
+    fn only_the_pinned_major_counts_as_installed() {
+        let root = std::env::temp_dir().join(format!("fcap-test-cef-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("cef_binary_x")).unwrap();
+        let marker = |major: u32| {
+            let marker = Marker {
+                sha1: String::new(),
+                name: String::new(),
+                cef_version: format!("{major}.1.2+g0+chromium-{major}.0.0.0"),
+                dir: "cef_binary_x".into(),
+            };
+            std::fs::write(
+                root.join("verified.json"),
+                serde_json::to_string(&marker).unwrap(),
+            )
+            .unwrap();
+        };
+        marker(PINNED_CEF_MAJOR - 1);
+        assert!(
+            installed_in(&root).is_none(),
+            "an older major is not installed"
+        );
+        marker(PINNED_CEF_MAJOR);
+        assert!(installed_in(&root).is_some());
+    }
 
     #[test]
     fn platform_key_is_a_known_cdn_key_or_none() {
