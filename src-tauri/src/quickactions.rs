@@ -21,6 +21,10 @@ use crate::profiles::WorkspaceState;
 /// A page can hold at most this many buttons; a config at most this many pages.
 const MAX_BUTTONS: usize = 64;
 const MAX_PAGES: usize = 20;
+/// The longest page name or button label, in characters.
+const MAX_LABEL_CHARS: usize = 64;
+/// The longest soundboard pad id.
+const MAX_PAD_ID: usize = 128;
 
 /// What a button does.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -105,10 +109,48 @@ fn write(base: &Path, config: &QuickActions) -> Result<(), String> {
         if page.buttons.len() > MAX_BUTTONS {
             return Err(format!("at most {MAX_BUTTONS} buttons on a page"));
         }
+        if page.name.chars().count() > MAX_LABEL_CHARS {
+            return Err(format!(
+                "a page name is at most {MAX_LABEL_CHARS} characters"
+            ));
+        }
+        for button in &page.buttons {
+            check_button(button)?;
+        }
     }
     let json = serde_json::to_string_pretty(config).map_err(|err| err.to_string())?;
     crate::settings::write_atomic(&store_path(base), &json).map_err(|err| err.to_string())?;
     *cache().lock().unwrap() = None;
+    Ok(())
+}
+
+/// One button, checked before it is saved. The grid was stored with any
+/// label, colour or command, unbounded; a command off the allowlist was only
+/// refused when the button fired (Gemini's review, S-34).
+fn check_button(button: &QuickAction) -> Result<(), String> {
+    if button.label.chars().count() > MAX_LABEL_CHARS {
+        return Err(format!(
+            "a button label is at most {MAX_LABEL_CHARS} characters"
+        ));
+    }
+    let hex = |c: &str| {
+        c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit())
+    };
+    if !(button.color.is_empty() || hex(&button.color)) {
+        return Err("a button colour is #rrggbb, or empty for the default".to_string());
+    }
+    match &button.action {
+        QuickActionSpec::Command { command, .. } => {
+            if !crate::remote_api::is_allowed_command(command) {
+                return Err(format!("not an allowed studio command: {command}"));
+            }
+        }
+        QuickActionSpec::Soundboard { pad } => {
+            if pad.is_empty() || pad.len() > MAX_PAD_ID {
+                return Err("a soundboard button needs its pad's id".to_string());
+            }
+        }
+    }
     Ok(())
 }
 
@@ -142,6 +184,57 @@ pub fn quick_action_dispatch<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn grid_with(button: QuickAction) -> QuickActions {
+        QuickActions {
+            pages: vec![QuickActionPage {
+                name: "Show".into(),
+                buttons: vec![button],
+            }],
+        }
+    }
+
+    fn command_button(label: &str, color: &str, command: &str) -> QuickAction {
+        QuickAction {
+            label: label.into(),
+            color: color.into(),
+            action: QuickActionSpec::Command {
+                command: command.into(),
+                params: Value::Null,
+            },
+        }
+    }
+
+    /// S-34 (Gemini, 2026-12-01): the grid was stored with any label, colour
+    /// or command, unbounded. The commands were only ever refused when a
+    /// button fired.
+    #[test]
+    fn a_grid_is_checked_before_it_is_saved() {
+        let dir = std::env::temp_dir().join(format!("fcap-qa-check-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let allowed = crate::remote_api::ALLOWED_COMMANDS[0];
+        assert!(write(
+            &dir,
+            &grid_with(command_button("Go live", "#ff3300", allowed))
+        )
+        .is_ok());
+        assert!(write(&dir, &grid_with(command_button("Go live", "", allowed))).is_ok());
+        for bad in [
+            command_button(&"x".repeat(65), "", allowed),
+            command_button("Go", "red; background: url(x)", allowed),
+            command_button("Go", "#ff33", allowed),
+            command_button("Go", "", "not_a_studio_command"),
+        ] {
+            assert!(write(&dir, &grid_with(bad.clone())).is_err(), "{bad:?}");
+        }
+        let long_page = QuickActions {
+            pages: vec![QuickActionPage {
+                name: "p".repeat(65),
+                buttons: vec![],
+            }],
+        };
+        assert!(write(&dir, &long_page).is_err());
+    }
 
     #[test]
     fn write_invalidates_the_read_cache() {

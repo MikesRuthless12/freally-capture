@@ -253,11 +253,18 @@ pub fn remember_open(app: &AppHandle) {
 
 /// Close an aux window by label (used from the opener; the window also has its
 /// own close button).
+///
+/// Aux windows only (projectors, multiview): it closed any window by label,
+/// the main one included (Gemini's review, S-34).
 #[tauri::command]
-pub fn aux_window_close(app: AppHandle, label: String) {
+pub fn aux_window_close(app: AppHandle, label: String) -> Result<(), String> {
+    if !is_valid_label(&label) {
+        return Err(format!("not a projector or multiview window: {label}"));
+    }
     if let Some(window) = app.get_webview_window(&label) {
         let _ = window.close();
     }
+    Ok(())
 }
 
 #[cfg(test)]
