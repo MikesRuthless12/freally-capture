@@ -415,11 +415,33 @@ pub fn spawn_url_av_decoder(
 /// short segment → concatenate the reversed segments in reverse order.
 const REVERSE_SEGMENT_SECS: u32 = 10;
 
+/// Run one of the reversal's ffmpeg passes: an exit that isn't success is an
+/// error, with the tail of what ffmpeg said. The status was dropped, so a
+/// failed split or reverse counted as done and the next pass worked on
+/// nothing (Gemini's review, B-20).
+fn run_pass(cmd: Command, pass: &str) -> Result<(), String> {
+    let output =
+        run_with_timeout(cmd, Duration::from_secs(600)).map_err(|err| format!("{pass}: {err}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&output.stderr);
+    let tail: String = said
+        .trim()
+        .lines()
+        .rev()
+        .take(3)
+        .collect::<Vec<_>>()
+        .join(" / ");
+    Err(format!("{pass} failed ({}): {tail}", output.status))
+}
+
 /// Render a **reversed copy** of a wire-format media file into `dst`
 /// (H.264/AAC in MP4; audio reversed too when present). Bounded memory at
-/// any input length via segmented reversal; `work_dir` holds the temporary
-/// segments and is cleaned up on success. Slow for long files by nature —
-/// callers surface honest progress/waiting states.
+/// any input length via segmented reversal; `work_dir` (this reversal's own,
+/// on `dst`'s volume) holds the temporary segments and is removed however the
+/// reversal ends. `dst` appears only once it is whole. Slow for long files by
+/// nature — callers surface honest progress/waiting states.
 pub fn reverse_wire_file(
     ffmpeg: &Ffmpeg,
     src: &Path,
@@ -429,7 +451,19 @@ pub fn reverse_wire_file(
 ) -> Result<(), String> {
     std::fs::create_dir_all(work_dir)
         .map_err(|err| format!("could not create {}: {err}", work_dir.display()))?;
+    // An error return left the work folder behind (Gemini's review, B-20).
+    let result = reverse_in(ffmpeg, src, work_dir, dst, has_audio);
+    let _ = std::fs::remove_dir_all(work_dir);
+    result
+}
 
+fn reverse_in(
+    ffmpeg: &Ffmpeg,
+    src: &Path,
+    work_dir: &Path,
+    dst: &Path,
+    has_audio: bool,
+) -> Result<(), String> {
     // 1. Split into short segments, stream-copied (fast, cuts at keyframes).
     let seg_pattern = work_dir.join("seg%05d.mkv");
     let mut cmd = command(ffmpeg);
@@ -447,7 +481,7 @@ pub fn reverse_wire_file(
         "1",
     ])
     .arg(&seg_pattern);
-    run_with_timeout(cmd, Duration::from_secs(600))?;
+    run_pass(cmd, "splitting")?;
 
     let mut segments: Vec<std::path::PathBuf> = std::fs::read_dir(work_dir)
         .map_err(|err| format!("could not list {}: {err}", work_dir.display()))?
@@ -479,7 +513,7 @@ pub fn reverse_wire_file(
         }
         cmd.args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]);
         cmd.arg(&out);
-        run_with_timeout(cmd, Duration::from_secs(600))?;
+        run_pass(cmd, "reversing a segment")?;
         reversed.push(out);
     }
 
@@ -511,11 +545,17 @@ pub fn reverse_wire_file(
         "-i",
     ])
     .arg(&list_path);
-    cmd.args(["-c", "copy"]).arg(dst);
-    run_with_timeout(cmd, Duration::from_secs(600))?;
-
-    let _ = std::fs::remove_dir_all(work_dir);
-    Ok(())
+    // Joined in the work folder and moved into place whole: a join that
+    // failed partway left a partial `dst`, and callers reuse an existing one
+    // as their cache, so the broken reversal was served from then on.
+    let joined = work_dir.join(match dst.extension() {
+        Some(ext) => format!("joined.{}", ext.to_string_lossy()),
+        None => "joined".to_owned(),
+    });
+    cmd.args(["-c", "copy"]).arg(&joined);
+    run_pass(cmd, "joining")?;
+    std::fs::rename(&joined, dst)
+        .map_err(|err| format!("could not move the reversal to {}: {err}", dst.display()))
 }
 
 /// Spawn an encoder that turns raw RGBA frames on stdin into an H.264 MP4 —
@@ -549,6 +589,31 @@ pub fn spawn_rawvideo_encoder(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-20 (Gemini, 2026-12-01): an error return left the work folder (and
+    /// its segments) behind in the temp folder for good.
+    #[test]
+    fn a_failed_reversal_leaves_no_work_folder() {
+        let base = std::env::temp_dir().join(format!("fcap-test-reverse-{}", std::process::id()));
+        let work = base.join("work");
+        let ffmpeg = Ffmpeg {
+            path: base.join("no-such-ffmpeg"),
+            version: String::new(),
+        };
+        let dst = base.join("out.mp4");
+        assert!(reverse_wire_file(&ffmpeg, &base.join("in.mp4"), &work, &dst, false).is_err());
+        assert!(!work.exists(), "the work folder was left behind");
+        assert!(!dst.exists());
+    }
+
+    /// B-20 (Gemini, 2026-12-01): every pass's exit status was dropped, so a
+    /// failing ffmpeg counted as done and the next pass worked on nothing.
+    #[test]
+    fn a_pass_that_exits_with_an_error_fails() {
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.arg("--no-such-flag-for-this-test");
+        assert!(run_pass(cmd, "split").is_err());
+    }
 
     #[test]
     fn banners_parse_geometry_audio_duration_and_fps() {
