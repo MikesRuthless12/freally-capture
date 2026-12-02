@@ -56,6 +56,32 @@ fn crossfade(a: &Frame, b: &Frame, t: f32) -> Frame {
     }
 }
 
+/// The most decoded pixels a slideshow holds, all slides together: 1 GiB,
+/// about sixty 4K slides.
+const MAX_SLIDESHOW_BYTES: usize = 1 << 30;
+
+/// Every slide decoded, within `budget` bytes of pixels in all. Each image
+/// was capped on its own but the list had no total, so a long list of large
+/// images (an imported pack's) could take many gigabytes (Gemini's review,
+/// S-39). The slide that would pass the budget is named.
+fn decode_slides(paths: &[String], budget: usize) -> Result<Vec<Frame>, CaptureError> {
+    let mut slides: Vec<Frame> = Vec::with_capacity(paths.len());
+    let mut held = 0usize;
+    for path in paths {
+        let frame = load_image_rgba(std::path::Path::new(path))
+            .map_err(|err| CaptureError::Backend(format!("{path}: {err}")))?;
+        held = held.saturating_add(frame.data.len());
+        if held > budget {
+            return Err(CaptureError::Backend(format!(
+                "{path}: the slideshow's images come to more than {} MB decoded; use fewer or smaller images",
+                budget / (1 << 20)
+            )));
+        }
+        slides.push(frame);
+    }
+    Ok(slides)
+}
+
 /// Start a slideshow session over `paths`.
 pub fn start_slideshow(
     paths: &[String],
@@ -71,12 +97,7 @@ pub fn start_slideshow(
     }
     // Decode everything up front — a broken path fails loudly here, with
     // the file named, instead of flashing black mid-show. Tight RGBA rows.
-    let mut slides: Vec<Frame> = Vec::with_capacity(paths.len());
-    for path in paths {
-        let frame = load_image_rgba(std::path::Path::new(path))
-            .map_err(|err| CaptureError::Backend(format!("{path}: {err}")))?;
-        slides.push(frame);
-    }
+    let slides = decode_slides(paths, MAX_SLIDESHOW_BYTES)?;
     debug_assert!(slides.iter().all(|s| s.format == PixelFormat::Rgba8));
 
     let slide = Duration::from_millis(u64::from(slide_ms.max(100)));
@@ -142,6 +163,28 @@ pub fn start_slideshow(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-39 (Gemini, 2026-12-01): every slide was decoded up front with no
+    /// total, so a long list of large images (an imported pack's) could
+    /// take many gigabytes.
+    #[test]
+    fn slides_past_the_budget_are_refused_naming_the_slide() {
+        let dir = std::env::temp_dir().join(format!("fcap-s39-slides-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut paths = Vec::new();
+        for n in 0..3 {
+            let path = dir.join(format!("slide{n}.png"));
+            ::image::RgbaImage::new(4, 4).save(&path).unwrap();
+            paths.push(path.to_string_lossy().into_owned());
+        }
+        // Each slide is 4×4×4 = 64 bytes: two fit in 150, the third does not.
+        let err = match decode_slides(&paths, 150) {
+            Err(err) => err.to_string(),
+            Ok(slides) => panic!("{} slides decoded past the budget", slides.len()),
+        };
+        assert!(err.contains("slide2.png"), "{err}");
+        assert_eq!(decode_slides(&paths[..2], 150).expect("within it").len(), 2);
+    }
 
     #[test]
     fn an_empty_slideshow_is_refused() {
