@@ -17,8 +17,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use freally_game_hook::protocol::{
-    control_name, texture_name, ControlBlock, FLAG_GEOMETRY_CHANGED, FLAG_PRODUCER_ALIVE,
-    KEY_CONSUMER, KEY_PRODUCER,
+    control_name, texture_name, ControlBlock, API_D3D12, FLAG_GEOMETRY_CHANGED,
+    FLAG_PRODUCER_ALIVE, KEY_CONSUMER, KEY_PRODUCER,
 };
 use freally_game_hook::win::shmem::ControlMapping;
 use freally_game_hook::win::texture::{create_device, SharedTexture};
@@ -117,12 +117,35 @@ fn pixel_format(format: DXGI_FORMAT) -> Option<PixelFormat> {
 /// Used by the picker to show live state, and by `start_capture` to fail fast
 /// with [`NOT_HOOKED`] instead of blocking on a game nobody hooked.
 pub fn is_hooked(pid: u32) -> bool {
-    match ControlMapping::open(&control_name(pid)) {
-        Ok(Some(mapping)) => {
-            let block = mapping.read();
-            block.is_compatible() && block.flags & FLAG_PRODUCER_ALIVE != 0
-        }
-        _ => false,
+    hook_status(pid) == HookStatus::Armed
+}
+
+/// What a game's control block says about its hook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HookStatus {
+    /// No hook yet: nothing published, or not this protocol's.
+    Missing,
+    /// Live: frames are coming.
+    Armed,
+    /// The hook loaded but cannot capture this game (a D3D12 title): it says
+    /// so at once, and the app stops waiting (Gemini's review, B-27).
+    Unsupported,
+}
+
+/// Read `pid`'s control block.
+pub fn hook_status(pid: u32) -> HookStatus {
+    let Ok(Some(mapping)) = ControlMapping::open(&control_name(pid)) else {
+        return HookStatus::Missing;
+    };
+    let block = mapping.read();
+    if !block.is_compatible() {
+        HookStatus::Missing
+    } else if block.flags & FLAG_PRODUCER_ALIVE != 0 {
+        HookStatus::Armed
+    } else if block.present_api == API_D3D12 {
+        HookStatus::Unsupported
+    } else {
+        HookStatus::Missing
     }
 }
 

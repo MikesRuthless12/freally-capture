@@ -510,13 +510,18 @@ const HOOK_ARM_TIMEOUT: Duration = Duration::from_secs(5);
 #[cfg(target_os = "windows")]
 const HOOK_ARM_POLL: Duration = Duration::from_millis(25);
 
-/// Wait until the injected hook publishes a live control block for `pid`.
+/// Wait until the injected hook publishes a live control block for `pid`; a
+/// hook that says it cannot capture this game ends the wait at once (it sat
+/// out the whole timeout: Gemini's review, B-27).
 #[cfg(target_os = "windows")]
 fn wait_until_hooked(pid: u32, timeout: Duration) -> bool {
+    use win::gamehook::HookStatus;
     let deadline = Instant::now() + timeout;
     loop {
-        if win::gamehook::is_hooked(pid) {
-            return true;
+        match win::gamehook::hook_status(pid) {
+            HookStatus::Armed => return true,
+            HookStatus::Unsupported => return false,
+            HookStatus::Missing => {}
         }
         if Instant::now() >= deadline {
             return false;
@@ -533,6 +538,13 @@ pub fn start_game_capture(
     consent: &win::inject::Consent,
     fallback_window_id: &str,
 ) -> Result<CaptureSession, CaptureError> {
+    // Consent first, on every path: re-attaching to a game already hooked
+    // asked nothing, so a withdrawn consent (or a reused pid) still attached
+    // (Gemini's review, B-27).
+    if let Err(reason) = win::inject::confirm_consent(pid, executable, consent) {
+        eprintln!("game-capture: {reason}; using window capture");
+        return start_capture(fallback_window_id);
+    }
     // Already hooked (a re-add, or a prior session): just attach.
     if !win::gamehook::is_hooked(pid) {
         if let Err(reason) = win::inject::inject(pid, executable, consent) {
@@ -722,5 +734,31 @@ mod tests {
         // CI runners are headless — an error (or an empty list) is fine;
         // panicking is not.
         let _ = list_sources();
+    }
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod game_capture_tests {
+    use super::*;
+    use freally_game_hook::protocol::{control_name, ControlBlock, API_D3D12};
+    use freally_game_hook::win::shmem::ControlMapping;
+
+    /// B-27 (Gemini, 2026-12-01): a D3D12 game's hook says at once that it
+    /// cannot capture (a control block naming D3D12, not alive), but the wait
+    /// only looked for "alive" and sat out its whole 5 s first.
+    #[test]
+    fn a_d3d12_game_is_given_up_on_at_once() {
+        let pid = 0xFCA0_0012;
+        let mapping = ControlMapping::create(&control_name(pid)).expect("create");
+        let mut block = ControlBlock::new(API_D3D12);
+        block.flags = 0;
+        assert!(mapping.write(&block));
+        let started = Instant::now();
+        assert!(!wait_until_hooked(pid, HOOK_ARM_TIMEOUT));
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "waited {:?}",
+            started.elapsed()
+        );
     }
 }

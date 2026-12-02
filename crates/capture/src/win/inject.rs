@@ -27,15 +27,19 @@
 use std::path::{Path, PathBuf};
 
 use windows::core::PWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, BOOL, HANDLE, HMODULE, WAIT_OBJECT_0};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows::Win32::System::Memory::{
     VirtualAllocEx, VirtualFreeEx, MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE,
 };
+use windows::Win32::System::ProcessStatus::{
+    K32EnumProcessModulesEx, K32GetModuleFileNameExW, LIST_MODULES_ALL,
+};
 use windows::Win32::System::Threading::{
-    CreateRemoteThread, GetExitCodeThread, OpenProcess, QueryFullProcessImageNameW,
+    CreateRemoteThread, GetExitCodeThread, IsWow64Process, OpenProcess, QueryFullProcessImageNameW,
     WaitForSingleObject, LPTHREAD_START_ROUTINE, PROCESS_CREATE_THREAD, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_INFORMATION, PROCESS_VM_OPERATION, PROCESS_VM_WRITE,
+    PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_VM_OPERATION,
+    PROCESS_VM_READ, PROCESS_VM_WRITE,
 };
 
 /// How long to wait for the remote `LoadLibraryW` to finish before giving up.
@@ -145,12 +149,100 @@ fn image_name_of(process: HANDLE) -> Option<String> {
     Some(full.rsplit(['\\', '/']).next().unwrap_or(&full).to_string())
 }
 
+/// Is `process` a 32-bit program running under WoW64? `None` when Windows
+/// will not say, which callers treat as "do not inject".
+fn is_32_bit(process: HANDLE) -> Option<bool> {
+    let mut wow64 = BOOL(0);
+    // SAFETY: `process` has query rights; the out-param is ours.
+    unsafe { IsWow64Process(process, &mut wow64) }.ok()?;
+    Some(wow64.as_bool())
+}
+
+/// Is a module named like `dll` loaded in `process`? Matched by file name:
+/// the hook's name is the app's own.
+fn module_loaded(process: HANDLE, dll: &Path) -> bool {
+    let Some(wanted) = dll
+        .file_name()
+        .map(|name| name.to_string_lossy().to_lowercase())
+    else {
+        return false;
+    };
+    let mut modules = vec![HMODULE::default(); 1024];
+    let mut needed = 0u32;
+    let capacity = std::mem::size_of_val(&modules[..]) as u32;
+    // SAFETY: the buffer is ours and `capacity` is its size in bytes.
+    let listed = unsafe {
+        K32EnumProcessModulesEx(
+            process,
+            modules.as_mut_ptr(),
+            capacity,
+            &mut needed,
+            LIST_MODULES_ALL.0,
+        )
+    }
+    .as_bool();
+    if !listed {
+        return false;
+    }
+    let count = (needed as usize / std::mem::size_of::<HMODULE>()).min(modules.len());
+    modules[..count].iter().any(|&module| {
+        let mut name = [0u16; 1024];
+        // SAFETY: `module` came from this process's module list; the buffer
+        // is ours.
+        let len = unsafe { K32GetModuleFileNameExW(process, module, &mut name) } as usize;
+        let path = String::from_utf16_lossy(&name[..len.min(name.len())]);
+        len > 0
+            && Path::new(&path)
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().to_lowercase() == wanted)
+    })
+}
+
+/// Does `consent` cover both the game named and what `pid` is running now?
+/// Every Game Capture path asks this, the re-attach to an already-hooked
+/// game included (Gemini's review, B-27: that one asked nothing).
+pub fn confirm_consent(pid: u32, executable: &str, consent: &Consent) -> Result<(), String> {
+    if !consent.covers(executable) {
+        return Err(format!(
+            "no Game Capture consent recorded for {executable} — enable it for this game first"
+        ));
+    }
+    // SAFETY: a query-only handle, closed below on every path.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
+        .map_err(|err| format!("could not confirm what process {pid} is running: {err}"))?;
+    let result = running_is_covered(process, pid, consent);
+    // SAFETY: pairs with the OpenProcess above.
+    unsafe {
+        let _ = CloseHandle(process);
+    }
+    result
+}
+
+/// Is the program `process` is running now one `consent` covers?
+fn running_is_covered(process: HANDLE, pid: u32, consent: &Consent) -> Result<(), String> {
+    let running = image_name_of(process);
+    if running.as_deref().is_some_and(|name| consent.covers(name)) {
+        return Ok(());
+    }
+    Err(match running {
+        Some(name) => format!(
+            "process {pid} is running {name}, which Game Capture has no consent for — \
+             the game may have exited and the id been reused; pick it again"
+        ),
+        None => format!("could not confirm what process {pid} is running — not injecting"),
+    })
+}
+
 /// The mechanical half, separated so [`inject`]'s policy is readable on its own.
 fn inject_dll(pid: u32, dll: &Path, consent: &Consent) -> Result<(), String> {
     // The exact rights needed, nothing more — a protected/anti-cheat process
     // fails here, which is the honest "this title refuses the hook" answer.
-    let access =
-        PROCESS_CREATE_THREAD | PROCESS_QUERY_INFORMATION | PROCESS_VM_OPERATION | PROCESS_VM_WRITE;
+    // VM_READ: the module list that confirms a load (B-27).
+    let access = PROCESS_CREATE_THREAD
+        | PROCESS_QUERY_INFORMATION
+        | PROCESS_VM_OPERATION
+        | PROCESS_VM_READ
+        | PROCESS_VM_WRITE;
     // SAFETY: standard OpenProcess; the handle is closed on every path below.
     let process = unsafe { OpenProcess(access, false, pid) }.map_err(|err| {
         format!("this game will not allow Game Capture (it refused access): {err}")
@@ -162,23 +254,17 @@ fn inject_dll(pid: u32, dll: &Path, consent: &Consent) -> Result<(), String> {
     // this the most consequential operation in the app — loading our DLL into
     // someone else's process — rests on a stale lookup. Cheap: the handle is
     // already open with the rights this query needs.
-    let running = image_name_of(process);
-    let approved = running.as_deref().is_some_and(|name| consent.covers(name));
-    if !approved {
-        // SAFETY: pairs with the successful OpenProcess above.
-        unsafe {
-            let _ = CloseHandle(process);
-        }
-        return Err(match running {
-            Some(name) => format!(
-                "process {pid} is running {name}, which Game Capture has no consent for — \
-                 the game may have exited and the id been reused; pick it again"
-            ),
-            None => format!("could not confirm what process {pid} is running — not injecting"),
+    // The hook is a 64-bit DLL: in a 32-bit game its loader thread would
+    // start at a 64-bit address and crash the game (Gemini's review, B-27).
+    let checked =
+        running_is_covered(process, pid, consent).and_then(|()| match is_32_bit(process) {
+            Some(false) => Ok(()),
+            Some(true) => Err("this game is 32-bit and Game Capture's hook is 64-bit".to_owned()),
+            None => Err(format!(
+                "could not tell whether process {pid} is 32-bit — not injecting"
+            )),
         });
-    }
-
-    let result = inject_into_open_process(process, dll);
+    let result = checked.and_then(|()| inject_into_open_process(process, dll));
     // SAFETY: `process` came from OpenProcess above and is closed exactly once.
     unsafe {
         let _ = CloseHandle(process);
@@ -207,7 +293,7 @@ fn inject_into_open_process(process: HANDLE, dll: &Path) -> Result<(), String> {
         return Err("could not reserve memory in the game process".into());
     }
 
-    let (outcome, remote_is_idle) = write_and_run(process, remote, &wide, bytes);
+    let (outcome, remote_is_idle) = write_and_run(process, remote, &wide, bytes, dll);
 
     // Give the page back only once nothing in the game can still be reading it.
     // On the timeout path the remote `LoadLibraryW` may be mid-flight with this
@@ -232,6 +318,7 @@ fn write_and_run(
     remote: *mut std::ffi::c_void,
     wide: &[u16],
     bytes: usize,
+    dll: &Path,
 ) -> (Result<(), String>, bool) {
     use windows::Win32::System::Diagnostics::Debug::WriteProcessMemory;
 
@@ -312,8 +399,10 @@ fn write_and_run(
             remote_is_idle,
         );
     }
-    // LoadLibraryW returns the module handle; 0 means it failed to load.
-    if got_code && exit_code == 0 {
+    // LoadLibraryW returns the module handle, but a thread's exit code keeps
+    // only its low 32 bits: a module at a 4 GiB boundary reads as 0. So a 0
+    // is checked against the module list before it counts as a refusal (B-27).
+    if got_code && exit_code == 0 && !module_loaded(process, dll) {
         return (
             Err("the game loaded but rejected the hook (it may be protected)".into()),
             remote_is_idle,
@@ -327,6 +416,85 @@ use std::os::windows::ffi::OsStrExt;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::{Child, Command, Stdio};
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    /// A 32-bit process of Windows' own, sleeping, or None without WoW64.
+    fn wow64_sleeper() -> Option<Child> {
+        let root = std::env::var("SystemRoot").ok()?;
+        let exe = Path::new(&root).join("SysWOW64").join("PING.EXE");
+        if !exe.is_file() {
+            return None;
+        }
+        Command::new(exe)
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()
+    }
+
+    /// B-27 (Gemini, 2026-12-01): the 64-bit hook was pushed into 32-bit
+    /// games, whose remote thread then started at a 64-bit LoadLibraryW
+    /// address and crashed the game.
+    #[test]
+    fn a_32_bit_game_is_recognised() {
+        let Some(mut sleeper) = wow64_sleeper() else {
+            eprintln!("SKIPPED: this Windows has no SysWOW64");
+            return;
+        };
+        // SAFETY: a query-only handle to our own child, closed below.
+        let process =
+            unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, sleeper.id()) }.unwrap();
+        let wow64 = is_32_bit(process);
+        // SAFETY: closes the handle opened above.
+        unsafe {
+            let _ = CloseHandle(process);
+        }
+        let _ = sleeper.kill();
+        let _ = sleeper.wait();
+        assert_eq!(wow64, Some(true), "a 32-bit process read as 64-bit");
+        // SAFETY: the pseudo-handle for this (64-bit) process.
+        assert_eq!(is_32_bit(unsafe { GetCurrentProcess() }), Some(false));
+    }
+
+    /// B-27: LoadLibraryW's 64-bit module handle reaches us through a 32-bit
+    /// thread exit code; a module at a 4 GiB boundary read as 0, "rejected",
+    /// though it had loaded. The module list is asked instead.
+    #[test]
+    fn a_loaded_module_is_found_by_its_name() {
+        // SAFETY: the pseudo-handle for this process.
+        let me = unsafe { GetCurrentProcess() };
+        let root = std::env::var("SystemRoot").unwrap();
+        assert!(module_loaded(
+            me,
+            &Path::new(&root).join("System32").join("kernel32.dll")
+        ));
+        assert!(!module_loaded(
+            me,
+            Path::new("C:/nowhere/freally_game_hook.dll")
+        ));
+    }
+
+    /// B-27: a process already hooked was re-attached without asking consent
+    /// at all; the check is now one function every path calls.
+    #[test]
+    fn consent_is_confirmed_against_the_running_process() {
+        let exe = std::env::current_exe().unwrap();
+        let name = exe.file_name().unwrap().to_string_lossy().into_owned();
+        let pid = std::process::id();
+        let mine = Consent::grant(&name, true).unwrap();
+        assert!(confirm_consent(pid, &name, &mine).is_ok());
+        let other = Consent::grant("SomeGame.exe", true).unwrap();
+        assert!(
+            confirm_consent(pid, &name, &other).is_err(),
+            "consent for another game"
+        );
+        assert!(
+            confirm_consent(pid, "SomeGame.exe", &other).is_err(),
+            "the pid is not running that game"
+        );
+    }
 
     #[test]
     fn consent_requires_an_explicit_acknowledgement() {
