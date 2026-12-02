@@ -151,7 +151,8 @@ pub fn estimate_offset(
             let nearest = beeps
                 .iter()
                 .map(|&beep| flash - beep)
-                .min_by(|a, b| a.abs().partial_cmp(&b.abs()).unwrap())?;
+                // total_cmp: a NaN time panicked partial_cmp's unwrap (B-37)
+                .min_by(|a, b| a.abs().total_cmp(&b.abs()))?;
             (nearest.abs() <= MAX_PAIR_WINDOW_MS).then_some(nearest)
         })
         .collect();
@@ -161,7 +162,7 @@ pub fn estimate_offset(
         });
     }
 
-    deltas.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    deltas.sort_by(f64::total_cmp);
     let median = deltas[deltas.len() / 2];
     let jitter = deltas
         .iter()
@@ -256,7 +257,9 @@ pub fn mean_luma(frame: &fcap_capture::Frame) -> f32 {
     let width = frame.width as usize;
     let height = frame.height as usize;
     let stride = frame.stride as usize;
-    if width == 0 || height == 0 || frame.data.len() < stride * height {
+    // The stride must hold a row: one narrower passed the length check and
+    // was indexed past the end of the frame (Gemini's review, B-37).
+    if width == 0 || height == 0 || stride < width * 4 || frame.data.len() < stride * height {
         return 0.0;
     }
     let step_y = (height / 45).max(1);
@@ -299,6 +302,21 @@ pub const AUDIO_SWING: f32 = MIN_AUDIO_SWING;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-37 (Gemini, 2026-12-01): a frame whose stride was narrower than its
+    /// rows passed the length check and was indexed past its end.
+    #[test]
+    fn a_frame_narrower_than_its_rows_reads_nothing() {
+        let frame = fcap_capture::Frame {
+            width: 64,
+            height: 4,
+            stride: 16,
+            format: fcap_capture::PixelFormat::Bgra8,
+            data: vec![255; 16 * 4],
+            captured_at: std::time::Instant::now(),
+        };
+        assert_eq!(mean_luma(&frame), 0.0);
+    }
 
     /// A camera-style luma envelope: `fps` sampling, flashes (100 ms of
     /// 0.85 over a 0.08 floor) starting at each time in `flash_starts`.

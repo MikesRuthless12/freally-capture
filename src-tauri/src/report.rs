@@ -93,8 +93,14 @@ pub fn render_markdown(session: &SessionData) -> String {
         ));
     }
     out.push_str(&format!("- Uptime: {}\n", format_duration(uptime)));
-    let dropped = session.samples.last().map(|s| s.dropped).unwrap_or(0)
-        - session.samples.first().map(|s| s.dropped).unwrap_or(0);
+    // Saturating: a counter that restarted mid-session ends lower than it
+    // began, and the plain subtraction underflowed (Gemini's review, B-38).
+    let dropped = session
+        .samples
+        .last()
+        .map(|s| s.dropped)
+        .unwrap_or(0)
+        .saturating_sub(session.samples.first().map(|s| s.dropped).unwrap_or(0));
     out.push_str(&format!("- Capture frames dropped: {dropped}\n"));
     if session.recording_paths.is_empty() {
         out.push_str("- Recordings: none\n");
@@ -209,6 +215,21 @@ pub fn write_session_report<R: Runtime>(app: &AppHandle<R>, session: &SessionDat
 mod tests {
     use super::*;
     use crate::forensic::{ForensicEvent, ForensicSample, ForensicTarget};
+
+    /// B-38 (Gemini, 2026-12-01): the dropped-frame count is last minus
+    /// first, and a counter that restarted (a capture source re-opened) is
+    /// lower at the end: u64 underflow, a panic in a debug build and an
+    /// absurd count in a release one.
+    #[test]
+    fn a_counter_that_restarted_reports_no_negative_drops() {
+        let mut session = fixture();
+        session.samples.first_mut().unwrap().dropped = 50;
+        session.samples.last_mut().unwrap().dropped = 3;
+        assert!(render_markdown(&session).contains(
+            "- Capture frames dropped: 0
+"
+        ));
+    }
 
     fn fixture() -> SessionData {
         let target = |kbps: u32, state: &str, reconnects: u32| ForensicTarget {
