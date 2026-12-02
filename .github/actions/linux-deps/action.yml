@@ -45,7 +45,10 @@ runs:
         # azure.archive.ubuntu.com while the step reported success.
         for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
           [ -f "$f" ] || continue
-          sudo sed -i -E 's#https?://[A-Za-z0-9.-]*\.?archive\.ubuntu\.com#http://archive.ubuntu.com#g; s#https?://[A-Za-z0-9.-]*security\.ubuntu\.com#http://security.ubuntu.com#g' "$f"
+          # The host changes, the scheme stays: an https mirror was rewritten
+          # to plain http, a downgrade (Gemini's review, S-42). apt checks
+          # every package's signature either way.
+          sudo sed -i -E 's#(https?)://[A-Za-z0-9.-]*\.?archive\.ubuntu\.com#\1://archive.ubuntu.com#g; s#(https?)://[A-Za-z0-9.-]*security\.ubuntu\.com#\1://security.ubuntu.com#g' "$f"
         done
 
         echo "--- apt sources after ---"

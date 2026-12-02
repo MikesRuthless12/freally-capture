@@ -108,9 +108,14 @@ jobs:
         run: |
           set -euo pipefail
           # Re-export one variable to the later steps. Heredoc form so a
-          # multi-line base64 certificate survives intact.
+          # multi-line base64 certificate survives intact. The delimiter is
+          # random per value: a fixed one (__FCAP_EOF__) ended the value early
+          # if the value held it, and the lines after it became variables of
+          # their own (Gemini's review, S-42).
           forward() {
-            printf '%s<<__FCAP_EOF__\n%s\n__FCAP_EOF__\n' "$1" "${!1:-}" >> "$GITHUB_ENV"
+            local delim
+            delim="FCAP_EOF_$(openssl rand -hex 16)"
+            printf '%s<<%s\n%s\n%s\n' "$1" "$delim" "${!1:-}" "$delim" >> "$GITHUB_ENV"
           }
 
           if [ -n "${APPLE_CERTIFICATE:-}" ]; then
