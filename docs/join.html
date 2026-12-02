@@ -458,7 +458,14 @@
                   : T("join.status.hostUnmuted", "The host unmuted you."),
               );
             } else if (msg.t === "cue") {
-              showCue(msg.text, typeof msg.seconds === "number" ? msg.seconds : null);
+              // Finite, and an hour at most: Infinity or NaN passed the
+              // typeof test and the cue never left the screen (Gemini's
+              // review, S-40; the desktop's parseControl does the same).
+              const s = msg.seconds;
+              showCue(
+                msg.text,
+                typeof s === "number" && Number.isFinite(s) ? Math.min(Math.max(s, 0), 3600) : null,
+              );
             } else if (msg.t === "greenRoom") {
               showGreenRoom(!!msg.staged);
             } else if (msg.t === "bye") {

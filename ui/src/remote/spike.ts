@@ -24,6 +24,7 @@ import {
 } from "../api/commands";
 import type { ItemId, SceneId } from "../api/types";
 import { micConstraints, routeToOutput } from "./devices";
+import { type ControlMsg, parseControl } from "./control";
 import { inviteLink as buildInviteLink, joinTargetFromInput, mintInvite } from "./invite";
 import { GATES_CLEAR, type GateState, guestToggleSelf } from "./mute";
 import { type GuestQos, type QosPrev, sampleQos } from "./qos";
@@ -48,14 +49,6 @@ type VideoWithRvfc = HTMLVideoElement & {
  * host's view-switching grant, a guest's center-view request, a private cue
  * (CAP-N55), the green-room hold flag (CAP-N54), and the deliberate-goodbye
  * marker (so a kicked/ended guest doesn't auto-rejoin). */
-type ControlMsg =
-  | { t: "host"; muted: boolean }
-  | { t: "self"; muted: boolean }
-  | { t: "allowCenter"; allowed: boolean }
-  | { t: "centerReq"; view: "guestCam" | "guestScreen" | "hostView" }
-  | { t: "cue"; text: string; seconds: number | null }
-  | { t: "greenRoom"; staged: boolean }
-  | { t: "bye"; reason: "removed" | "banned" | "ended" };
 
 /** A bridged guest item: the scene item + the source its frames feed. */
 export type GuestItemRef = { sceneId: SceneId; itemId: ItemId; sourceId: string };
@@ -574,7 +567,8 @@ export async function spikeHost(
       else conn.on("open", sendGreen);
     }
     conn.on("data", (raw) => {
-      const msg = raw as ControlMsg;
+      // Checked field by field, never cast (S-40).
+      const msg = parseControl(raw);
       if (msg?.t === "self") {
         guest.gates = { ...guest.gates, selfGate: msg.muted };
         publishGuests();
@@ -929,7 +923,8 @@ export async function spikeJoin(
       if (session.gates?.selfGate) conn.send({ t: "self", muted: true } satisfies ControlMsg);
     });
     conn.on("data", (raw) => {
-      const msg = raw as ControlMsg;
+      // Checked field by field, never cast (S-40).
+      const msg = parseControl(raw);
       if (msg?.t === "host") {
         session.gates = { ...(session.gates ?? GATES_CLEAR), hostGate: msg.muted };
         setState({ gates: session.gates });
