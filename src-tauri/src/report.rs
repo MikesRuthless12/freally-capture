@@ -197,6 +197,11 @@ fn report_dir<R: Runtime>(app: &AppHandle<R>, session: &SessionData) -> PathBuf 
 /// logged, never fatal — a report must not be able to break a show's end.
 pub fn write_session_report<R: Runtime>(app: &AppHandle<R>, session: &SessionData) {
     let dir = report_dir(app, session);
+    // The recordings folder need not exist yet (a session that recorded
+    // nothing): made first, or both writes failed (Gemini's review, B-38).
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("report: could not make {}: {e}", dir.display());
+    }
     // Stamp with the session's wall-clock start so reruns never collide.
     let secs = session.started_unix_ms / 1000;
     let stem = format!("session-report-{secs}");
