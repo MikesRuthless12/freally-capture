@@ -693,7 +693,18 @@ pub fn studio_transition(
     state: State<'_, StudioState>,
     settings: State<'_, crate::settings::SettingsStore>,
 ) -> Result<(), String> {
-    let mut transition = settings.get().transition;
+    take(&app, &state, settings.get().transition)
+}
+
+/// Take Preview to Program with `transition`, or with this scene pair's own
+/// rule where one is set: the UI's Take, the remote API and the Transition
+/// hotkey all come here (the hotkey used the default even where a rule was
+/// set: Gemini's review, B-39).
+pub fn take<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &StudioState,
+    mut transition: crate::settings::TransitionSettings,
+) -> Result<(), String> {
     // CAP-N21: a per-scene-pair rule overrides the default kind + duration for
     // this pair (the stinger/luma file still comes from the global settings).
     if let Some((kind, duration_ms)) = state.transition_override() {
@@ -711,7 +722,7 @@ pub fn studio_transition(
         }
     }
     transition.validate()?;
-    state.begin_transition(&app, &transition)
+    state.begin_transition(app, &transition)
 }
 
 /// Set (or replace) the per-scene-pair transition rule (CAP-N21) for `from`→`to`.

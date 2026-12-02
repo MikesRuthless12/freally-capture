@@ -80,7 +80,7 @@ pub struct ActionHotkeys {
     seen_macros: Mutex<Option<Vec<MacroBinding>>>,
     /// CAP-N05: chord followers, `shortcut -> (leader, macro name)`. These
     /// are registered ONLY while their leader is armed.
-    followers: Mutex<HashMap<Shortcut, (String, String)>>,
+    followers: Mutex<Followers>,
     /// CAP-N05: the follower shortcuts THIS arming actually registered (a
     /// follower that was already a permanent binding is left alone). Only
     /// these are torn down when the chord window closes — so a plain hotkey
@@ -141,7 +141,9 @@ pub fn dispatch<R: Runtime>(app: &AppHandle<R>, shortcut: &Shortcut, state: Shor
                 armed
             };
             release_followers(app);
-            if armed.as_deref() == Some(leader.as_str()) {
+            // A layered macro fires only on its layer, by chord as by key: the
+            // chord ran it on any layer (Gemini's review, B-39).
+            if armed.as_deref() == Some(leader.as_str()) && fires_now(app, macro_name) {
                 let handle = app.clone();
                 let name = macro_name.clone();
                 std::thread::spawn(move || crate::automation::run_macro_by_name(&handle, &name));
@@ -152,12 +154,7 @@ pub fn dispatch<R: Runtime>(app: &AppHandle<R>, shortcut: &Shortcut, state: Shor
     }
     // A layered macro only fires on its own layer (unlayered keys always do).
     if let HotkeyAction::RunMacro(name) = &action {
-        let layer = lock(&app.state::<ActionHotkeys>().macro_layers)
-            .get(name)
-            .copied()
-            .flatten();
-        let state = app.state::<std::sync::Mutex<crate::chords::ChordState>>();
-        if !lock(&state).fires_on_layer(layer) {
+        if !fires_now(app, name) {
             return true; // claimed, but this layer doesn't own it
         }
     }
@@ -168,6 +165,18 @@ pub fn dispatch<R: Runtime>(app: &AppHandle<R>, shortcut: &Shortcut, state: Shor
     true
 }
 
+/// Whether macro `name` may fire on the layer the chord state is on now
+/// (an unlayered macro always may).
+fn fires_now<R: Runtime>(app: &AppHandle<R>, name: &str) -> bool {
+    let layer = lock(&app.state::<ActionHotkeys>().macro_layers)
+        .get(name)
+        .copied()
+        .flatten();
+    let state = app.state::<std::sync::Mutex<crate::chords::ChordState>>();
+    let fires = lock(&state).fires_on_layer(layer);
+    fires
+}
+
 /// CAP-N05: arm a chord — register its followers for the chord window, so a
 /// bare `3` is only ever claimed while a chord is actually pending.
 fn arm_chord<R: Runtime>(app: &AppHandle<R>, leader: &str) {
@@ -176,14 +185,15 @@ fn arm_chord<R: Runtime>(app: &AppHandle<R>, leader: &str) {
         lock(&state).arm(leader, std::time::Instant::now());
     }
     let followers: Vec<Shortcut> = lock(&app.state::<ActionHotkeys>().followers)
-        .iter()
-        .filter(|(_, (owner, _))| owner == leader)
-        .map(|(shortcut, _)| *shortcut)
+        .keys()
+        .filter(|(owner, _)| owner == leader)
+        .map(|(_, shortcut)| *shortcut)
         .collect();
     if followers.is_empty() {
         return;
     }
     let handle = app.clone();
+    let leader = leader.to_owned();
     let _ = app.run_on_main_thread(move || {
         let shortcuts = handle.global_shortcut();
         let state = handle.state::<ActionHotkeys>();
@@ -202,12 +212,12 @@ fn arm_chord<R: Runtime>(app: &AppHandle<R>, leader: &str) {
                 Ok(()) => {
                     registered.insert(shortcut);
                     armed.insert(shortcut);
-                    if let Some((leader, macro_name)) = table.get(&shortcut) {
+                    if let Some(macro_name) = follower_macro(&table, &leader, &shortcut) {
                         bindings.insert(
                             shortcut,
                             HotkeyAction::ChordFollower {
                                 leader: leader.clone(),
-                                macro_name: macro_name.clone(),
+                                macro_name: macro_name.to_owned(),
                             },
                         );
                     }
@@ -249,6 +259,74 @@ fn release_followers<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
+/// The macro accelerators' part of the bindings (CAP-N02/N05): a plain one
+/// goes into `desired`, a chord's leader into `desired` and its follower into
+/// the follower table. Returns the follower table and each macro's layer.
+fn macro_tables(
+    macros: &[MacroBinding],
+    desired: &mut HashMap<Shortcut, HotkeyAction>,
+) -> (Followers, HashMap<String, Option<u8>>) {
+    let mut followers: Followers = HashMap::new();
+    let mut layers: HashMap<String, Option<u8>> = HashMap::new();
+    for (name, accelerator, layer) in macros {
+        layers.insert(name.clone(), *layer);
+        let Some(text) = accelerator.as_ref().filter(|text| !text.trim().is_empty()) else {
+            continue;
+        };
+        if crate::chords::is_chord(text) {
+            let Some(chord) = crate::chords::parse_chord(text) else {
+                eprintln!("hotkey: unusable chord {text:?}");
+                continue;
+            };
+            match (
+                chord.leader.parse::<Shortcut>(),
+                chord.follower.parse::<Shortcut>(),
+            ) {
+                (Ok(leader), Ok(follower)) => {
+                    // Keyed by the leader as its key is bound (the first
+                    // chord's spelling of it), so every chord on that leader
+                    // arms together.
+                    let bound = desired
+                        .entry(leader)
+                        .or_insert(HotkeyAction::ChordLeader(chord.leader.clone()));
+                    let HotkeyAction::ChordLeader(bound) = bound else {
+                        eprintln!("hotkey: chord {text:?}: its leader is another hotkey");
+                        continue;
+                    };
+                    followers.insert((bound.clone(), follower), name.clone());
+                }
+                _ => eprintln!("hotkey: unusable chord {text:?}"),
+            }
+            continue;
+        }
+        match text.parse::<Shortcut>() {
+            Ok(shortcut) => {
+                desired
+                    .entry(shortcut)
+                    .or_insert(HotkeyAction::RunMacro(name.clone()));
+            }
+            Err(err) => eprintln!("hotkey: unusable macro accelerator {text:?}: {err}"),
+        }
+    }
+    (followers, layers)
+}
+
+/// The macro a chord runs: `follower` pressed while `leader` is armed.
+fn follower_macro<'a>(
+    followers: &'a Followers,
+    leader: &str,
+    follower: &Shortcut,
+) -> Option<&'a str> {
+    followers
+        .get(&(leader.to_owned(), *follower))
+        .map(String::as_str)
+}
+
+/// CAP-N05: chord followers, `(leader, follower) -> macro name`. Keyed by the
+/// follower alone, two chords ending on one key overwrote one another
+/// (Gemini's review, B-39).
+type Followers = HashMap<(String, Shortcut), String>;
+
 fn run_action<R: Runtime>(app: &AppHandle<R>, action: HotkeyAction) {
     match action {
         HotkeyAction::RecordToggle => {
@@ -279,10 +357,8 @@ fn run_action<R: Runtime>(app: &AppHandle<R>, action: HotkeyAction) {
         }
         HotkeyAction::Transition => {
             let settings = app.state::<SettingsStore>().get().transition;
-            if let Err(err) = app
-                .state::<crate::studio::StudioState>()
-                .begin_transition(app, &settings)
-            {
+            let studio = app.state::<crate::studio::StudioState>();
+            if let Err(err) = crate::commands::studio::take(app, &studio, settings) {
                 eprintln!("hotkey: transition failed: {err}");
             }
         }
@@ -416,41 +492,7 @@ fn reconcile<R: Runtime>(app: &AppHandle<R>, settings: &HotkeySettings, macros: 
     // Macros carry their own accelerators (CAP-N02) — plain or a chord
     // (CAP-N05). Only a chord's LEADER is registered at rest; its follower
     // goes into the follower table and is registered on demand.
-    let mut followers: HashMap<Shortcut, (String, String)> = HashMap::new();
-    let mut layers: HashMap<String, Option<u8>> = HashMap::new();
-    for (name, accelerator, layer) in &macros {
-        layers.insert(name.clone(), *layer);
-        let Some(text) = accelerator.as_ref().filter(|text| !text.trim().is_empty()) else {
-            continue;
-        };
-        if crate::chords::is_chord(text) {
-            let Some(chord) = crate::chords::parse_chord(text) else {
-                eprintln!("hotkey: unusable chord {text:?}");
-                continue;
-            };
-            match (
-                chord.leader.parse::<Shortcut>(),
-                chord.follower.parse::<Shortcut>(),
-            ) {
-                (Ok(leader), Ok(follower)) => {
-                    desired
-                        .entry(leader)
-                        .or_insert(HotkeyAction::ChordLeader(chord.leader.clone()));
-                    followers.insert(follower, (chord.leader.clone(), name.clone()));
-                }
-                _ => eprintln!("hotkey: unusable chord {text:?}"),
-            }
-            continue;
-        }
-        match text.parse::<Shortcut>() {
-            Ok(shortcut) => {
-                desired
-                    .entry(shortcut)
-                    .or_insert(HotkeyAction::RunMacro(name.clone()));
-            }
-            Err(err) => eprintln!("hotkey: unusable macro accelerator {text:?}: {err}"),
-        }
-    }
+    let (followers, layers) = macro_tables(&macros, &mut desired);
     *lock(&state.followers) = followers;
     *lock(&state.macro_layers) = layers;
 
@@ -516,4 +558,25 @@ pub fn spawn_reconcile_thread<R: Runtime>(app: AppHandle<R>) {
             std::thread::sleep(Duration::from_secs(1));
         })
         .expect("action-hotkey thread spawns");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// B-39 (Gemini, 2026-12-01): the follower table was keyed by the
+    /// follower key alone, so two chords ending on the same key overwrote one
+    /// another and only the last one worked.
+    #[test]
+    fn two_chords_may_end_on_the_same_key() {
+        let macros: Vec<MacroBinding> = vec![
+            ("Mark".into(), Some("Ctrl+K, A".into()), None),
+            ("Clip".into(), Some("Ctrl+J, A".into()), None),
+        ];
+        let mut desired = HashMap::new();
+        let (followers, _) = macro_tables(&macros, &mut desired);
+        let a: Shortcut = "A".parse().unwrap();
+        assert_eq!(follower_macro(&followers, "Ctrl+K", &a), Some("Mark"));
+        assert_eq!(follower_macro(&followers, "Ctrl+J", &a), Some("Clip"));
+    }
 }
