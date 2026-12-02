@@ -16,11 +16,22 @@ pub struct Lut3d {
     pub rgba: Vec<u8>,
 }
 
+/// The most data rows a .cube may hold: the largest size accepted, 129³.
+const MAX_ENTRIES: usize = 129 * 129 * 129;
+
 /// Parse `.cube` text. Errors name the offending line — the UI shows them in
 /// the filter's row rather than failing silently.
 pub fn parse_cube(text: &str) -> Result<Lut3d, CompositorError> {
     let bad = |line_no: usize, why: &str| {
         CompositorError::BadFrame(format!(".cube line {line_no}: {why}"))
+    };
+
+    // A number the file may give: finite only. NaN and infinity parsed as
+    // numbers and were taken as LUT data or a domain (Gemini's review, S-39).
+    let number = |token: Option<&str>| {
+        token
+            .and_then(|t| t.parse::<f32>().ok())
+            .filter(|v| v.is_finite())
     };
 
     let mut size: Option<u32> = None;
@@ -54,10 +65,8 @@ pub fn parse_cube(text: &str) -> Result<Lut3d, CompositorError> {
             "DOMAIN_MIN" | "DOMAIN_MAX" => {
                 let mut triple = [0.0f32; 3];
                 for slot in &mut triple {
-                    *slot = tokens
-                        .next()
-                        .and_then(|token| token.parse().ok())
-                        .ok_or_else(|| bad(line_no, "domain needs three numbers"))?;
+                    *slot = number(tokens.next())
+                        .ok_or_else(|| bad(line_no, "domain needs three finite numbers"))?;
                 }
                 if head == "DOMAIN_MIN" {
                     domain_min = triple;
@@ -66,18 +75,21 @@ pub fn parse_cube(text: &str) -> Result<Lut3d, CompositorError> {
                 }
             }
             _ => {
-                // A data row: three floats.
-                let r: f32 = head
-                    .parse()
-                    .map_err(|_| bad(line_no, "expected a number or keyword"))?;
-                let g: f32 = tokens
-                    .next()
-                    .and_then(|token| token.parse().ok())
-                    .ok_or_else(|| bad(line_no, "data rows need three numbers"))?;
-                let b: f32 = tokens
-                    .next()
-                    .and_then(|token| token.parse().ok())
-                    .ok_or_else(|| bad(line_no, "data rows need three numbers"))?;
+                // A data row: three finite floats.
+                let r = number(Some(head))
+                    .ok_or_else(|| bad(line_no, "expected a finite number or keyword"))?;
+                let g = number(tokens.next())
+                    .ok_or_else(|| bad(line_no, "data rows need three finite numbers"))?;
+                let b = number(tokens.next())
+                    .ok_or_else(|| bad(line_no, "data rows need three finite numbers"))?;
+                // Every row was kept before the count was checked, so a file
+                // could grow this list without limit (S-39): a row past what
+                // the declared size holds, or past the largest LUT there is
+                // before the size is known, is refused as it arrives.
+                let room = size.map_or(MAX_ENTRIES, |n| (n as usize).pow(3));
+                if values.len() >= room {
+                    return Err(bad(line_no, "more data rows than LUT_3D_SIZE holds"));
+                }
                 values.push([r, g, b]);
             }
         }
@@ -156,6 +168,31 @@ mod tests {
     fn rejects_wrong_entry_counts() {
         let text = "LUT_3D_SIZE 2\n0 0 0\n1 1 1\n";
         assert!(parse_cube(text).is_err());
+    }
+
+    /// S-39 (Gemini, 2026-12-01): every data row was kept before the count
+    /// was checked, so a file could grow the list without limit; a row past
+    /// what LUT_3D_SIZE holds is now refused as it arrives.
+    #[test]
+    fn rows_past_the_declared_size_are_refused_as_they_come() {
+        let mut text = String::from("LUT_3D_SIZE 2\n");
+        for _ in 0..9 {
+            text.push_str("0 0 0\n");
+        }
+        let err = parse_cube(&text).unwrap_err().to_string();
+        assert!(err.contains("more data rows"), "{err}");
+    }
+
+    /// S-39: NaN and infinity parsed as numbers and were taken as LUT data.
+    #[test]
+    fn numbers_must_be_finite() {
+        let mut rows = String::from("LUT_3D_SIZE 2\n");
+        for i in 0..8 {
+            rows.push_str(if i == 3 { "NaN 0 0\n" } else { "0 0 0\n" });
+        }
+        assert!(parse_cube(&rows).is_err(), "NaN data");
+        let domain = "LUT_3D_SIZE 2\nDOMAIN_MAX inf 1 1\n".to_string() + &"0 0 0\n".repeat(8);
+        assert!(parse_cube(&domain).is_err(), "infinite domain");
     }
 
     #[test]

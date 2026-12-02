@@ -5749,6 +5749,16 @@ fn bezier_signature(points: &[[f32; 2]], feather: f32, invert: bool) -> u64 {
 fn load_filter_resource(kind: &FilterKind, path: &str) -> Result<FilterResourceData, String> {
     match kind {
         FilterKind::Lut { .. } => {
+            // The largest LUT there is (129³ rows) is about 55 MB as text: a
+            // file past 128 MB is refused unread rather than read whole
+            // (Gemini's review, S-39).
+            const MAX_CUBE_BYTES: u64 = 128 * 1024 * 1024;
+            let size = std::fs::metadata(path)
+                .map_err(|err| format!("could not read {path}: {err}"))?
+                .len();
+            if size > MAX_CUBE_BYTES {
+                return Err(format!("{path} is {size} bytes, more than any .cube LUT"));
+            }
             let text = std::fs::read_to_string(path)
                 .map_err(|err| format!("could not read {path}: {err}"))?;
             let lut = parse_cube(&text).map_err(|err: CompositorError| err.to_string())?;
