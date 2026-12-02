@@ -28,9 +28,13 @@
 
 #![forbid(unsafe_code)]
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use mlua::{Function, Lua, LuaSerdeExt, RegistryKey, StdLib, Value as LuaValue, Variadic};
+use mlua::{
+    Function, HookTriggers, Lua, LuaSerdeExt, RegistryKey, StdLib, Value as LuaValue, Variadic,
+    VmState,
+};
 use serde_json::Value;
 
 /// The host's command dispatcher — the same allowlist the remote API serves.
@@ -39,11 +43,21 @@ pub type CommandFn = Arc<dyn Fn(&str, &Value) -> Result<Value, String> + Send + 
 /// The host's log sink (script name is prepended by the host).
 pub type LogFn = Arc<dyn Fn(&str) + Send + Sync>;
 
+/// The most a script may run before it is stopped (Gemini's review, S-24):
+/// at load, and again for each event a handler takes.
+const INSTRUCTION_BUDGET: u64 = 50_000_000;
+/// How often (in Lua instructions) the budget is checked.
+const HOOK_EVERY: u32 = 10_000;
+/// The most memory one script's Lua state may hold.
+const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
+
 /// One loaded script: its sandboxed Lua state + registered event handlers.
 pub struct Script {
     lua: Lua,
     /// (event name, handler) in registration order.
     handlers: Vec<(String, RegistryKey)>,
+    /// Instructions run since the budget was last renewed.
+    spent: Arc<AtomicU64>,
 }
 
 impl Script {
@@ -56,6 +70,28 @@ impl Script {
             mlua::LuaOptions::default(),
         )
         .map_err(|err| format!("lua init: {err}"))?;
+
+        // ⛔ A script never runs forever nor takes all the memory (Gemini's
+        // review, S-24): an endless loop froze the scripting thread, and a
+        // growing table could exhaust the host's RAM.
+        lua.set_memory_limit(MEMORY_LIMIT).map_err(err_str)?;
+        let spent = Arc::new(AtomicU64::new(0));
+        {
+            let spent = Arc::clone(&spent);
+            let every = u64::from(HOOK_EVERY);
+            lua.set_hook(
+                HookTriggers::new().every_nth_instruction(HOOK_EVERY),
+                move |_, _| {
+                    if spent.fetch_add(every, Ordering::Relaxed) + every > INSTRUCTION_BUDGET {
+                        Err(mlua::Error::runtime(
+                            "the script ran too long and was stopped",
+                        ))
+                    } else {
+                        Ok(VmState::Continue)
+                    }
+                },
+            );
+        }
 
         // Handlers land here during load; moved out after.
         let registered: Arc<std::sync::Mutex<Vec<(String, RegistryKey)>>> =
@@ -126,6 +162,10 @@ impl Script {
             globals.set("loadfile", LuaValue::Nil).map_err(err_str)?;
             globals.set("load", LuaValue::Nil).map_err(err_str)?;
             globals.set("loadstring", LuaValue::Nil).map_err(err_str)?;
+            // and no hand on the collector: a script stalling it stalls the host
+            globals
+                .set("collectgarbage", LuaValue::Nil)
+                .map_err(err_str)?;
             if let Ok(string_lib) = globals.get::<mlua::Table>("string") {
                 let _ = string_lib.set("dump", LuaValue::Nil);
             }
@@ -145,7 +185,11 @@ impl Script {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
         );
-        Ok(Self { lua, handlers })
+        Ok(Self {
+            lua,
+            handlers,
+            spent,
+        })
     }
 
     /// Deliver an event to every handler registered for it. A handler error
@@ -158,6 +202,7 @@ impl Script {
             }
             let handler: Function = self.lua.registry_value(key).map_err(err_str)?;
             let lua_data = self.lua.to_value(data).map_err(err_str)?;
+            self.spent.store(0, Ordering::Relaxed);
             if let Err(err) = handler.call::<()>(lua_data) {
                 first_error.get_or_insert(format!("handler for {event}: {err}"));
             }
@@ -191,6 +236,53 @@ mod tests {
 
     fn no_log() -> LogFn {
         Arc::new(|_| {})
+    }
+
+    fn no_command() -> CommandFn {
+        Arc::new(|_, _| Ok(Value::Null))
+    }
+
+    /// S-24 (Gemini, 2026-12-01): a script that never ends is stopped, at load
+    /// and in a handler, and the script stays loaded; one that grabs memory
+    /// is refused past the cap; `collectgarbage` is not there to call.
+    #[test]
+    fn a_runaway_script_is_stopped() {
+        let started = std::time::Instant::now();
+        let err = Script::load("while true do end", no_command(), no_log())
+            .err()
+            .expect("an endless load is stopped");
+        assert!(err.contains("too long"), "{err}");
+
+        let script = Script::load(
+            "fcap.on('x', function() while true do end end)",
+            no_command(),
+            no_log(),
+        )
+        .expect("loads");
+        for _ in 0..2 {
+            let err = script.emit("x", &Value::Null).unwrap_err();
+            assert!(err.contains("too long"), "{err}");
+        }
+        assert!(started.elapsed() < std::time::Duration::from_secs(20));
+
+        let err = Script::load(
+            "local s = string.rep('x', 200 * 1024 * 1024)",
+            no_command(),
+            no_log(),
+        )
+        .err()
+        .expect("past the memory cap");
+        assert!(err.contains("memory"), "{err}");
+
+        let script = Script::load(
+            "fcap.on('x', function() assert(collectgarbage == nil) end)",
+            no_command(),
+            no_log(),
+        )
+        .expect("loads");
+        script
+            .emit("x", &Value::Null)
+            .expect("collectgarbage is gone");
     }
 
     #[test]

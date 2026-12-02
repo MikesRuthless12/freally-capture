@@ -329,7 +329,17 @@ fn read_pack_within<R: Read + Seek>(reader: R, caps: Caps) -> Result<ParsedPack,
     let manifest: PackManifest =
         serde_json::from_str(&manifest_text).map_err(|err| format!("bad manifest: {err}"))?;
     let collection_text = read_entry(&mut archive, COLLECTION_ENTRY)?;
-    let collection: Collection = serde_json::from_str(&collection_text)
+    let mut collection_value: serde_json::Value = serde_json::from_str(&collection_text)
+        .map_err(|err| format!("bad collection in pack: {err}"))?;
+    // ⛔ A pack's own shader code never runs on import (Gemini's review, S-26:
+    // a `loop {}` hangs the GPU): every user shader arrives switched off, for
+    // the user to turn on knowingly. Its code is kept.
+    crate::backup::each_object(&mut collection_value, &mut |filter| {
+        if filter.get("type").and_then(serde_json::Value::as_str) == Some("userShader") {
+            filter.insert("enabled".into(), serde_json::Value::Bool(false));
+        }
+    });
+    let collection: Collection = serde_json::from_value(collection_value)
         .map_err(|err| format!("bad collection in pack: {err}"))?;
 
     // Pull the bytes for every asset the manifest says is bundled.
@@ -596,6 +606,44 @@ mod tests {
             "leaked the passphrase"
         );
         assert!(!text.contains("gaming-pc-key"), "leaked the Link key");
+    }
+
+    /// S-26 (Gemini, 2026-12-01): a pack's own shader code never runs on
+    /// import (a `loop {}` hangs the GPU): every user shader arrives switched
+    /// off, for the user to turn on knowingly. Its code is kept.
+    #[test]
+    fn a_packs_user_shaders_arrive_switched_off() {
+        let mut collection = Collection::new();
+        let scene = collection.active_scene().id;
+        let backdrop = Source::new(
+            "Backdrop",
+            SourceSettings::Color {
+                color: Rgba::new(1, 2, 3, 255),
+                width: 64,
+                height: 64,
+            },
+        );
+        let (_, item) = collection
+            .add_item_with_new_source(scene, backdrop)
+            .expect("seed");
+        let shader = fcap_scene::FilterKind::UserShader {
+            source: "loop {}".into(),
+            params: vec![],
+        };
+        collection.add_filter(scene, item, shader).expect("filter");
+        let blur = fcap_scene::FilterKind::Blur { radius: 4.0 };
+        collection.add_filter(scene, item, blur).expect("filter");
+
+        let mut buf = Cursor::new(Vec::new());
+        write_pack(&mut buf, &collection, "Show", "t", |_| unreachable!()).expect("export");
+        buf.set_position(0);
+        let parsed = read_pack(buf).expect("import");
+        let filters = &parsed.collection.active_scene().items[0].filters;
+        assert!(!filters[0].enabled, "the user shader is off");
+        assert!(
+            matches!(&filters[0].kind, fcap_scene::FilterKind::UserShader { source, .. } if source == "loop {}")
+        );
+        assert!(filters[1].enabled, "every other filter as it was");
     }
 
     /// S-16 (Gemini, 2026-12-01): what a pack inflates to is bounded, its

@@ -70,7 +70,10 @@ fn source_secret(source: &serde_json::Map<String, Value>) -> Option<&'static str
 }
 
 /// Visit every object in `value`, however deep.
-fn each_object(value: &mut Value, visit: &mut impl FnMut(&mut serde_json::Map<String, Value>)) {
+pub(crate) fn each_object(
+    value: &mut Value,
+    visit: &mut impl FnMut(&mut serde_json::Map<String, Value>),
+) {
     match value {
         Value::Object(map) => {
             visit(map);

@@ -139,7 +139,16 @@ fn font_cache() -> &'static Mutex<HashMap<String, Arc<LoadedFont>>> {
 /// a UNC / URL path is never statted or read — on Windows the access alone
 /// forces an SMB/NTLM handshake that leaks the user's credential hash.
 pub(crate) fn remote_path(path: &str) -> bool {
-    path.contains("://") || path.starts_with("\\\\") || path.starts_with("//")
+    // Any two leading separators, in any mix (`\/host`, `/\host`), and after
+    // any leading whitespace: Win32 takes them all as UNC (Gemini's review,
+    // S-11; `is_remote` already knew).
+    let path = path.trim_start();
+    let mut bytes = path.bytes();
+    path.contains("://")
+        || matches!(
+            (bytes.next(), bytes.next()),
+            (Some(b'\\' | b'/'), Some(b'\\' | b'/'))
+        )
 }
 
 /// Resolve the styled font to raw bytes: explicit file > named family >
@@ -566,6 +575,26 @@ pub fn render_text(style: &TextStyle) -> Result<Frame, StaticSourceError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-11 (Gemini, 2026-12-01): Win32 takes any two leading separators, in
+    /// any mix, as a UNC prefix, and tolerates leading whitespace; the app's
+    /// own `is_remote` knew, this copy did not.
+    #[test]
+    fn every_unc_spelling_is_remote() {
+        for path in [
+            r"\\host\share\x",
+            "//host/share/x",
+            r"\/host\share\x",
+            r"/\host\share\x",
+            r"  \\host\share\x",
+            "https://example.com/x",
+        ] {
+            assert!(remote_path(path), "{path}");
+        }
+        for path in [r"C:\fonts\x.ttf", "/usr/share/fonts/x.ttf", r"\fonts\x.ttf"] {
+            assert!(!remote_path(path), "{path}");
+        }
+    }
 
     /// Machines (or CI containers) with no fonts skip loudly instead of
     /// failing — everywhere real, the OS ships fonts.

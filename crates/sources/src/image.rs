@@ -14,6 +14,15 @@ use crate::static_source::{check_dimension, rgba_frame, StaticSourceError};
 /// territory, and the picker says so.
 pub fn load_image_rgba(path: &Path) -> Result<Frame, StaticSourceError> {
     let display = path.display().to_string();
+    // ⛔ Never read from the network (Gemini's review, S-11): an Image or a
+    // Slideshow path can come from an imported collection, and on Windows the
+    // read alone authenticates to the host (an NTLM hash, sent to it).
+    if crate::text::remote_path(&display) {
+        return Err(StaticSourceError::Io {
+            path: display,
+            message: "network paths are not read — use a local file".into(),
+        });
+    }
     let bytes = std::fs::read(path).map_err(|err| StaticSourceError::Io {
         path: display.clone(),
         message: err.to_string(),
@@ -33,6 +42,27 @@ pub fn load_image_rgba(path: &Path) -> Result<Frame, StaticSourceError> {
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    /// S-11 (Gemini, 2026-12-01): an Image or Slideshow path from a collection
+    /// (an imported pack's included) is never read from the network: on
+    /// Windows the read alone authenticates to the host.
+    #[test]
+    fn a_network_path_is_never_read() {
+        // 203.0.113.0/24 is reserved for documentation: an attempt goes nowhere
+        // (before this fix it took ~20 s to time out, an SMB attempt each).
+        for path in [r"\\203.0.113.9\share\x.png", r"\/203.0.113.9\share\x.png"] {
+            let started = std::time::Instant::now();
+            let err = load_image_rgba(Path::new(path)).unwrap_err();
+            assert!(
+                err.to_string().contains("network paths are not read"),
+                "{path}: {err}"
+            );
+            assert!(
+                started.elapsed() < std::time::Duration::from_secs(1),
+                "{path}: tried it"
+            );
+        }
+    }
 
     fn temp_png(tag: &str, pixels: &[[u8; 4]], width: u32, height: u32) -> std::path::PathBuf {
         let nanos = SystemTime::now()
