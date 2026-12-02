@@ -404,7 +404,8 @@ fn state_json(app: &AppHandle) -> Value {
     json!({
         "scenes": scenes,
         "sources": sources,
-        "live": app.state::<crate::stream::StreamBridgeState>().wants_frames(),
+        // Live on any canvas, the vertical one included (Gemini's review, B-33).
+        "live": app.state::<crate::stream::StreamBridgeState>().is_live(),
         "recording": app.state::<crate::recording::RecordingState>().wants_frames(),
         "teleprompter": teleprompter,
         "quickActions": quick_actions,

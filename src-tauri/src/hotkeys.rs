@@ -265,9 +265,9 @@ fn run_action<R: Runtime>(app: &AppHandle<R>, action: HotkeyAction) {
             }
         }
         HotkeyAction::GoLiveToggle => {
-            let live = app
-                .state::<crate::stream::StreamBridgeState>()
-                .wants_frames();
+            // Live on any canvas: a vertical-only stream asked the main canvas,
+            // read as off, and a second start was tried (Gemini's review, B-33).
+            let live = app.state::<crate::stream::StreamBridgeState>().is_live();
             let result = if live {
                 crate::stream::stop(app).map(|_| ())
             } else {

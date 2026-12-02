@@ -361,9 +361,8 @@ pub fn feedback(app: &AppHandle) {
     let recording = app
         .state::<crate::recording::RecordingState>()
         .wants_frames();
-    let live = app
-        .state::<crate::stream::StreamBridgeState>()
-        .wants_frames();
+    // Live on any canvas, the vertical one included (Gemini's review, B-33).
+    let live = app.state::<crate::stream::StreamBridgeState>().is_live();
     let program = studio.collection.active_scene;
     let muted: HashMap<&str, bool> = studio
         .collection

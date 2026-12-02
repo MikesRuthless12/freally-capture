@@ -1017,9 +1017,8 @@ pub fn tick<R: TauriRuntime>(
         return;
     }
 
-    let streaming = app
-        .state::<crate::stream::StreamBridgeState>()
-        .wants_frames();
+    // Live on any canvas, the vertical one included (Gemini's review, B-33).
+    let streaming = app.state::<crate::stream::StreamBridgeState>().is_live();
     let recording = app
         .state::<crate::recording::RecordingState>()
         .wants_frames();
