@@ -36,6 +36,7 @@ mod link;
 mod merge;
 mod midi;
 mod native_preview;
+mod numbers;
 mod openfile;
 mod osc;
 mod pack;

@@ -310,7 +310,8 @@ pub fn studio_downstream_set_opacity(
         Some(coalesce_key("dskOpacity", id.0)),
         |collection| {
             if let Some(dsk) = collection.downstream_mut(id) {
-                dsk.opacity = opacity.clamp(0.0, 1.0);
+                // NaN passes `clamp` (Gemini's review, B-40)
+                dsk.opacity = crate::numbers::clamp_finite(opacity, 0.0, 1.0, dsk.opacity);
             }
             Ok(())
         },

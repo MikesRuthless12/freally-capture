@@ -38,9 +38,10 @@ fn full_pressure() -> f32 {
 impl TelePointInput {
     fn clamp(self) -> TelePoint {
         TelePoint {
-            x: self.x.clamp(0.0, 1.0),
-            y: self.y.clamp(0.0, 1.0),
-            pressure: self.pressure.clamp(0.0, 1.0),
+            // finite, or the drawing took a NaN (Gemini's review, B-40)
+            x: crate::numbers::clamp_finite(self.x, 0.0, 1.0, 0.0),
+            y: crate::numbers::clamp_finite(self.y, 0.0, 1.0, 0.0),
+            pressure: crate::numbers::clamp_finite(self.pressure, 0.0, 1.0, 1.0),
         }
     }
 }
@@ -110,21 +111,23 @@ impl TelestratorState {
     /// Start a new stroke (replacing any un-committed one). Validated + clamped.
     pub fn begin(&self, begin: TeleStrokeBegin) -> Result<(), String> {
         let tool = tool_from_str(&begin.tool)?;
-        let color = [
-            begin.color[0].clamp(0.0, 1.0),
-            begin.color[1].clamp(0.0, 1.0),
-            begin.color[2].clamp(0.0, 1.0),
-            begin.color[3].clamp(0.0, 1.0),
-        ];
+        let color = begin
+            .color
+            .map(|c| crate::numbers::clamp_finite(c, 0.0, 1.0, 1.0));
         let now = self.now();
         let stroke = TeleStroke {
             tool,
             color,
-            width: begin.width.clamp(0.0005, 0.2),
+            width: crate::numbers::clamp_finite(begin.width, 0.0005, 0.2, 0.004),
             points: vec![begin.point.clamp()],
             // While drawing, the stroke never fades; the window is (re)started
             // from the commit time so a mark fades N seconds after it's finished.
-            fade_after: begin.fade_after.map(|s| s.clamp(0.1, 3600.0)),
+            // A NaN fade made `age > NaN` false forever: the stroke never
+            // faded. Not finite, it does not fade at all (B-40).
+            fade_after: begin
+                .fade_after
+                .filter(|s| s.is_finite())
+                .map(|s| s.clamp(0.1, 3600.0)),
             born_seconds: now,
         };
         self.lock().active = Some(stroke);
@@ -246,6 +249,24 @@ pub fn telestrator_undo(state: tauri::State<'_, TelestratorState>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-40: a NaN fade time made `age > NaN` false forever, so the stroke
+    /// never faded; NaN points and colours reached the drawing.
+    #[test]
+    fn a_number_that_is_not_finite_is_never_drawn() {
+        let state = TelestratorState::new();
+        let mut opening = begin("pen", Some(f32::NAN));
+        opening.color[0] = f32::NAN;
+        opening.width = f32::NAN;
+        opening.point.x = f32::NAN;
+        state.begin(opening).expect("begin");
+        state.commit();
+        let stroke = &state.snapshot(state.now())[0];
+        assert!(stroke.fade_after.is_none_or(f32::is_finite));
+        assert!(stroke.color.iter().all(|c| c.is_finite()));
+        assert!(stroke.width.is_finite());
+        assert!(stroke.points[0].x.is_finite());
+    }
 
     fn begin(tool: &str, fade: Option<f32>) -> TeleStrokeBegin {
         TeleStrokeBegin {

@@ -316,7 +316,12 @@ impl TeleprompterState {
         // Freeze the current position first so re-timing the caesuras mid-play is
         // continuous (no visible jump), mirroring set_speed.
         inner.rebase();
-        inner.caesura_default = secs.clamp(CAESURA_MIN_DEFAULT, CAESURA_MAX_DEFAULT);
+        inner.caesura_default = crate::numbers::clamp_finite(
+            secs,
+            CAESURA_MIN_DEFAULT,
+            CAESURA_MAX_DEFAULT,
+            inner.caesura_default,
+        );
         inner.caesuras = parse_caesuras(&inner.script, inner.caesura_default);
     }
 
@@ -324,17 +329,21 @@ impl TeleprompterState {
     /// Takes effect on the next play from the top (an in-progress take is
     /// unaffected).
     pub fn set_countdown(&self, secs: f32) {
-        self.lock().countdown_secs = secs.clamp(0.0, COUNTDOWN_MAX);
+        let mut inner = self.lock();
+        inner.countdown_secs =
+            crate::numbers::clamp_finite(secs, 0.0, COUNTDOWN_MAX, inner.countdown_secs);
     }
 
     pub fn set_speed(&self, speed: f32) {
         let mut inner = self.lock();
         inner.rebase();
-        inner.speed = speed.clamp(MIN_SPEED, MAX_SPEED);
+        inner.speed = crate::numbers::clamp_finite(speed, MIN_SPEED, MAX_SPEED, inner.speed);
     }
 
     pub fn set_font(&self, font_size: f32) {
-        self.lock().font_size = font_size.clamp(MIN_FONT, MAX_FONT);
+        let mut inner = self.lock();
+        inner.font_size =
+            crate::numbers::clamp_finite(font_size, MIN_FONT, MAX_FONT, inner.font_size);
     }
 
     pub fn set_mirror(&self, mirror: bool) {
@@ -366,27 +375,28 @@ impl TeleprompterState {
             "setSpeed" => {
                 let v = value.ok_or("setSpeed needs a value")?;
                 inner.rebase();
-                inner.speed = v.clamp(MIN_SPEED, MAX_SPEED);
+                inner.speed = crate::numbers::clamp_finite(v, MIN_SPEED, MAX_SPEED, inner.speed);
             }
             // Nudge the reading position a little without changing play state
             // (rewind/fast-forward "a little bit at a time"). `value` overrides
             // the default step (lines); negative steps back.
             "stepBack" => {
                 inner.rebase();
-                inner.base_offset =
-                    (inner.base_offset - value.unwrap_or(STEP_CHARS).abs()).max(0.0);
+                let step = value.filter(|v| v.is_finite()).unwrap_or(STEP_CHARS);
+                inner.base_offset = (inner.base_offset - step.abs()).max(0.0);
             }
             "stepForward" => {
                 inner.rebase();
-                inner.base_offset =
-                    (inner.base_offset + value.unwrap_or(STEP_CHARS).abs()).min(inner.total_chars);
+                let step = value.filter(|v| v.is_finite()).unwrap_or(STEP_CHARS);
+                inner.base_offset = (inner.base_offset + step.abs()).min(inner.total_chars);
             }
             // Jump to an absolute scroll position (lines from the top) — the
             // seek bar's scrubber. Keeps the play/pause state; a playing scroll
             // continues from where it was dropped.
             "seek" => {
                 let v = value.ok_or("seek needs a value")?;
-                inner.base_offset = v.clamp(0.0, inner.total_chars);
+                inner.base_offset =
+                    crate::numbers::clamp_finite(v, 0.0, inner.total_chars, inner.base_offset);
                 // Scrubbing cancels any remaining start-countdown pre-roll, so the
                 // scroll resumes from the seeked position instead of re-holding and
                 // flashing the countdown again.
@@ -510,6 +520,26 @@ pub fn teleprompter_control(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-40 (Gemini, 2026-12-01): NaN passes through `clamp`, so a NaN from
+    /// the window became the scroll speed or the position, and the
+    /// teleprompter scrolled nowhere, for good.
+    #[test]
+    fn a_number_that_is_not_finite_changes_nothing() {
+        let s = TeleprompterState::new();
+        s.set_script("a".repeat(100));
+        s.set_speed(10.0);
+        s.set_speed(f32::NAN);
+        s.set_font(f32::INFINITY);
+        s.apply("setSpeed", Some(f32::NAN)).unwrap();
+        s.apply("seek", Some(f32::NAN)).unwrap();
+        s.apply("stepForward", Some(f32::NAN)).unwrap();
+        let dto = s.dto();
+        assert_eq!(dto.speed, 10.0);
+        assert!(dto.font_size.is_finite());
+        assert!(dto.offset.is_finite());
+        assert!(dto.offset < 100.0, "a NaN step is not a jump to the end");
+    }
 
     #[test]
     fn play_advances_and_pause_freezes() {
