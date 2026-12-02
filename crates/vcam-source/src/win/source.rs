@@ -29,7 +29,7 @@ use windows::Win32::Media::MediaFoundation::{
 use crate::reader::{frame_bytes, no_signal_slate, rgba_to_bgra, sane_geometry, TransportView};
 use crate::win::shmem::SharedRegion;
 use crate::win::{DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH};
-use fcap_stream::vcam::transport::FrameHeader;
+use fcap_stream::vcam::transport::{read_streaming_frame, FrameHeader};
 
 /// 100-ns units per second — Media Foundation's time base.
 const HNS_PER_SEC: i64 = 10_000_000;
@@ -242,14 +242,12 @@ impl VcamStream {
             self.app_pid,
             FrameHeader::new(self.width, self.height).total_bytes(),
         ) {
-            if let Some(view) = TransportView::parse(region.bytes()) {
-                if view.streaming() {
-                    if let Some(rgba) = view.ready_rgba() {
-                        let mut buf = vec![0u8; frame_bytes];
-                        if rgba_to_bgra(rgba, &mut buf, self.width, self.height) {
-                            converted = Some(buf);
-                        }
-                    }
+            // Copied out whole, or not at all: the app may be writing the
+            // next frame meanwhile (Gemini's review, B-32).
+            if let Some((_, rgba)) = read_streaming_frame(region.bytes()) {
+                let mut buf = vec![0u8; frame_bytes];
+                if rgba_to_bgra(&rgba, &mut buf, self.width, self.height) {
+                    converted = Some(buf);
                 }
             }
         }

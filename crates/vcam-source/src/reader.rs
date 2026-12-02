@@ -8,20 +8,19 @@
 
 use fcap_stream::vcam::transport::{read_header, FrameHeader, FLAG_STREAMING};
 
-/// A parsed view of the shared region: the current header plus a slice over the
-/// bytes. The lifetime ties the slot borrow to the backing buffer.
-pub struct TransportView<'a> {
+/// A parsed view of the shared region's header (its geometry and whether the
+/// app is streaming). The frame is read with `transport::read_streaming_frame`.
+pub struct TransportView {
     pub header: FrameHeader,
-    buffer: &'a [u8],
 }
 
-impl<'a> TransportView<'a> {
+impl TransportView {
     /// Parse `buffer` (the mapped shared region). `None` when the header is
     /// missing or from a different protocol version — a stale app build must be
     /// ignored, not misread.
-    pub fn parse(buffer: &'a [u8]) -> Option<Self> {
+    pub fn parse(buffer: &[u8]) -> Option<Self> {
         let header = read_header(buffer)?;
-        Some(Self { header, buffer })
+        Some(Self { header })
     }
 
     /// Is the app actively pushing frames right now?
@@ -29,17 +28,9 @@ impl<'a> TransportView<'a> {
         self.header.flags & FLAG_STREAMING != 0
     }
 
-    /// The RGBA bytes of the slot the app most recently published, or `None`
-    /// when the geometry does not fit the buffer (a torn/half-initialised
-    /// region during startup).
-    pub fn ready_rgba(&self) -> Option<&'a [u8]> {
-        let bytes = self.header.bytes_per_slot as usize;
-        if bytes == 0 {
-            return None;
-        }
-        let off = self.header.slot_offset(self.header.ready_slot);
-        self.buffer.get(off..off + bytes)
-    }
+    // The frame itself is read with `transport::read_streaming_frame`, which
+    // copies it out whole or not at all; a slice into the live region could
+    // change under the reader (Gemini's review, B-32).
 }
 
 /// The largest frame the camera will describe: 8K UHD.
@@ -127,7 +118,7 @@ mod tests {
             "no size that cannot be a camera"
         );
     }
-    use fcap_stream::vcam::transport::{FrameHeader, FrameWriter};
+    use fcap_stream::vcam::transport::{read_streaming_frame, FrameHeader, FrameWriter};
 
     #[test]
     fn the_source_reads_the_slot_the_app_published() {
@@ -143,10 +134,8 @@ mod tests {
         }
         let view = TransportView::parse(&backing).expect("compatible");
         assert!(view.streaming());
-        assert_eq!(
-            view.ready_rgba().unwrap(),
-            &(0..16u8).collect::<Vec<_>>()[..]
-        );
+        let (_, rgba) = read_streaming_frame(&backing).expect("a whole frame");
+        assert_eq!(rgba, (0..16u8).collect::<Vec<_>>());
     }
 
     #[test]

@@ -18,6 +18,8 @@
 //! testable in-process (write a frame, read it back), independent of whether a
 //! real OS source is registered.
 
+use std::sync::atomic::{fence, Ordering};
+
 /// The transport header, fixed 32 bytes, little-endian `#[repr(C)]`.
 ///
 /// The layout is asserted by the tests — two processes, two compiler
@@ -34,7 +36,9 @@ pub struct FrameHeader {
     pub bytes_per_slot: u32,
     /// The slot (0 or 1) the reader should read — the last one fully written.
     pub ready_slot: u32,
-    /// Bumped after each publish; the reader's liveness + newest-frame signal.
+    /// A seqlock: odd while the app writes a frame (pixels and header), even
+    /// once it is whole, +2 per frame. The reader's liveness + newest-frame
+    /// signal, and its check that what it copied was not being rewritten.
     pub sequence: u32,
     /// Bit 0: the writer (this app) is streaming.
     pub flags: u32,
@@ -42,8 +46,9 @@ pub struct FrameHeader {
 
 /// `FrameHeader::magic`.
 pub const MAGIC: [u8; 4] = *b"FVC1";
-/// Protocol version.
-pub const VERSION: u32 = 1;
+/// Protocol version. 2: `sequence` became a seqlock (Gemini's review, B-32);
+/// a version-1 reader would take an odd sequence for a new frame.
+pub const VERSION: u32 = 2;
 /// Bit 0 of [`FrameHeader::flags`]: the app is actively pushing frames.
 pub const FLAG_STREAMING: u32 = 1 << 0;
 /// The two slots the writer alternates between.
@@ -153,31 +158,52 @@ impl<B: AsMut<[u8]>> FrameWriter<B> {
         }
         let slot = self.write_slot;
         let offset = FrameHeader::new(self.width, self.height).slot_offset(slot);
+        let writing = self.begin_write();
         let buf = self.buffer.as_mut();
         buf[offset..offset + self.bytes_per_slot].copy_from_slice(rgba);
 
-        // Publish: point the reader at the slot we just filled, bump sequence,
-        // then flip so the NEXT frame lands in the other slot (never the one the
-        // reader was just handed).
-        self.sequence = self.sequence.wrapping_add(1);
-        let published = slot;
+        // Publish: point the reader at the slot we just filled, then flip so
+        // the NEXT frame lands in the other slot (never the one the reader was
+        // just handed).
         self.write_slot = (slot + 1) % SLOTS;
         let mut header = FrameHeader::new(self.width, self.height);
-        header.ready_slot = published;
-        header.sequence = self.sequence;
+        header.ready_slot = slot;
+        header.sequence = writing;
         header.flags = FLAG_STREAMING;
         write_header(buf, &header);
+        self.end_write(writing);
         Ok(())
+    }
+
+    /// Mark a write begun: the sequence goes odd before any byte changes.
+    fn begin_write(&mut self) -> u32 {
+        let writing = self.sequence.wrapping_add(1);
+        set_sequence(self.buffer.as_mut(), writing);
+        fence(Ordering::Release);
+        writing
+    }
+
+    /// Mark the write whole: even again, after every byte of it.
+    fn end_write(&mut self, writing: u32) {
+        fence(Ordering::Release);
+        self.sequence = writing.wrapping_add(1);
+        set_sequence(self.buffer.as_mut(), self.sequence);
     }
 
     /// Clear the streaming flag — the reader shows no signal, not a stale frame.
     pub fn mark_stopped(&mut self) {
+        let writing = self.begin_write();
         let mut header = FrameHeader::new(self.width, self.height);
         header.ready_slot = self.write_slot.wrapping_sub(1) % SLOTS;
-        header.sequence = self.sequence;
+        header.sequence = writing;
         header.flags = 0;
         write_header(self.buffer.as_mut(), &header);
+        self.end_write(writing);
     }
+}
+
+fn set_sequence(buf: &mut [u8], sequence: u32) {
+    buf[24..28].copy_from_slice(&sequence.to_le_bytes());
 }
 
 fn write_header(buf: &mut [u8], header: &FrameHeader) {
@@ -222,9 +248,71 @@ pub fn read_header(buf: &[u8]) -> Option<FrameHeader> {
     header.is_compatible().then_some(header)
 }
 
+/// How many times a reader tries for a whole frame before giving up on this
+/// tick. A write takes a few milliseconds of a frame's ~33, so a collision is
+/// rare and over after a wait or two.
+const READ_ATTEMPTS: u32 = 8;
+
+/// The newest published frame, copied out whole: its header and its RGBA.
+/// `None` when the region is not this protocol's, the app is not streaming,
+/// or no whole frame could be read.
+///
+/// A seqlock read (Gemini's review, B-32): the copy counts only if the
+/// sequence was even (no write under way) before it and unchanged after it.
+/// Otherwise the app was writing, and the copy may be torn: wait, try again.
+pub fn read_streaming_frame(buffer: &[u8]) -> Option<(FrameHeader, Vec<u8>)> {
+    for attempt in 0..READ_ATTEMPTS {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let before = read_sequence(buffer)?;
+        if before % 2 == 1 {
+            continue;
+        }
+        fence(Ordering::Acquire);
+        let header = read_header(buffer)?;
+        if header.flags & FLAG_STREAMING == 0 {
+            return None;
+        }
+        let offset = header.slot_offset(header.ready_slot);
+        let end = offset.checked_add(header.bytes_per_slot as usize)?;
+        let rgba = buffer.get(offset..end)?.to_vec();
+        fence(Ordering::Acquire);
+        if read_sequence(buffer)? == before && header.sequence == before {
+            return Some((header, rgba));
+        }
+    }
+    None
+}
+
+fn read_sequence(buffer: &[u8]) -> Option<u32> {
+    let bytes = buffer.get(24..28)?;
+    Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-32 (Gemini, 2026-12-01): header and pixels crossed processes as
+    /// plain copies, so the frame server could copy a slot (or a header) while
+    /// the app was rewriting it and serve a torn frame. A frame being written
+    /// (an odd sequence) is not read.
+    #[test]
+    fn a_frame_being_written_is_not_read() {
+        let (w, h) = (2u32, 1u32);
+        let mut backing = vec![0u8; FrameHeader::new(w, h).total_bytes()];
+        FrameWriter::new(&mut backing[..], w, h)
+            .unwrap()
+            .publish(&[7u8; 8], w, h)
+            .unwrap();
+        let (header, rgba) = read_streaming_frame(&backing).expect("a whole frame");
+        assert_eq!(rgba, vec![7u8; 8]);
+        assert_eq!(header.sequence % 2, 0, "even between frames");
+        // The writer has begun the next frame: the sequence is odd.
+        backing[24..28].copy_from_slice(&header.sequence.wrapping_add(1).to_le_bytes());
+        assert!(read_streaming_frame(&backing).is_none());
+    }
 
     #[test]
     fn the_header_layout_is_the_contract() {
@@ -248,7 +336,8 @@ mod tests {
         // read the slot it points at.
         let buf: &mut [u8] = writer.buffer.as_mut();
         let hdr = read_header(buf).expect("compatible header");
-        assert_eq!(hdr.sequence, 1);
+        // A seqlock: +2 a frame, even once it is whole (B-32).
+        assert_eq!(hdr.sequence, 2);
         assert_eq!(hdr.flags & FLAG_STREAMING, FLAG_STREAMING);
         let off = hdr.slot_offset(hdr.ready_slot);
         assert_eq!(&buf[off..off + (w * h * 4) as usize], &frame[..]);
