@@ -861,6 +861,95 @@ pub struct RtmpMonitor {
     pub bytes_out: Arc<AtomicU64>,
 }
 
+/// Whether a stream plan's publish targets may be published to: the checks
+/// `spawn_rtmp` makes before anything starts.
+pub(crate) fn check_publish(plan: &RtmpPlan) -> Result<(), String> {
+    if plan.urls.is_empty() {
+        return Err("a stream needs at least one publish URL".to_string());
+    }
+    // The WHIP bearer token rides an HTTP header: a line break in it wrote
+    // headers of its own into the request, and over plain http:// it went
+    // out readable to anyone on the path. Without a token, plain http://
+    // stays allowed: a LAN media server with no auth is a real setup, and
+    // there is nothing to give away (Gemini's review, S-30).
+    if let Some(token) = plan.auth_bearer.as_deref().filter(|t| !t.is_empty()) {
+        if token.chars().any(char::is_control) {
+            return Err(
+                "the WHIP bearer token holds a line break or another control character".to_string(),
+            );
+        }
+        if plan
+            .urls
+            .iter()
+            .any(|u| u.starts_with("http://") && !is_loopback_host(u))
+        {
+            return Err(
+                "a WHIP bearer token is sent only over https:// (or to this machine)".to_string(),
+            );
+        }
+    }
+    for url in &plan.urls {
+        // `tcp://` is CAP-N49's rehearsal lane and stays loopback-only:
+        // a dry run must not be able to point raw TCP at the internet. The
+        // whole authority is checked, not a prefix: ffmpeg reads
+        // `127.0.0.1:1234@` as login details, so `tcp://127.0.0.1:1234@
+        // elsewhere:9000` reached `elsewhere` (Gemini's review, S-30).
+        if url.starts_with("tcp://") && !is_loopback_tcp(url) {
+            return Err("a tcp:// rehearsal sink must be 127.0.0.1".to_string());
+        }
+        if !(url.starts_with("rtmp://")
+            || url.starts_with("rtmps://")
+            || url.starts_with("srt://")
+            || url.starts_with("tcp://")
+            || url.starts_with("http://")
+            || url.starts_with("https://"))
+        {
+            return Err(
+                "the publish URL must be rtmp(s)://, srt://, or http(s):// (WHIP)".to_string(),
+            );
+        }
+        if plan.urls.len() > 1 {
+            if url_format(url) == "whip" {
+                return Err("a WHIP target cannot share an encode".to_string());
+            }
+            if !tee_safe(url) {
+                return Err("this publish URL cannot share an encode — give it its own".to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A URL's authority: everything between `://` and the path, query or
+/// fragment (login details and port included).
+fn authority(url: &str) -> &str {
+    let rest = url.split_once("://").map_or("", |(_, rest)| rest);
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    &rest[..end]
+}
+
+/// `tcp://127.0.0.1:<port>` exactly: no login details, a numeric port.
+fn is_loopback_tcp(url: &str) -> bool {
+    url.starts_with("tcp://")
+        && authority(url)
+            .strip_prefix("127.0.0.1:")
+            .is_some_and(|port| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Whether a URL's host is this machine (127.0.0.1, localhost or ::1). A
+/// URL with login details never counts: `localhost@elsewhere` is elsewhere.
+fn is_loopback_host(url: &str) -> bool {
+    let auth = authority(url);
+    if auth.contains('@') {
+        return false;
+    }
+    let host = match auth.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => auth.split(':').next().unwrap_or(""),
+    };
+    host == "127.0.0.1" || host == "::1" || host.eq_ignore_ascii_case("localhost")
+}
+
 /// Whether a publish URL can ride inside a tee output spec without any
 /// escaping ambiguity. Tee splits slaves on `|`, reads `[options]` prefixes,
 /// and honors backslash/quote escapes — rather than escape, a URL using any
@@ -1054,37 +1143,7 @@ impl FfmpegSink {
         if spec.tracks.len() != 1 {
             return Err("a stream carries exactly one audio track".to_string());
         }
-        if plan.urls.is_empty() {
-            return Err("a stream needs at least one publish URL".to_string());
-        }
-        for url in &plan.urls {
-            // `tcp://` is CAP-N49's rehearsal lane and stays loopback-only:
-            // a dry run must not be able to point raw TCP at the internet.
-            if url.starts_with("tcp://") && !url.starts_with("tcp://127.0.0.1:") {
-                return Err("a tcp:// rehearsal sink must be 127.0.0.1".to_string());
-            }
-            if !(url.starts_with("rtmp://")
-                || url.starts_with("rtmps://")
-                || url.starts_with("srt://")
-                || url.starts_with("tcp://")
-                || url.starts_with("http://")
-                || url.starts_with("https://"))
-            {
-                return Err(
-                    "the publish URL must be rtmp(s)://, srt://, or http(s):// (WHIP)".to_string(),
-                );
-            }
-            if plan.urls.len() > 1 {
-                if url_format(url) == "whip" {
-                    return Err("a WHIP target cannot share an encode".to_string());
-                }
-                if !tee_safe(url) {
-                    return Err(
-                        "this publish URL cannot share an encode — give it its own".to_string()
-                    );
-                }
-            }
-        }
+        check_publish(plan)?;
         let whip = plan.urls.len() == 1 && url_format(&plan.urls[0]) == "whip";
 
         let listener = TcpListener::bind("127.0.0.1:0")
@@ -1869,6 +1928,63 @@ mod tests {
         assert_eq!(parse_progress_size("total_size=123456"), Some(123_456));
         assert_eq!(parse_progress_size("total_size=N/A"), None);
         assert_eq!(parse_progress_size("out_time_ms=1000"), None);
+    }
+
+    fn plan_for(urls: &[&str], auth_bearer: Option<&str>) -> RtmpPlan {
+        RtmpPlan {
+            encoder_id: "libx264".into(),
+            rate_control: rc(RcMode::Cbr),
+            preset: EncPreset::Performance,
+            keyframe_sec: 2.0,
+            audio_bitrate_kbps: 160,
+            urls: urls.iter().map(|u| u.to_string()).collect(),
+            scale: None,
+            auth_bearer: auth_bearer.map(str::to_string),
+        }
+    }
+
+    /// S-30 (Gemini, 2026-12-01): the rehearsal lane's loopback-only rule
+    /// was a prefix check, and ffmpeg reads `127.0.0.1:1234@` as login
+    /// details, so `tcp://127.0.0.1:1234@elsewhere:9000` published raw TCP
+    /// to `elsewhere`.
+    #[test]
+    fn a_rehearsal_sink_is_this_machine_and_nowhere_else() {
+        assert!(check_publish(&plan_for(&["tcp://127.0.0.1:5000"], None)).is_ok());
+        assert!(check_publish(&plan_for(&["tcp://127.0.0.1:5000?timeout=1"], None)).is_ok());
+        for bad in [
+            "tcp://127.0.0.1:1234@elsewhere.example:9000",
+            "tcp://127.0.0.1:@elsewhere.example:9000",
+            "tcp://127.0.0.1:x",
+            "tcp://127.0.0.1:",
+            "tcp://elsewhere.example:9000",
+        ] {
+            assert!(check_publish(&plan_for(&[bad], None)).is_err(), "{bad}");
+        }
+    }
+
+    /// S-30: a WHIP bearer token went out over plain http:// to any host,
+    /// and a line break in it added headers of its own to ffmpeg's request.
+    #[test]
+    fn a_whip_token_goes_only_over_https_or_to_this_machine() {
+        let token = Some("tok-123");
+        assert!(check_publish(&plan_for(&["https://sfu.example/whip/x"], token)).is_ok());
+        assert!(check_publish(&plan_for(&["http://127.0.0.1:8080/whip"], token)).is_ok());
+        assert!(check_publish(&plan_for(&["http://localhost:8080/whip"], token)).is_ok());
+        assert!(check_publish(&plan_for(&["http://[::1]:8080/whip"], token)).is_ok());
+        // Without a token there is nothing to give away: a LAN server stays reachable.
+        assert!(check_publish(&plan_for(&["http://192.168.1.10:8080/whip"], None)).is_ok());
+        for bad in [
+            "http://sfu.example/whip/x",
+            "http://192.168.1.10:8080/whip",
+            "http://localhost@sfu.example/whip",
+            "http://127.0.0.1.sfu.example/whip",
+        ] {
+            assert!(check_publish(&plan_for(&[bad], token)).is_err(), "{bad}");
+        }
+        for token in ["tok\r\nX-Injected: 1", "tok\n", "tok\0"] {
+            let plan = plan_for(&["https://sfu.example/whip/x"], Some(token));
+            assert!(check_publish(&plan).is_err(), "{token:?}");
+        }
     }
 
     #[test]
