@@ -17,6 +17,10 @@ use super::{interruptible_sleep, ChatSink};
 const POLL: Duration = Duration::from_secs(3);
 
 pub(crate) fn run(slug: &str, sink: &ChatSink, stop: &AtomicBool) {
+    if !valid_slug(slug) {
+        eprintln!("chat overlay (kick): not a channel name: {slug:?}");
+        return;
+    }
     // Bounded (see innertube::agent) so a removed overlay's in-flight poll
     // self-terminates fast instead of lingering behind a new session.
     let agent = ureq::AgentBuilder::new()
@@ -85,11 +89,41 @@ fn poll(
     Ok(())
 }
 
+/// A Kick channel slug: letters, digits, `_` and `-`, 1 to 64 of them. It
+/// went into the API path unchecked, so `../` or `?` could aim the poll at
+/// another endpoint on the site (Gemini's review, S-37).
+fn valid_slug(slug: &str) -> bool {
+    (1..=64).contains(&slug.len())
+        && slug
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicU64;
     use std::sync::Arc;
+
+    /// S-37 (Gemini, 2026-12-01): the channel slug went into the API
+    /// path unchecked, so `../` or `?` could aim the poll elsewhere on the
+    /// site.
+    #[test]
+    fn only_a_channel_slug_reaches_the_api_path() {
+        for good in ["xqc", "some_channel-42", "A1"] {
+            assert!(valid_slug(good), "{good}");
+        }
+        for bad in [
+            "",
+            "../users/1",
+            "chan?x=1",
+            "chan/../x",
+            "a b",
+            &"x".repeat(65),
+        ] {
+            assert!(!valid_slug(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn kick_payloads_parse_and_dedup() {

@@ -5,7 +5,7 @@
 //! with backoff; PINGs answered; unknown lines skipped, never panicked on.
 
 use std::io::{BufRead, BufReader, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -37,14 +37,31 @@ pub(crate) fn run(channel: &str, sink: &ChatSink, stop: &AtomicBool) {
 }
 
 fn session(channel: &str, sink: &ChatSink, stop: &AtomicBool) -> Result<(), String> {
-    let mut stream =
-        TcpStream::connect(HOST).map_err(|err| format!("connect {HOST} failed: {err}"))?;
+    // A connect with a deadline: a plain connect could hang for minutes on
+    // a dead route before the retry loop got its turn (S-37).
+    let addr = HOST
+        .to_socket_addrs()
+        .map_err(|err| format!("resolve {HOST} failed: {err}"))?
+        .next()
+        .ok_or_else(|| format!("{HOST} has no address"))?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(10))
+        .map_err(|err| format!("connect {HOST} failed: {err}"))?;
+    stream
+        .set_write_timeout(Some(Duration::from_secs(10)))
+        .map_err(|err| err.to_string())?;
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .map_err(|err| err.to_string())?;
     // The anonymous guest nick — digits vary so parallel overlays never
     // collide on one nick.
-    let nick = format!("justinfan{}", 10_000 + (std::process::id() % 80_000));
+    // Overlays in one app shared one nick (the process id alone); a counter
+    // now sets each session apart (S-37).
+    static SESSIONS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = SESSIONS.fetch_add(1, Ordering::Relaxed);
+    let nick = format!(
+        "justinfan{}",
+        10_000 + (std::process::id().wrapping_mul(31).wrapping_add(n) % 80_000)
+    );
     stream
         .write_all(format!("NICK {nick}\r\nJOIN #{channel}\r\n").as_bytes())
         .map_err(|err| format!("IRC handshake failed: {err}"))?;
@@ -72,10 +89,8 @@ fn session(channel: &str, sink: &ChatSink, stop: &AtomicBool) -> Result<(), Stri
             }
             Err(err) => return Err(format!("IRC read failed: {err}")),
         }
-        // Drain every complete `\n`-terminated line the buffer now holds.
-        while let Some(at) = buffer.iter().position(|byte| *byte == b'\n') {
-            let raw: Vec<u8> = buffer.drain(..=at).collect();
-            let line = String::from_utf8_lossy(&raw);
+        // Every complete `\n`-terminated line the buffer now holds.
+        for line in take_lines(&mut buffer)? {
             if line.starts_with("PING") {
                 let _ = writer.write_all(b"PONG :tmi.twitch.tv\r\n");
                 continue;
@@ -112,9 +127,41 @@ fn parse_privmsg(line: &str) -> Option<(&str, &str)> {
     Some((user, &after[colon + 2..]))
 }
 
+/// Every complete `\n`-ended line in `buffer`, taken out of it; a partial
+/// line stays for the next read. An error, so the session reconnects, once
+/// what is left has grown past `MAX_LINE` with no end: a server that never
+/// ended a line grew the buffer without limit (Gemini's review, S-37).
+fn take_lines(buffer: &mut Vec<u8>) -> Result<Vec<String>, String> {
+    let mut lines = Vec::new();
+    while let Some(at) = buffer.iter().position(|byte| *byte == b'\n') {
+        let raw: Vec<u8> = buffer.drain(..=at).collect();
+        lines.push(String::from_utf8_lossy(&raw).into_owned());
+    }
+    if buffer.len() > MAX_LINE {
+        return Err(format!("the IRC server sent a line over {MAX_LINE} bytes"));
+    }
+    Ok(lines)
+}
+
+/// The longest IRC line kept waiting for its end.
+const MAX_LINE: usize = 16 * 1024;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-37 (Gemini, 2026-12-01): a server that never sent a line end
+    /// grew the read buffer without limit.
+    #[test]
+    fn a_line_without_an_end_is_not_kept_forever() {
+        let mut buffer = b"PING :a\r\n:x PRIVMSG #c :hi\r\npartial".to_vec();
+        let lines = take_lines(&mut buffer).expect("lines");
+        assert_eq!(lines.len(), 2);
+        assert_eq!(buffer, b"partial");
+
+        let mut endless = vec![b'z'; MAX_LINE + 1];
+        assert!(take_lines(&mut endless).is_err());
+    }
 
     #[test]
     fn channel_names_pin_to_the_login_charset() {

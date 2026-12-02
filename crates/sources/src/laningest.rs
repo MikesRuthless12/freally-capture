@@ -326,11 +326,8 @@ fn pump_stretch(
         std::thread::Builder::new()
             .name("fcap-lan-ingest-stderr".into())
             .spawn(move || {
-                let mut all = String::new();
-                let _ = pipe.read_to_string(&mut all);
-                let mut last: Vec<&str> = all.lines().rev().take(3).collect();
-                last.reverse();
-                let mut joined = last.join(" | ");
+                // The last three lines, read in fixed memory (S-37).
+                let mut joined = last_lines(&mut pipe, 3, 300).join(" | ");
                 if joined.len() > 300 {
                     let mut cut = 300;
                     while !joined.is_char_boundary(cut) {
@@ -531,12 +528,67 @@ fn compose_face(raster: Option<Frame>) -> Frame {
     }
 }
 
+/// The last `keep` non-blank lines of what `reader` gives, each cut to at most
+/// `max_line` bytes, read to its end in fixed memory.
+///
+/// ffmpeg's whole stderr was read into one string for the session, though
+/// only its last lines were wanted, and a sender feeding it malformed
+/// packets made it print without end (Gemini's review, S-37).
+fn last_lines(mut reader: impl Read, keep: usize, max_line: usize) -> Vec<String> {
+    let mut last = std::collections::VecDeque::with_capacity(keep + 1);
+    let mut line: Vec<u8> = Vec::new();
+    let mut finish = |line: &mut Vec<u8>| {
+        let text = String::from_utf8_lossy(line).trim_end().to_string();
+        line.clear();
+        if !text.is_empty() {
+            last.push_back(text);
+            if last.len() > keep {
+                last.pop_front();
+            }
+        }
+    };
+    let mut chunk = [0u8; 4096];
+    loop {
+        let n = match reader.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        };
+        for &byte in &chunk[..n] {
+            if byte == b'\n' {
+                finish(&mut line);
+            } else if line.len() < max_line {
+                line.push(byte);
+            }
+        }
+    }
+    finish(&mut line);
+    last.into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// S-10 (Gemini, 2026-12-01): the waiting card can be live on stream, so it
     /// shows where to send and never the SRT passphrase itself.
+    /// S-37 (Gemini, 2026-12-01): ffmpeg's whole stderr was kept for the
+    /// session, though only its last lines were wanted; a sender feeding it
+    /// malformed packets made it print without end.
+    #[test]
+    fn the_stderr_tail_is_read_in_bounded_memory() {
+        let mut noise = vec![b'x'; 2_000_000];
+        noise.extend_from_slice(b"\nwarning one\nwarning two\nthe real error\n");
+        let lines = last_lines(std::io::Cursor::new(noise), 3, 300);
+        assert_eq!(lines, ["warning one", "warning two", "the real error"]);
+
+        let one_long = vec![b'y'; 5_000_000];
+        let lines = last_lines(std::io::Cursor::new(one_long), 3, 300);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].len(), 300, "a line is cut at its cap");
+    }
+
     #[test]
     fn the_waiting_card_never_shows_the_passphrase() {
         let url = connect_url(
