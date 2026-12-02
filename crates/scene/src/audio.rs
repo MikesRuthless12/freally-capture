@@ -324,6 +324,96 @@ pub enum AudioFilterKind {
 }
 
 impl AudioFilterKind {
+    /// Make every control a finite number. A NaN or infinite one (a
+    /// hand-edited file, or the webview) reached the mixer thread, where a
+    /// NaN limiter ceiling panicked inside `clamp` and NaN coefficients
+    /// poisoned the filter's state for good (Gemini's review, B-16). A
+    /// non-finite control becomes 0; each filter clamps its controls into
+    /// range when it is built, so 0 lands on the nearest legal value.
+    pub fn make_finite(&mut self) {
+        fn fix(value: &mut f32) {
+            if !value.is_finite() {
+                *value = 0.0;
+            }
+        }
+        match self {
+            AudioFilterKind::Gain { db } => fix(db),
+            AudioFilterKind::NoiseGate {
+                open_threshold_db,
+                close_threshold_db,
+                attack_ms,
+                hold_ms,
+                release_ms,
+            } => {
+                for v in [
+                    open_threshold_db,
+                    close_threshold_db,
+                    attack_ms,
+                    hold_ms,
+                    release_ms,
+                ] {
+                    fix(v);
+                }
+            }
+            AudioFilterKind::Compressor {
+                ratio,
+                threshold_db,
+                attack_ms,
+                release_ms,
+                output_gain_db,
+            } => {
+                for v in [ratio, threshold_db, attack_ms, release_ms, output_gain_db] {
+                    fix(v);
+                }
+            }
+            AudioFilterKind::Limiter {
+                threshold_db,
+                release_ms,
+            } => {
+                fix(threshold_db);
+                fix(release_ms);
+            }
+            AudioFilterKind::Eq {
+                low_db,
+                mid_db,
+                high_db,
+            } => {
+                for v in [low_db, mid_db, high_db] {
+                    fix(v);
+                }
+            }
+            AudioFilterKind::Denoise { strength } => fix(strength),
+            AudioFilterKind::Ducker {
+                threshold_db,
+                amount_db,
+                attack_ms,
+                release_ms,
+                ..
+            } => {
+                for v in [threshold_db, amount_db, attack_ms, release_ms] {
+                    fix(v);
+                }
+            }
+            AudioFilterKind::ParametricEq { bands } => {
+                for band in bands {
+                    for v in [&mut band.freq_hz, &mut band.gain_db, &mut band.q] {
+                        fix(v);
+                    }
+                }
+            }
+            AudioFilterKind::DeEsser {
+                freq_hz,
+                threshold_db,
+                amount_db,
+            } => {
+                for v in [freq_hz, threshold_db, amount_db] {
+                    fix(v);
+                }
+            }
+            AudioFilterKind::RumbleGuard { freq_hz } => fix(freq_hz),
+        }
+    }
+
     /// Machine name of this filter type (mirrors the serde tag).
     pub fn type_name(&self) -> &'static str {
         match self {
@@ -375,7 +465,8 @@ pub struct AudioFilter {
 
 impl AudioFilter {
     /// A new enabled filter with a fresh id.
-    pub fn new(kind: AudioFilterKind) -> Self {
+    pub fn new(mut kind: AudioFilterKind) -> Self {
+        kind.make_finite();
         Self {
             id: AudioFilterId::new(),
             enabled: true,
@@ -471,6 +562,9 @@ impl AudioSettings {
             0.0
         };
         self.sync_offset_ms = self.sync_offset_ms.min(MAX_SYNC_OFFSET_MS);
+        for filter in &mut self.filters {
+            filter.kind.make_finite();
+        }
     }
 
     /// Whether track `index` (0-based) is assigned.
@@ -526,6 +620,46 @@ pub struct AudioOutputRoute {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-16 (Gemini, 2026-12-01): a NaN or infinite control reached the
+    /// mixer thread, where a NaN limiter ceiling panicked inside `clamp` and
+    /// NaN coefficients poisoned the filter's state for good.
+    #[test]
+    fn a_filter_never_holds_a_number_that_is_not_finite() {
+        let limiter = AudioFilter::new(AudioFilterKind::Limiter {
+            threshold_db: f32::NAN,
+            release_ms: f32::INFINITY,
+        });
+        let AudioFilterKind::Limiter {
+            threshold_db,
+            release_ms,
+        } = limiter.kind
+        else {
+            unreachable!()
+        };
+        assert!(threshold_db.is_finite() && release_ms.is_finite());
+
+        let mut settings = AudioSettings::default();
+        settings.filters.push(AudioFilter {
+            id: AudioFilterId::new(),
+            enabled: true,
+            kind: AudioFilterKind::ParametricEq {
+                bands: vec![EqBand {
+                    kind: EqBandType::Bell,
+                    freq_hz: f32::NAN,
+                    gain_db: f32::NEG_INFINITY,
+                    q: f32::NAN,
+                }],
+            },
+        });
+        settings.clamp();
+        let AudioFilterKind::ParametricEq { bands } = &settings.filters[0].kind else {
+            unreachable!()
+        };
+        assert!(
+            bands[0].freq_hz.is_finite() && bands[0].gain_db.is_finite() && bands[0].q.is_finite()
+        );
+    }
 
     #[test]
     fn defaults_are_the_neutral_strip() {

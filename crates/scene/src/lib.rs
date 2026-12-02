@@ -2197,6 +2197,8 @@ impl Collection {
             .find(|filter| filter.id == filter_id)
             .ok_or(SceneError::FilterNotFound)?;
         filter.kind = kind;
+        // Every control finite, as `AudioFilter::new` makes it (B-16).
+        filter.kind.make_finite();
         Ok(())
     }
 
