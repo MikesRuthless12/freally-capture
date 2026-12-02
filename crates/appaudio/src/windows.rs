@@ -25,7 +25,9 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use windows::core::{implement, Interface, PCWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE, MAX_PATH, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{
+    CloseHandle, HANDLE, MAX_PATH, RPC_E_CHANGED_MODE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+};
 use windows::Win32::Media::Audio::{
     eConsole, eRender, ActivateAudioInterfaceAsync, AudioSessionStateActive,
     IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
@@ -81,23 +83,33 @@ struct PropVariantBlob {
     blob: BLOB,
 }
 
-/// RAII COM apartment for the calling thread (MTA). Uninitializes on drop.
-struct ComGuard;
+/// RAII COM apartment for the calling thread (MTA). Uninitializes on drop,
+/// unless the thread was already in another apartment.
+struct ComGuard {
+    /// This guard's CoInitializeEx succeeded and must be balanced.
+    owned: bool,
+}
 impl ComGuard {
     fn new() -> Result<Self, AppAudioError> {
-        // SAFETY: paired with CoUninitialize in Drop; MTA is fine for WASAPI.
-        unsafe {
-            CoInitializeEx(None, COINIT_MULTITHREADED)
-                .ok()
-                .map_err(backend)?
-        };
-        Ok(ComGuard)
+        // SAFETY: paired with CoUninitialize in Drop when it succeeds.
+        let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        // A thread already in a single-threaded apartment (a pooled thread
+        // another COM user left STA) refuses the change. WASAPI works there
+        // too, so its apartment is used as it is, and not torn down here
+        // (Gemini's review, B-30: the whole call failed).
+        if hr == RPC_E_CHANGED_MODE {
+            return Ok(ComGuard { owned: false });
+        }
+        hr.ok().map_err(backend)?;
+        Ok(ComGuard { owned: true })
     }
 }
 impl Drop for ComGuard {
     fn drop(&mut self) {
-        // SAFETY: balances the CoInitializeEx in `new`.
-        unsafe { CoUninitialize() };
+        if self.owned {
+            // SAFETY: balances the CoInitializeEx in `new`.
+            unsafe { CoUninitialize() };
+        }
     }
 }
 
@@ -217,14 +229,20 @@ impl ProcessCapture {
         let wake = unsafe { CreateEventW(None, false, false, PCWSTR::null()).map_err(backend)? };
         let stop_thread = stop.clone();
         let wake_send = SendHandle(wake);
+        // The thread reports once: the stream started, or why it could not.
+        let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
         let thread = match std::thread::Builder::new()
             .name(format!("appaudio-{pid}"))
             .spawn(move || {
                 // Bind the whole SendHandle first so the closure captures it
                 // (Send), not the bare HANDLE field (Rust 2021 disjoint capture).
                 let wake = wake_send;
-                if let Err(e) = capture_loop(pid, wake.0, &stop_thread, &mut on_frames) {
-                    tracing_warn(&e);
+                let ran = capture_loop(pid, wake.0, &stop_thread, &mut on_frames, &started_tx);
+                if let Err(e) = ran {
+                    // Before the start this is start()'s answer; after it, a log.
+                    if started_tx.try_send(Err(e.clone())).is_err() {
+                        tracing_warn(&e);
+                    }
                 }
             }) {
             Ok(thread) => thread,
@@ -237,13 +255,27 @@ impl ProcessCapture {
                 return Err(backend(err));
             }
         };
-        Ok(Self {
+        let capture = Self {
             stop,
             wake,
             thread: Some(thread),
-        })
+        };
+        // start() answers only once the stream has started: an activation
+        // that failed returned Ok, and the source sat silent with the error
+        // only in a log (Gemini's review, B-30). Dropping `capture` on an
+        // error stops and joins the thread that already ended.
+        match started_rx.recv() {
+            Ok(Ok(())) => Ok(capture),
+            Ok(Err(err)) => Err(err),
+            Err(_) => Err(AppAudioError::Backend(
+                "the capture thread ended without starting".into(),
+            )),
+        }
     }
 }
+
+/// How long process-loopback activation may take before it counts as failed.
+const ACTIVATION_TIMEOUT_MS: u32 = 5_000;
 
 fn tracing_warn(e: &AppAudioError) {
     // fcap-appaudio has no tracing dep; a plain eprintln keeps the failure
@@ -274,6 +306,7 @@ fn capture_loop(
     wake: HANDLE,
     stop: &AtomicBool,
     on_frames: &mut (impl FnMut(&[f32], u32, u16) + Send),
+    started: &std::sync::mpsc::SyncSender<Result<(), AppAudioError>>,
 ) -> Result<(), AppAudioError> {
     let _com = ComGuard::new()?;
 
@@ -322,7 +355,14 @@ fn capture_loop(
                 return Err(backend(err));
             }
         };
-        WaitForSingleObject(done, INFINITE);
+        // Bounded, so start() is never stuck behind it. On a timeout `done`
+        // is left open: the handler may still signal it later, and a closed
+        // handle's value could by then name another object.
+        if WaitForSingleObject(done, ACTIVATION_TIMEOUT_MS) == WAIT_TIMEOUT {
+            return Err(AppAudioError::Backend(
+                "process loopback activation timed out".into(),
+            ));
+        }
         let _ = CloseHandle(done);
 
         let mut hr = windows::core::HRESULT(0);
@@ -362,6 +402,7 @@ fn capture_loop(
         audio_client.SetEventHandle(wake).map_err(backend)?;
         let capture: IAudioCaptureClient = audio_client.GetService().map_err(backend)?;
         audio_client.Start().map_err(backend)?;
+        let _ = started.send(Ok(()));
 
         let frame_floats = CHANNELS as usize;
         while !stop.load(Ordering::SeqCst) {
@@ -393,4 +434,40 @@ fn capture_loop(
         let _ = audio_client.Stop();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
+
+    /// B-30 (Gemini, 2026-12-01): on a thread already in a single-threaded
+    /// apartment (a pooled thread another COM user left STA), COM init failed
+    /// with RPC_E_CHANGED_MODE and so did the whole call.
+    #[test]
+    fn an_sta_thread_can_list_audio_apps() {
+        std::thread::spawn(|| {
+            // SAFETY: balanced by the CoUninitialize below, on this thread.
+            unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap() };
+            let listed = list_audio_apps();
+            // SAFETY: balances the CoInitializeEx above.
+            unsafe { CoUninitialize() };
+            assert!(listed.is_ok(), "{listed:?}");
+        })
+        .join()
+        .unwrap();
+    }
+
+    /// B-30: start() returned Ok before the capture was even activated, so a
+    /// failure (access denied, an old Windows, a process that cannot be
+    /// captured) only reached a log line and the source stayed silent with no
+    /// error shown. Pid 0 (the idle process) cannot be captured.
+    #[test]
+    fn a_capture_that_cannot_start_fails_at_start() {
+        let started = ProcessCapture::start(0, |_, _, _| {});
+        assert!(
+            started.is_err(),
+            "a capture that cannot start reported started"
+        );
+    }
 }
