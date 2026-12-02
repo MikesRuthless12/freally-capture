@@ -651,24 +651,15 @@ impl FfmpegSink {
         }
         cmd.arg(&out_path);
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|err| format!("could not start the ffmpeg component: {err}"))?;
-        let stdin = child.stdin.take().expect("stdin piped");
-        let stderr = child.stderr.take().expect("stderr piped");
+        let mut child =
+            ChildGuard(Some(cmd.spawn().map_err(|err| {
+                format!("could not start the ffmpeg component: {err}")
+            })?));
+        let stdin = child.child().stdin.take().expect("stdin piped");
+        let stderr = child.child().stderr.take().expect("stderr piped");
         let stderr_thread = std::thread::Builder::new()
             .name("fcap-rec-ffmpeg-err".into())
-            .spawn(move || {
-                use std::io::Read;
-                let mut tail = Vec::new();
-                let mut reader = std::io::BufReader::new(stderr);
-                let _ = reader.read_to_end(&mut tail);
-                // Keep the last 4 KiB — enough for the honest error message.
-                if tail.len() > 4096 {
-                    tail.drain(..tail.len() - 4096);
-                }
-                tail
-            })
+            .spawn(move || read_tail(stderr, STDERR_TAIL))
             .map_err(|err| err.to_string())?;
 
         let connect_cancel = Arc::new(AtomicBool::new(false));
@@ -680,7 +671,7 @@ impl FfmpegSink {
         }
 
         Ok(FfmpegSink {
-            child,
+            child: child.keep(),
             video_tx: Some(video_tx),
             video_thread: Some(video_thread),
             lanes,
@@ -764,23 +755,15 @@ impl FfmpegSink {
         cmd.args(["-f", "mov"]);
         cmd.arg(path);
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|err| format!("could not start the ffmpeg component: {err}"))?;
-        let stdin = child.stdin.take().expect("stdin piped");
-        let stderr = child.stderr.take().expect("stderr piped");
+        let mut child =
+            ChildGuard(Some(cmd.spawn().map_err(|err| {
+                format!("could not start the ffmpeg component: {err}")
+            })?));
+        let stdin = child.child().stdin.take().expect("stdin piped");
+        let stderr = child.child().stderr.take().expect("stderr piped");
         let stderr_thread = std::thread::Builder::new()
             .name("fcap-alpha-ffmpeg-err".into())
-            .spawn(move || {
-                use std::io::Read;
-                let mut tail = Vec::new();
-                let mut reader = std::io::BufReader::new(stderr);
-                let _ = reader.read_to_end(&mut tail);
-                if tail.len() > 4096 {
-                    tail.drain(..tail.len() - 4096);
-                }
-                tail
-            })
+            .spawn(move || read_tail(stderr, STDERR_TAIL))
             .map_err(|err| err.to_string())?;
 
         let connect_cancel = Arc::new(AtomicBool::new(false));
@@ -791,7 +774,7 @@ impl FfmpegSink {
         }
 
         Ok(FfmpegSink {
-            child,
+            child: child.keep(),
             video_tx: Some(video_tx),
             video_thread: Some(video_thread),
             lanes,
@@ -1012,23 +995,15 @@ impl FfmpegSink {
                 .join(format!("{REPLAY_SEGMENT_PREFIX}%09d.{REPLAY_SEGMENT_EXT}")),
         );
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|err| format!("could not start the ffmpeg component: {err}"))?;
-        let stdin = child.stdin.take().expect("stdin piped");
-        let stderr = child.stderr.take().expect("stderr piped");
+        let mut child =
+            ChildGuard(Some(cmd.spawn().map_err(|err| {
+                format!("could not start the ffmpeg component: {err}")
+            })?));
+        let stdin = child.child().stdin.take().expect("stdin piped");
+        let stderr = child.child().stderr.take().expect("stderr piped");
         let stderr_thread = std::thread::Builder::new()
             .name("fcap-replay-ffmpeg-err".into())
-            .spawn(move || {
-                use std::io::Read;
-                let mut tail = Vec::new();
-                let mut reader = std::io::BufReader::new(stderr);
-                let _ = reader.read_to_end(&mut tail);
-                if tail.len() > 4096 {
-                    tail.drain(..tail.len() - 4096);
-                }
-                tail
-            })
+            .spawn(move || read_tail(stderr, STDERR_TAIL))
             .map_err(|err| err.to_string())?;
 
         let connect_cancel = Arc::new(AtomicBool::new(false));
@@ -1036,7 +1011,7 @@ impl FfmpegSink {
         let lanes = vec![spawn_audio_writer(listener, Arc::clone(&connect_cancel))?];
 
         Ok(FfmpegSink {
-            child,
+            child: child.keep(),
             video_tx: Some(video_tx),
             video_thread: Some(video_thread),
             lanes,
@@ -1194,12 +1169,13 @@ impl FfmpegSink {
             cmd.arg(tee_output(&plan.urls));
         }
 
-        let mut child = cmd
-            .spawn()
-            .map_err(|err| format!("could not start the ffmpeg component: {err}"))?;
-        let stdin = child.stdin.take().expect("stdin piped");
-        let stdout = child.stdout.take().expect("stdout piped");
-        let stderr = child.stderr.take().expect("stderr piped");
+        let mut child =
+            ChildGuard(Some(cmd.spawn().map_err(|err| {
+                format!("could not start the ffmpeg component: {err}")
+            })?));
+        let stdin = child.child().stdin.take().expect("stdin piped");
+        let stdout = child.child().stdout.take().expect("stdout piped");
+        let stderr = child.child().stderr.take().expect("stderr piped");
 
         // ffmpeg echoes output URLs — **keys included** — into stderr when an
         // ingest rejects the connection (a wrong/expired key, the single most
@@ -1240,8 +1216,8 @@ impl FfmpegSink {
                         }
                     }
                     tail.extend_from_slice(&scrubbed);
-                    if tail.len() > 4096 {
-                        tail.drain(..tail.len() - 4096);
+                    if tail.len() > STDERR_TAIL {
+                        tail.drain(..tail.len() - STDERR_TAIL);
                     }
                 }
                 tail
@@ -1271,7 +1247,7 @@ impl FfmpegSink {
         let lanes = vec![spawn_audio_writer(listener, Arc::clone(&connect_cancel))?];
 
         Ok(FfmpegSink {
-            child,
+            child: child.keep(),
             video_tx: Some(video_tx),
             video_thread: Some(video_thread),
             lanes,
@@ -1362,6 +1338,55 @@ fn expand_segments(template: &Path) -> Vec<PathBuf> {
 }
 
 type VideoWriter = (mpsc::SyncSender<Arc<Vec<u8>>>, std::thread::JoinHandle<()>);
+
+/// How much of ffmpeg's stderr a sink keeps for its error message.
+const STDERR_TAIL: usize = 4096;
+
+/// The last `cap` bytes `reader` gives before it ends, held as they arrive:
+/// the whole stream was read into memory and only cut at the end, so a long
+/// recording's warnings grew without bound (Gemini's review, B-21).
+fn read_tail(mut reader: impl std::io::Read, cap: usize) -> Vec<u8> {
+    let mut tail = Vec::with_capacity(cap * 2);
+    let mut chunk = [0u8; 4096];
+    loop {
+        let read = match reader.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => break,
+        };
+        tail.extend_from_slice(&chunk[..read]);
+        if tail.len() > cap {
+            tail.drain(..tail.len() - cap);
+        }
+    }
+    tail
+}
+
+/// A spawned ffmpeg that is killed and reaped if the sink is never made: an
+/// error after the spawn dropped the child, and a dropped `Child` runs on
+/// (Gemini's review, B-21).
+struct ChildGuard(Option<Child>);
+
+impl ChildGuard {
+    fn child(&mut self) -> &mut Child {
+        self.0.as_mut().expect("the child is held until kept")
+    }
+
+    /// The sink is made: the child is its to stop.
+    fn keep(mut self) -> Child {
+        self.0.take().expect("the child is held until kept")
+    }
+}
+
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
 
 fn spawn_video_writer(mut stdin: ChildStdin) -> Result<VideoWriter, String> {
     // 8 frames in flight (~130 ms at 60 fps) — deep enough to absorb encoder
@@ -1671,6 +1696,63 @@ impl Drop for FfmpegSink {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-21 (Gemini, 2026-12-01): a recording's whole stderr was read into
+    /// memory and only cut to its last 4 KiB at the end; hours of warnings
+    /// grew without bound.
+    #[test]
+    fn only_the_tail_of_stderr_is_held() {
+        use std::io::Read;
+        let said = (0..1_000_000u32)
+            .flat_map(|n| n.to_le_bytes())
+            .collect::<Vec<u8>>();
+        let tail = read_tail(std::io::Cursor::new(&said).take(said.len() as u64), 4096);
+        assert_eq!(tail, said[said.len() - 4096..]);
+        assert!(
+            tail.capacity() <= 64 * 1024,
+            "held {} bytes",
+            tail.capacity()
+        );
+    }
+
+    /// B-21: an error after ffmpeg was started (a writer thread that would not
+    /// spawn) dropped the child without killing it: ffmpeg ran on, orphaned.
+    #[test]
+    fn a_sink_never_made_kills_its_ffmpeg() {
+        let mut sleeper = if cfg!(windows) {
+            let mut cmd = std::process::Command::new("ping");
+            cmd.args(["-n", "60", "127.0.0.1"]);
+            cmd
+        } else {
+            let mut cmd = std::process::Command::new("sleep");
+            cmd.arg("60");
+            cmd
+        };
+        let child = sleeper
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("a sleeper starts");
+        let pid = child.id();
+        drop(ChildGuard(Some(child)));
+        assert!(!alive(pid), "the child outlived its guard");
+    }
+
+    fn alive(pid: u32) -> bool {
+        if cfg!(windows) {
+            let out = std::process::Command::new("tasklist")
+                .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+                .output()
+                .expect("tasklist runs");
+            String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+        } else {
+            std::process::Command::new("kill")
+                .args(["-0", &pid.to_string()])
+                .status()
+                .is_ok_and(|status| status.success())
+        }
+    }
 
     /// B-19 (Gemini, 2026-12-01): the gap was allocated whole, however far
     /// an untrusted `.frec` position jumped.
