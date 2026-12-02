@@ -12,9 +12,10 @@
  *  - nothing is requested from a third party (no CDN, analytics, tracker or
  *    remote font) — the only absolute URLs are links a reader clicks;
  *  - dark only, in the Freally lime, with the owner's green Capture icon;
- *  - the owner's words: free today and future versions may be sold (never
- *    "free forever"), no downloads, no report-a-bug link in the footer, none
- *    of the scrubbed pack names, no private repository's URL;
+ *  - the owner's words: free, forever (2026-11-30), never "free today" or
+ *    "may be sold"; free software under the GPL-3.0 (2026-12-01); no
+ *    downloads, no report-a-bug link in the footer, none of the scrubbed
+ *    pack names, no private repository's URL;
  *  - 18 languages: the site's own catalogues and the join page's pass the
  *    locale rules (`scripts/lib/locales.mjs`), and the long pages (changelog,
  *    manual) are translated whole in every language;
@@ -299,22 +300,33 @@ describe("the docs site: the owner's words", () => {
     join(ROOT, 'CHANGELOG.md'),
   ];
 
-  it('never says "free forever"; says free today and that future versions may be sold', () => {
+  /** ⛔ Owner (2026-11-30): free, forever — never "free today" or "may be sold". */
+  const ONLY_TODAY = /free today|price today|free to use today|may be sold|might not be free/i;
+  /** GPL-3.0-only since 2026-12-01: never proprietary or "not open source" about Capture itself. */
+  const CLOSED = /all rights reserved|not open source|source-available/i;
+  const FOOTER = 'Free software under the GNU GPL, version 3. © Mike Weaver. Free to use, forever.';
+
+  it('says free, forever and GPL-3.0, and never that it is free only today', () => {
     for (const file of files) {
-      // The family's own sentence denies the promise ("it might not be free
-      // forever"); only a promise fails.
-      const text = readFileSync(file, 'utf8').replace(
-        /\b(?:might|may|will)\s+not\s+(?:be\s+|stay\s+|remain\s+)?free\s+forever/gi,
-        '',
-      );
-      assert.doesNotMatch(text, /free\s+forever|forever\s+free|always\s+(?:be\s+)?free|free\s+for\s+ever/i, file);
+      const text = readFileSync(file, 'utf8');
+      assert.doesNotMatch(text, ONLY_TODAY, file);
     }
-    const price =
-      'Freally Capture is free today, but it might not be free forever: future versions may be sold.';
+    const price = 'Freally Capture is free, forever: no paid tiers, no ads, nothing to buy.';
     for (const page of ['index.html', 'features.html']) {
       assert.ok(html[page].includes(`<p class="fineprint" data-i18n="kit.price">${price}</p>`), page);
     }
-    assert.match(SITE_JSON.strings['footer.licence'], /Free to use today; future versions may be sold/);
+    for (const page of PAGES) {
+      assert.ok(textOf(html[page]).includes(FOOTER), `${page}: the GPL footer`);
+      assert.doesNotMatch(textOf(html[page]), CLOSED, page);
+    }
+    assert.equal(SITE_JSON.strings['footer.licence'], FOOTER);
+    assert.doesNotMatch(SITE_JSON.strings['site.description'], ONLY_TODAY);
+    for (const code of OTHERS) {
+      for (const catalogue of [readJson('i18n', `${code}.json`), readJson('i18n', 'join', `${code}.json`)]) {
+        const footer = catalogue['footer.licence'];
+        assert.ok(footer.includes('GNU GPL') && footer.includes('Mike Weaver'), `${code} footer.licence`);
+      }
+    }
   });
 
   it('offers no download, and the home page says so', () => {

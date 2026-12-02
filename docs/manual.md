@@ -311,7 +311,7 @@ Stream to several platforms at once — straight from your computer, with no rel
 3. Click **Go Live**: you broadcast to every target that is on, at once. The stats dock shows each target's health and bitrate, and one target failing never takes down the others.
 4. Optionally record a separate-track local copy at the same time, and save replays with the replay hotkey while you stream.
 
-> **Free today:** every feature — multistream, SRT and WHIP, every filter, scripting, replay, the transition packs and the remote-control API — is free today, for everyone. Future versions may be sold.
+> **Free, forever:** every feature — multistream, SRT and WHIP, every filter, scripting, replay, the transition packs and the remote-control API — is free for everyone, and always will be.
 
 ## Streaming reliability and insight
 
@@ -462,7 +462,7 @@ Make a whole layout portable and shareable, keep named versions of your scenes, 
 
 ## Settings
 
-Profiles, scene collections, hotkeys and language. Everything is free today, so there is nothing to activate. **Settings** is one window with categories — General, Appearance, Streaming, Output, Replay, Hotkeys, Network, Accessibility and About — opened from the **menu bar** (File, Edit, View, Docks, Profile, Scene Collection, Tools and Help).
+Profiles, scene collections, hotkeys and language. Everything is free, forever, so there is nothing to activate. **Settings** is one window with categories — General, Appearance, Streaming, Output, Replay, Hotkeys, Network, Accessibility and About — opened from the **menu bar** (File, Edit, View, Docks, Profile, Scene Collection, Tools and Help).
 
 1. **Apply means apply.** The Settings window edits a copy: nothing changes until you click **Apply** or **OK**, and **Cancel** puts back exactly what you had, the theme preview included.
 2. **Profiles and scene collections:** keep separate setups — "Streaming" and "Local recording", say — and switch between them without restarting, from the **Profile** and **Scene Collection** menus.

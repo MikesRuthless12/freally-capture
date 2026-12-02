@@ -99,20 +99,23 @@ live production.
 
 ## License (important)
 
-Freally Capture is **proprietary, source-available** software — **© 2026 Mike Weaver. All Rights
-Reserved.** The source is **public so you can read it and build/run it for your own personal
-evaluation**, but it is **not open source**: you may not copy, modify, redistribute, or reuse it. See
-[`LICENSE`](LICENSE). Bundled third-party components keep their own licenses — see
-[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). The pre-built application is **completely free to
-download and run — every feature, for everyone. No paid tier, no payments, no license keys, no ads.**
+Freally Capture is **free software** under the **GNU General Public License, version 3 only**
+(`GPL-3.0-only`) — © 2026 Mike Weaver. You may run it for any purpose, study and change its source, and
+share it, changed or not, as long as you pass on the same freedoms with the source. See
+[`LICENSE`](LICENSE). Every version is GPL-3.0-only (since 2026-12-01; earlier versions were proprietary).
+Bundled third-party components keep their own licenses — see
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and [`THIRD-PARTY.md`](THIRD-PARTY.md). The name
+**Freally** and the icons are not covered by the GPL: a fork uses its own (see
+[`TRADEMARKS.md`](TRADEMARKS.md)). The application is **free, forever — every feature, for everyone. No
+paid tier, no payments, no license keys, no ads.**
 
 ## Security & privacy
 
 **Local-first and account-free** — no accounts, no cloud, no telemetry; composition/recording/streaming
 run on your machine and your stream goes direct to the platform. To report a vulnerability, see
-[`SECURITY.md`](SECURITY.md) (please report **privately**, not via a public issue). The intended terms of
-use are in [`EULA.md`](EULA.md) and the privacy policy in [`PRIVACY.md`](PRIVACY.md) (both DRAFT pending
-legal review).
+[`SECURITY.md`](SECURITY.md) (please report **privately**, not via a public issue). The agreement shown
+on first run is [`EULA.md`](EULA.md) (the GPL notice and the warranty disclaimer) and the privacy policy
+is [`PRIVACY.md`](PRIVACY.md).
 
 ## Stack
 
@@ -220,11 +223,12 @@ other Freally sites at `https://freallyproducts.com/freally-capture/`.
 ├── README.md                # this file
 ├── CHANGELOG.md             # Keep a Changelog
 ├── SECURITY.md              # security policy
-├── PRIVACY.md               # privacy policy (DRAFT)
-├── EULA.md                  # end-user license agreement (DRAFT)
+├── PRIVACY.md               # privacy policy
+├── EULA.md                  # first-run agreement: the GPL notice + warranty disclaimer
 ├── THIRD-PARTY-NOTICES.md   # bundled / downloaded / driven components
 ├── THIRD-PARTY.md           # data + platform components (dictionaries, OS speech)
-├── LICENSE                  # proprietary, source-available — All Rights Reserved
+├── TRADEMARKS.md            # the Freally name and icons (not covered by the GPL)
+├── LICENSE                  # GNU General Public License, version 3 (GPL-3.0-only)
 ├── Cargo.toml               # Rust workspace (src-tauri + crates/*)
 ├── src-tauri/               # `freally-capture` app crate (Tauri v2)
 ├── crates/                  # owned: capture, compositor (wgpu), encode, stream, audio, sources, scene
@@ -232,11 +236,13 @@ other Freally sites at `https://freallyproducts.com/freally-capture/`.
 └── docs/                    # the docs site (Home, Features, Documentation, Changelog), 18 languages
 ```
 
-> The planning, spec, roadmap, build-prompts, and go-to-market documents are kept **private** and are deliberately **not** part of this public repository.
+> The planning documents are part of this repository, in the open with the code: the build guide
+> (`build-prompts-guide.md`), the session handoff (`HANDOFF.md`) and the legal review
+> (`docs/legal-review.md`).
 
 ## Roadmap
 
-The detailed build plan is maintained privately. Public release ladder:
+The release ladder:
 **0.10.0** (foundation — **done**) → **0.25** (capture core — **done**) → **0.40** (compositor +
 scenes/sources — **done**) → **0.55** (audio + recording — **done**) → **0.70** (studio MVP — **done**)
 → **0.85** (multistream/SRT/WHIP — **done**) → **0.95/0.96** (distribution + launch polish — **done**)
@@ -246,4 +252,4 @@ Progress is published on the [project site](https://mikesruthless12.github.io/fr
 
 ---
 
-© 2026 Havoc Software · Mike Weaver &lt;freallyproducts@gmail.com&gt; · All Rights Reserved · _Project started: June 30th, 2026 · Early development builds on the [releases page](https://github.com/MikesRuthless12/freally-capture/releases); studio MVP at 0.70.0._
+© 2026 Havoc Software · Mike Weaver &lt;freallyproducts@gmail.com&gt; · Free software under the GPL-3.0 · _Project started: June 30th, 2026 · Early development builds on the [releases page](https://github.com/MikesRuthless12/freally-capture/releases); studio MVP at 0.70.0._

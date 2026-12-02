@@ -4,7 +4,7 @@
 # The `src-tauri` app crate hosts the Tauri v2 shell + the React/TypeScript control UI;
 # the owned engine lives in the library crates under `crates/`.
 #
-# © 2026 Mike Weaver (Havoc Software) — All Rights Reserved. Proprietary, source-available.
+# © 2026 Mike Weaver (Havoc Software). Free software under the GNU GPL, version 3 only.
 
 # Package-name scheme: the app crate is `freally-capture`; the owned library
 # crates use the `fcap-` prefix (fcap-capture, fcap-compositor, …) so package
@@ -39,7 +39,7 @@ version = "1.2.1"
 edition = "2021"
 rust-version = "1.80"
 authors = ["Mike Weaver <freallyproducts@gmail.com>"]
-license = "LicenseRef-Proprietary"   # see LICENSE — proprietary, source-available, All Rights Reserved
+license = "GPL-3.0-only"   # see LICENSE (since 2026-12-01; was proprietary)
 repository = "https://github.com/MikesRuthless12/freally-capture"
 publish = false
 

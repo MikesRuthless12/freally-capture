@@ -10,8 +10,8 @@
   "chips": ["@hero.chipDesktop|Desktop app", "Windows", "macOS", "Linux", "RTMP", "SRT", "WHIP"],
   "strings": {
     "site.tagline": "Record and stream like a studio — scenes, sources, multistream, one clean app.",
-    "site.description": "A live-streaming and recording studio for Windows, macOS and Linux: scenes on the GPU, multi-track recording, multistream straight from your machine. No accounts, no telemetry, no AI. Free today; future versions may be sold.",
-    "footer.licence": "Proprietary — All Rights Reserved. © Mike Weaver. Free to use today; future versions may be sold. Not open source.",
+    "site.description": "A live-streaming and recording studio for Windows, macOS and Linux: scenes on the GPU, multi-track recording, multistream straight from your machine. No accounts, no telemetry, no AI. Free, forever.",
+    "footer.licence": "Free software under the GNU GPL, version 3. © Mike Weaver. Free to use, forever.",
     "footer.yours": "What you record and stream is yours, and so is the responsibility for it. Freally Capture's author never receives, stores or relays any of it."
   }
 }

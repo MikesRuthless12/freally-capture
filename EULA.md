@@ -1,30 +1,31 @@
 # Freally Capture — End User License Agreement (EULA)
 
 **Software:** Freally Capture ("the Software")
-**Licensor:** Mike Weaver <freallyproducts@gmail.com> ("the Licensor")
-**Effective date:** ______ *(to be set on release)*
+**Author:** Mike Weaver ("the Author") — freallyproducts@gmail.com
+**Effective date:** 2026-12-01
 
-By installing, copying, or using the Software, you ("the User") agree to this
-Agreement. If you do not agree, do not install or use the Software.
+Freally Capture is free and open-source software. This agreement is shown
+before first use so you know what the Software is, what it does with what you
+capture, record and stream, and that it comes with no warranty. It takes no
+right away from you: your rights to use, copy, change and share the Software
+come from its licence, below.
 
-## 1. License grant
-The Software is **proprietary** and **All Rights Reserved**. Subject to this
-Agreement, the Licensor grants you a personal, non-exclusive, non-transferable,
-revocable license to install and use the Software for your own lawful purposes.
-No ownership rights are transferred. You may not sell, sublicense, rent, lease, or
-redistribute the Software.
+## 1. Licence: the GNU General Public License, version 3
+The Software is free software: you can redistribute it and/or modify it under
+the terms of the **GNU General Public License, version 3 only**, as published by
+the Free Software Foundation. You may run it for any purpose, study and change
+its source, and share or sell copies, changed or not, as long as you pass on the
+same freedoms and the source code with them. The full licence is in `LICENSE`,
+beside this file and in the installer.
 
 The Software is provided **free of charge, in full** — every feature, for
 everyone. There is no paid tier, no license key, no in-app purchase, and no
-advertising.
+advertising, and there never will be.
 
-## 2. Restrictions
-Except to the extent applicable law expressly permits, you may not: (a) reverse
-engineer, decompile, or disassemble the Software; (b) remove or alter any
-proprietary notices; (c) copy the Software to develop a competing product;
-or (d) use the Software in violation of any law.
+The name **Freally**, the Freally logo and the product names are not covered by
+the GPL: a changed version you share must use another name (see `TRADEMARKS.md`).
 
-## 3. Your content, your streams, and your responsibility
+## 2. Your content, your streams, and your responsibility
 The Software is a general-purpose tool for capturing, composing, recording,
 broadcasting, and exporting screen content, images, audio, video, and live
 streams ("User Content"). **You are solely responsible for your User Content, for
@@ -43,61 +44,48 @@ including, without limitation:
   and services you broadcast to.
 - **Publicity, defamation, and anti-harassment** laws.
 
-The Licensor does **not** monitor, host, receive, store, transmit, or relay your
+The Author does **not** monitor, host, receive, store, transmit, or relay your
 User Content or your streams (see `PRIVACY.md`); when you stream, your broadcast
 goes directly from your device to the services you configured. The Software is a
-neutral tool, like a camera or a mixing board. **The Licensor is not responsible
+neutral tool, like a camera or a mixing board. **The Author is not responsible
 for, and assumes no liability for, any User Content or stream you create, capture,
 record, broadcast, export, share, or distribute, or for any use you make of the
 Software, including any action taken against you by a third-party platform.**
 
-## 4. Indemnification
-You agree to indemnify, defend, and hold harmless the Licensor from and against
-any claims, damages, liabilities, losses, and expenses (including reasonable legal
-fees) arising out of or related to your User Content, your streams, your use of
-the Software, or your breach of this Agreement.
-
-## 5. Optional components and media formats
+## 3. Optional components and media formats
 The Software can use optional, separately-licensed components (listed in
 `THIRD-PARTY-NOTICES.md`), downloaded on demand — notably **ffmpeg** (for the
 patent-encumbered "wire" codecs used to stream and to export certain formats).
 The Software contains no machine-learning components and downloads no models. Some
 media formats — notably **H.264/AVC, AAC, HEVC, and AV1** — are covered by patents
 held by third parties, and your use of those formats (for streaming or export) may
-be subject to those third parties' terms. The Licensor's owned **`freally-video`**
+be subject to those third parties' terms. The Author's own **`freally-video`**
 format is used for **local lossless recording** and is not subject to those
 particular patent pools; it is, however, **not playable on third-party streaming
 platforms**, which require the wire codecs above. Hardware video encoders
 (NVENC, Quick Sync, AMF, VAAPI, VideoToolbox) are provided by your operating
 system and hardware vendors under their own terms.
 
-## 6. No warranty
+## 4. No warranty
 THE SOFTWARE IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND,
 EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE IMPLIED WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. THE
-LICENSOR DOES NOT WARRANT THAT THE SOFTWARE WILL BE ERROR-FREE OR UNINTERRUPTED,
-OR THAT ANY STREAM OR RECORDING WILL BE FREE OF DROPPED FRAMES, DISCONNECTIONS, OR
-DEFECTS, WHICH MAY DEPEND ON YOUR HARDWARE, DRIVERS, NETWORK, AND THIRD-PARTY
-SERVICES.
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT, AS
+SECTIONS 15 AND 16 OF THE GNU GENERAL PUBLIC LICENSE ALSO STATE. THE AUTHOR DOES
+NOT WARRANT THAT THE SOFTWARE WILL BE ERROR-FREE OR UNINTERRUPTED, OR THAT ANY
+STREAM OR RECORDING WILL BE FREE OF DROPPED FRAMES, DISCONNECTIONS, OR DEFECTS,
+WHICH MAY DEPEND ON YOUR HARDWARE, DRIVERS, NETWORK, AND THIRD-PARTY SERVICES.
 
-## 7. Limitation of liability
-TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE LICENSOR WILL NOT BE LIABLE FOR ANY
+## 5. Limitation of liability
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE AUTHOR WILL NOT BE LIABLE FOR ANY
 INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR FOR ANY LOSS
 OF DATA, RECORDINGS, STREAMS, PROFITS, OR GOODWILL, ARISING OUT OF OR RELATED TO
-THE SOFTWARE OR THIS AGREEMENT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
-DAMAGES. THE LICENSOR'S TOTAL LIABILITY WILL NOT EXCEED THE AMOUNT YOU PAID FOR
-THE SOFTWARE (WHICH IS ZERO — THE SOFTWARE IS FREE OF CHARGE).
+THE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
 
-## 8. Termination
-This license terminates automatically if you breach it. On termination you must
-stop using and delete the Software. Sections 3–7 survive termination.
+## 6. The whole of it
+This agreement, `LICENSE` (the GNU General Public License, version 3),
+`THIRD-PARTY-NOTICES.md`, `THIRD-PARTY.md` and `TRADEMARKS.md` together describe
+the Software's terms. Where they differ, the GNU General Public License governs
+your rights in the Software.
 
-## 9. Governing law
-This Agreement is governed by the laws of ______ *(the Licensor's jurisdiction,
-to be completed on legal review)*, without regard to conflict-of-laws rules.
-
-## 10. Entire agreement
-This Agreement, together with `LICENSE` and `THIRD-PARTY-NOTICES.md`, is the
-entire agreement between you and the Licensor regarding the Software.
-
-© Mike Weaver <freallyproducts@gmail.com> — All Rights Reserved.
+Copyright (C) 2026 Mike Weaver. Free software under the GNU General Public
+License, version 3 only.

@@ -16,7 +16,7 @@ pub const EULA_TEXT: &str = include_str!("../../EULA.md");
 
 /// The current EULA version. Bump on any material `EULA.md` change so users are
 /// asked to accept the new terms. (Date-stamped for a human-readable audit.)
-pub const EULA_VERSION: &str = "2026-07-08";
+pub const EULA_VERSION: &str = "2026-12-01";
 
 /// What the UI needs to render + gate on the EULA.
 #[derive(Debug, Clone, Serialize)]
@@ -64,5 +64,34 @@ mod tests {
         // A material clause the acceptance is meant to bind the user to.
         assert!(EULA_TEXT.contains("solely responsible"));
         assert_eq!(EULA_VERSION.split('-').count(), 3, "date-stamped version");
+    }
+
+    #[test]
+    fn eula_is_the_gpl_notice() {
+        // GPL-3.0-only since 2026-12-01 (owner, 2026-11-30): the agreement grants
+        // nothing narrower than the licence and adds no restriction to it (§ 10).
+        assert!(EULA_TEXT.contains("GNU General Public License, version 3 only"));
+        for gone in [
+            "All Rights Reserved",
+            "proprietary",
+            "reverse",
+            "Indemnification",
+            "Termination",
+        ] {
+            assert!(
+                !EULA_TEXT.contains(gone),
+                "the agreement still says {gone:?}"
+            );
+        }
+        assert!(
+            EULA_VERSION >= "2026-12-01",
+            "re-asked after the licence change"
+        );
+        // The licence beside it is the GPL's own text.
+        let licence = include_str!("../../LICENSE");
+        assert!(
+            licence.contains("GNU GENERAL PUBLIC LICENSE")
+                && licence.contains("Version 3, 29 June 2007")
+        );
     }
 }

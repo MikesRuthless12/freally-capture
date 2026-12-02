@@ -1,6 +1,6 @@
 # Security Policy
 
-Freally Capture is proprietary software (© 2026 Mike Weaver — All Rights Reserved; see
+Freally Capture is free software (© 2026 Mike Weaver, under the GNU GPL, version 3 only; see
 [`LICENSE`](LICENSE)). Protecting your data is a core design goal: the app is **local-first and
 account-free** — composition, recording, and streaming all run **on your machine**, with **no accounts,
 no cloud restreaming we run, and no telemetry**. Your broadcast goes **direct** to the platforms you

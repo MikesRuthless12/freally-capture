@@ -6,7 +6,7 @@
   "nav.documentation": "文档",
   "nav.changelog": "更新日志",
   "nav.language": "语言",
-  "footer.licence": "专有软件——保留所有权利。© Mike Weaver。目前可免费使用；未来版本可能会出售。并非开源。",
+  "footer.licence": "依据 GNU GPL 第 3 版发布的自由软件。© Mike Weaver。永久免费使用。",
   "footer.yours": "你录制和直播的内容归你所有，相应的责任也由你承担。Freally Capture 的作者从不接收、存储或转发其中任何内容。",
   "join.title": "以远程嘉宾身份加入",
   "join.button.join": "使用摄像头和麦克风加入",

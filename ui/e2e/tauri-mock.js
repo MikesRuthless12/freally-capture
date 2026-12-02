@@ -131,7 +131,7 @@
     remoteControl: { enabled: false, port: 4456, lan: false, password: "" },
     browserDocks: [{ name: "Twitch Chat", url: "https://twitch.tv/popout/x/chat" }],
     scripts: [{ path: "C:/scripts/go-live.lua", enabled: true }],
-    acceptedEulaVersion: eulaAccepted ? "2026-07-08" : null,
+    acceptedEulaVersion: eulaAccepted ? "2026-12-01" : null,
   };
 
   const RESP = {
@@ -151,7 +151,7 @@
         "fcap-stream",
       ].map((name) => ({ name, version: "0.95.0" })),
     },
-    eula_status: { version: "2026-07-08", text: EULA_TEXT, accepted: eulaAccepted },
+    eula_status: { version: "2026-12-01", text: EULA_TEXT, accepted: eulaAccepted },
     settings_get: settings,
     settings_set: null,
     settings_complete_onboarding: null,
