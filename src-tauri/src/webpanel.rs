@@ -377,15 +377,33 @@ fn serve(mut stream: TcpStream, app: &AppHandle, password: &str) -> std::io::Res
         ),
     };
 
-    // No caching, no framing, no sniffing — a control surface, not a site.
     let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\
-         Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
-         X-Frame-Options: DENY\r\nConnection: close\r\n\r\n{payload}",
-        payload.len()
+        "{}{payload}",
+        response_head(status, content_type, payload.len())
     );
     stream.write_all(response.as_bytes())?;
     stream.flush()
+}
+
+/// The panel page's policy: its own inline script and style, requests to
+/// itself only, nothing embedded, no base or form elsewhere, never framed.
+const PANEL_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; \
+                         style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+                         connect-src 'self'; object-src 'none'; base-uri 'none'; \
+                         form-action 'self'; frame-ancestors 'none'";
+
+/// A response's status line and headers. No caching, no framing, no
+/// sniffing: a control surface, not a site. The page is opened by a link
+/// carrying the password (`?k=`), and was served with no CSP and no
+/// Referrer-Policy (Gemini's review, S-43): it now has both, and never
+/// sends its address on.
+fn response_head(status: &str, content_type: &str, len: usize) -> String {
+    format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {content_type}\r\nContent-Length: {len}\r\n\
+         Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
+         X-Frame-Options: DENY\r\nContent-Security-Policy: {PANEL_CSP}\r\n\
+         Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n"
+    )
 }
 
 /// The state the panel + tally pages poll: scenes with their program/preview
@@ -587,6 +605,29 @@ mod tests {
         }
         assert!(!PANEL_ROUTES.contains(&"/../settings.json"));
         assert!(!PANEL_ROUTES.contains(&"/etc/passwd"));
+    }
+
+    /// S-43 (Gemini, 2026-12-01): the panel page is opened by a link that
+    /// carries the password (`?k=`), and was served with no CSP and no
+    /// Referrer-Policy.
+    #[test]
+    fn every_response_carries_a_csp_and_no_referrer() {
+        let head = response_head("200 OK", "text/html; charset=utf-8", 10);
+        assert!(head.contains("Referrer-Policy: no-referrer\r\n"), "{head}");
+        let csp = head
+            .lines()
+            .find_map(|line| line.strip_prefix("Content-Security-Policy: "))
+            .expect("a CSP");
+        for part in [
+            "default-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "frame-ancestors 'none'",
+        ] {
+            assert!(csp.contains(part), "{csp}");
+        }
+        assert!(head.ends_with("\r\n\r\n"));
     }
 
     /// The complete route table (kept next to the matcher above).

@@ -4,6 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
+    <!-- An invite link can carry its key in the address (older ?token=
+         links), so this page never sends its address on, and it runs only
+         what it ships: its own scripts and styles, PeerJS's signalling
+         server, the camera and mic as blob:/mediastream:. It had neither
+         (Gemini's review, S-43). WebRTC's own connections are not CSP's. -->
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
     <title>Join a Freally Capture session</title>
     <meta
       name="description"
