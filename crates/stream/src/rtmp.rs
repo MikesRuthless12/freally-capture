@@ -82,11 +82,55 @@ pub struct StreamTarget {
     pub key: String,
 }
 
+/// An SRT key as the `streamid` query value: `%`, `&`, `#` and `+` encoded,
+/// the characters that change what the query means. It went in as typed, so
+/// a key holding `&` added options of its own (`&passphrase=…`), Gemini's
+/// review, S-36. ffmpeg's SRT protocol URL-decodes `streamid` (reading `+`
+/// as a space, hence `+` too); every other character, `:` `/` `,` `!` `=` in
+/// IDs like `publish:cam` or `#!::r=live`, still goes as it is.
+fn streamid_value(key: &str) -> String {
+    let mut out = String::with_capacity(key.len());
+    for c in key.chars() {
+        match c {
+            '%' => out.push_str("%25"),
+            '&' => out.push_str("%26"),
+            '#' => out.push_str("%23"),
+            '+' => out.push_str("%2B"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// An ingest URL for a log: its scheme and host (and port) only. Login
+/// details, the path and the query are hidden; an SRT or custom ingest can
+/// carry a passphrase or a key in any of them (S-36).
+fn ingest_for_log(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return if url.is_empty() {
+            String::new()
+        } else {
+            "[redacted]".to_string()
+        };
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    let more = if end < rest.len() || host.len() < authority.len() {
+        "/[redacted]"
+    } else {
+        ""
+    };
+    format!("{scheme}://{host}{more}")
+}
+
 impl std::fmt::Debug for StreamTarget {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("StreamTarget")
             .field("service", &self.service)
-            .field("ingest_url", &self.ingest_url)
+            .field("ingest_url", &ingest_for_log(&self.ingest_url))
             .field(
                 "key",
                 &if self.key.is_empty() {
@@ -176,7 +220,7 @@ impl StreamTarget {
                     Ok(ingest.to_string())
                 } else {
                     let sep = if ingest.contains('?') { '&' } else { '?' };
-                    Ok(format!("{ingest}{sep}streamid={key}"))
+                    Ok(format!("{ingest}{sep}streamid={}", streamid_value(key)))
                 }
             }
             StreamProtocol::Whip => {
@@ -203,6 +247,44 @@ mod tests {
             service,
             ingest_url: ingest.to_string(),
             key: key.to_string(),
+        }
+    }
+
+    /// S-36 (Gemini, 2026-12-01): the SRT key went into the `streamid`
+    /// query unencoded, so a key holding `&` added options of its own
+    /// (`&passphrase=…`). The characters that change the query's meaning
+    /// are encoded; ffmpeg's SRT protocol URL-decodes `streamid`.
+    #[test]
+    fn an_srt_key_cannot_add_options_of_its_own() {
+        let url = target(
+            StreamService::Srt,
+            "srt://relay.lan:8890",
+            "cam&passphrase=x",
+        )
+        .publish_url()
+        .expect("valid");
+        assert_eq!(url, "srt://relay.lan:8890?streamid=cam%26passphrase=x");
+        let url = target(StreamService::Srt, "srt://relay.lan:8890", "a%b+c#d")
+            .publish_url()
+            .expect("valid");
+        assert_eq!(url, "srt://relay.lan:8890?streamid=a%25b%2Bc%23d");
+    }
+
+    /// S-36: Debug printed the ingest URL whole, and an SRT or custom
+    /// ingest can carry a passphrase or key in its query, path or login.
+    #[test]
+    fn debug_shows_the_ingest_host_only() {
+        for ingest in [
+            "srt://relay.lan:8890?passphrase=hunter2&latency=200",
+            "rtmp://ingest.example/app/hunter2",
+            "rtmp://user:hunter2@ingest.example/app",
+        ] {
+            let printed = format!("{:?}", target(StreamService::Custom, ingest, "k"));
+            assert!(!printed.contains("hunter2"), "{printed}");
+            assert!(
+                printed.contains("ingest.example") || printed.contains("relay.lan"),
+                "{printed}"
+            );
         }
     }
 
