@@ -155,14 +155,10 @@ impl PreviewState {
         origin: Option<&str>,
         path: &str,
     ) -> tauri::http::Response<Cow<'static, [u8]>> {
-        const APP_ORIGINS: [&str; 3] = [
-            "http://tauri.localhost", // Windows production webview
-            "tauri://localhost",      // macOS/Linux production webview
-            "http://localhost:1420",  // `tauri dev`
-        ];
+        let origins = app_origins(cfg!(debug_assertions));
         let allow_origin = origin
-            .filter(|candidate| APP_ORIGINS.contains(candidate))
-            .unwrap_or(APP_ORIGINS[0]);
+            .filter(|candidate| origins.contains(candidate))
+            .unwrap_or(origins[0]);
 
         // `convertFileSrc` percent-encodes the `/` in a multi-segment slot key,
         // so decode before routing (single-segment slots are untouched).
@@ -245,9 +241,42 @@ impl PreviewState {
     }
 }
 
+/// The origins the app's own webviews load from. The dev server's
+/// (`http://localhost:1420`) only in a dev build: a release build allowed it
+/// too, so anything a user ran on that port could read the live program,
+/// preview and source frames (Gemini's review, S-33).
+fn app_origins(dev: bool) -> &'static [&'static str] {
+    const RELEASE: &[&str] = &[
+        "http://tauri.localhost", // Windows production webview
+        "tauri://localhost",      // macOS/Linux production webview
+    ];
+    const DEV: &[&str] = &[
+        "http://tauri.localhost",
+        "tauri://localhost",
+        "http://localhost:1420", // `tauri dev`
+    ];
+    if dev {
+        DEV
+    } else {
+        RELEASE
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-33 (Gemini, 2026-12-01): a release build let the dev server's
+    /// origin read the frames.
+    #[test]
+    fn only_a_dev_build_lets_the_dev_server_read_frames() {
+        assert!(!app_origins(false).contains(&"http://localhost:1420"));
+        assert!(app_origins(true).contains(&"http://localhost:1420"));
+        for origins in [app_origins(false), app_origins(true)] {
+            assert_eq!(origins[0], "http://tauri.localhost");
+            assert!(origins.contains(&"tauri://localhost"));
+        }
+    }
 
     #[test]
     fn empty_slot_serves_204() {
