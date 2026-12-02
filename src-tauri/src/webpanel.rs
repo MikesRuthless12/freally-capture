@@ -205,15 +205,98 @@ fn start(app: AppHandle, settings: &WebPanelSettings) -> Result<PanelServer, Str
     Ok(PanelServer { shutdown, port })
 }
 
+/// The request's bytes: the headers and as much body as `Content-Length`
+/// says, read across as many segments as they come in, capped at
+/// `MAX_REQUEST_BYTES`. One `read` took whatever the first segment held, so a
+/// POST whose body came later lost its command (Gemini's review, B-9).
+fn read_request(stream: &mut impl Read) -> std::io::Result<Vec<u8>> {
+    let mut buf = Vec::with_capacity(4096);
+    let mut chunk = [0u8; 4096];
+    // The whole request within one I/O timeout, however it trickles in: one
+    // slow client must not hold the panel.
+    let deadline = std::time::Instant::now() + IO_TIMEOUT;
+    loop {
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
+        let n = stream.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        if buf.len() >= MAX_REQUEST_BYTES {
+            buf.truncate(MAX_REQUEST_BYTES);
+            break;
+        }
+        if let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            let head = String::from_utf8_lossy(&buf[..end]);
+            let body_len = head
+                .lines()
+                .find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.trim()
+                        .eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().ok())?
+                })
+                .unwrap_or(0);
+            if buf.len() >= end + 4 + body_len {
+                break;
+            }
+        }
+    }
+    Ok(buf)
+}
+
+/// Whether the query's `k=` is the panel's password. The key rides the
+/// panel's link URL-encoded, so it is decoded first: a password with a
+/// space, `&`, `+` or `%` never matched (Gemini's review, B-9).
+fn key_matches(query: &str, password: &str) -> bool {
+    let supplied = query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("k="))
+        .map(percent_decode)
+        .unwrap_or_default();
+    supplied.len() == password.len()
+        && supplied
+            .iter()
+            .zip(password.bytes())
+            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
+            == 0
+}
+
+/// `%HH` escapes turned back into their bytes; anything else as it is.
+fn percent_decode(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let escaped = (bytes[i] == b'%')
+            .then(|| bytes.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|hex| std::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(bytes[i]);
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
 /// One request → one response. Deliberately tiny: a handful of fixed routes, a
 /// password on each, a size cap, and no path ever reaches the filesystem.
 fn serve(mut stream: TcpStream, app: &AppHandle, password: &str) -> std::io::Result<()> {
     stream.set_read_timeout(Some(IO_TIMEOUT))?;
     stream.set_write_timeout(Some(IO_TIMEOUT))?;
 
-    let mut buf = vec![0u8; MAX_REQUEST_BYTES];
-    let read = stream.read(&mut buf)?;
-    let request = String::from_utf8_lossy(&buf[..read]).to_string();
+    let buf = read_request(&mut stream)?;
+    let request = String::from_utf8_lossy(&buf).to_string();
     let mut lines = request.split("\r\n");
     let start_line = lines.next().unwrap_or_default();
     let mut parts = start_line.split_whitespace();
@@ -225,16 +308,7 @@ fn serve(mut stream: TcpStream, app: &AppHandle, password: &str) -> std::io::Res
     // The password rides the query (`?k=…`) so a phone can just scan a QR.
     // Constant-ish comparison: the panel is LAN-only and rate-bounded by the
     // client's own round-trips, but never leak length differences early.
-    let supplied = query
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("k="))
-        .unwrap_or_default();
-    let authorized = supplied.len() == password.len()
-        && supplied
-            .bytes()
-            .zip(password.bytes())
-            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-            == 0;
+    let authorized = key_matches(query, password);
 
     let body = request.split("\r\n\r\n").nth(1).unwrap_or("");
 
@@ -373,6 +447,40 @@ pub fn panel_url(state: tauri::State<'_, WebPanelState>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-9 (Gemini, 2026-12-01): the key rides the panel's link URL-encoded,
+    /// so a password with a space, `&`, `+` or `%` never matched.
+    #[test]
+    fn an_encoded_key_matches_its_password() {
+        assert!(key_matches("k=a%20b%26c%2Bd%25", "a b&c+d%"));
+        assert!(key_matches("t=1&k=plain", "plain"));
+        assert!(!key_matches("k=a%20b", "a%20b"));
+        assert!(!key_matches("k=wrong", "plain"));
+    }
+
+    /// A reader that hands its bytes over in pieces, as TCP may.
+    struct InPieces(Vec<Vec<u8>>);
+    impl Read for InPieces {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            if self.0.is_empty() {
+                return Ok(0);
+            }
+            let piece = self.0.remove(0);
+            out[..piece.len()].copy_from_slice(&piece);
+            Ok(piece.len())
+        }
+    }
+
+    /// B-9: one `read` took whatever the first segment held, so a POST whose
+    /// body came in a later segment lost its command.
+    #[test]
+    fn a_request_split_across_reads_is_read_whole() {
+        let head = b"POST /api/command?k=x HTTP/1.1\r\nContent-Length: 13\r\n\r\n".to_vec();
+        let body = b"{\"cmd\":\"go\"}".to_vec();
+        let whole = [head.clone(), body.clone()].concat();
+        let read = read_request(&mut InPieces(vec![head, body])).unwrap();
+        assert_eq!(read, whole);
+    }
 
     #[test]
     fn settings_default_off_and_demand_a_password() {
