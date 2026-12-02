@@ -449,6 +449,7 @@
           playing: !!tp.playing,
           speed: tp.speed || 2,
           fontSize: tp.fontSize || 48,
+          chars: (tp.script || "").length,
         };
         const play = document.getElementById("p-play");
         if (play) {
@@ -465,9 +466,28 @@
         const live = a.offset + (a.playing ? (a.speed * (performance.now() - a.t)) / 1000 : 0);
         const track = document.getElementById("ptrack");
         if (track) {
-          const lineHeightPx = (a.fontSize || 48) * LINE_HEIGHT;
-          track.style.transform = `translateY(${-live * lineHeightPx}px)`;
+          // `offset` and `speed` are characters (the desktop's reading pace),
+          // not lines: taken as lines, the panel scrolled ~70x too fast. The
+          // reading position is where the text lays that character out
+          // (Gemini's review, B-10).
+          track.style.transform = `translateY(${-charTop(track, live, a.chars)}px)`;
         }
+      }
+
+      // How far down the track character `index` sits, in px: measured where
+      // the browser lays it out, or in proportion to the text when it can't be.
+      function charTop(track, index, chars) {
+        const node = track.firstChild;
+        const at = Math.max(0, Math.min(Math.floor(index), chars));
+        if (!node || node.nodeType !== Node.TEXT_NODE || !chars) {
+          return chars ? (at / chars) * track.scrollHeight : 0;
+        }
+        const range = document.createRange();
+        const start = Math.min(at, node.length);
+        range.setStart(node, start);
+        range.setEnd(node, Math.min(start + 1, node.length));
+        const rect = range.getBoundingClientRect();
+        return rect.top - track.getBoundingClientRect().top;
       }
       function stepPrompter() {
         writePrompter();
