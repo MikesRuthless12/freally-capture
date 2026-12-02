@@ -132,6 +132,29 @@ fn settings_to_restore(restored: Value, current: &Value) -> Value {
             *on = Value::Bool(false);
         }
     }
+    // The same for the LAN panel and the remote control: on without a
+    // password fails validation, so where neither the archive nor this
+    // machine has one they come back off. A dock with no URL can't be opened
+    // and fails validation too: left out. A fresh machine has none of these,
+    // and its whole restore was refused (Gemini's review, B-11).
+    for feature in ["webPanel", "remoteControl"] {
+        let passwordless = merged
+            .pointer(&format!("/{feature}/password"))
+            .and_then(Value::as_str)
+            .is_some_and(|password| password.trim().is_empty());
+        if passwordless {
+            if let Some(on) = merged.pointer_mut(&format!("/{feature}/enabled")) {
+                *on = Value::Bool(false);
+            }
+        }
+    }
+    if let Some(Value::Array(docks)) = merged.pointer_mut("/browserDocks") {
+        docks.retain(|dock| {
+            dock.get("url")
+                .and_then(Value::as_str)
+                .is_some_and(|url| !url.trim().is_empty())
+        });
+    }
     merged
 }
 
@@ -686,6 +709,24 @@ mod tests {
         let keyless = strip_secrets(sample_secrets());
         let merged = settings_to_restore(restored, &keyless);
         assert_eq!(merged["link"]["enabled"], false);
+    }
+
+    /// B-11 (Gemini, 2026-12-01): on a fresh machine there is no password or
+    /// dock URL to graft back, and an enabled panel or remote control without
+    /// a password (or a dock without a URL) failed validation: the whole
+    /// restore was refused. As Link does, those come back off, and docks with
+    /// no URL are left out.
+    #[test]
+    fn a_restore_on_a_fresh_machine_validates() {
+        let archived = serde_json::json!({
+            "webPanel": { "enabled": true, "password": "" },
+            "remoteControl": { "enabled": true, "password": "" },
+            "browserDocks": [{ "name": "Chat", "url": "" }]
+        });
+        let merged = settings_to_restore(archived, &serde_json::json!({}));
+        assert_eq!(merged["webPanel"]["enabled"], false);
+        assert_eq!(merged["remoteControl"]["enabled"], false);
+        assert_eq!(merged["browserDocks"], serde_json::json!([]));
     }
 
     /// S-14 (Gemini, 2026-12-01): a collection carries its sources' secrets as
