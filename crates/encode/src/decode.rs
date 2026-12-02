@@ -273,16 +273,32 @@ pub struct ConcatItem {
     pub outpoint: f32,
 }
 
+/// A path as one quoted value for the concat demuxer: single-quoted, with
+/// `'` written `'\''` (the only escape it honors inside quotes).
+///
+/// A path holding a line break (or NUL) is refused. The demuxer reads its
+/// list a line at a time, so a line break ended the quoted name and the
+/// rest became directives of its own: `file` of anything, which `-safe 0`
+/// lets it open (Gemini's review, S-31). Quoting cannot carry one.
+pub(crate) fn concat_quoted(path: &str) -> Result<String, String> {
+    if path.contains(['\n', '\r', '\0']) {
+        return Err(format!(
+            "a file whose name holds a line break cannot be played in a list: {}",
+            path.escape_debug()
+        ));
+    }
+    Ok(format!("'{}'", path.replace('\'', "'\\''")))
+}
+
 /// Write the `ffconcat` script the demuxer reads — one process plays the
 /// whole trimmed list **gaplessly**. Returns the script path.
 pub fn write_concat_script(dir: &Path, items: &[ConcatItem]) -> Result<std::path::PathBuf, String> {
     let mut script = String::from("ffconcat version 1.0\n");
     for item in items {
-        // Concat-syntax quoting: single-quoted, embedded quotes escaped as
-        // '\'' — and forward slashes keep Windows paths unambiguous.
+        // Concat-syntax quoting (`concat_quoted`), and forward slashes keep
+        // Windows paths unambiguous.
         let path = item.path.to_string_lossy().replace('\\', "/");
-        let quoted = path.replace('\'', "'\\''");
-        script.push_str(&format!("file '{quoted}'\n"));
+        script.push_str(&format!("file {}\n", concat_quoted(&path)?));
         if item.inpoint > 0.0 {
             script.push_str(&format!("inpoint {:.3}\n", item.inpoint));
         }
@@ -589,6 +605,31 @@ pub fn spawn_rawvideo_encoder(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-31 (Gemini, 2026-12-01): a line break in a playlist item's path
+    /// ended its quoted `file` line in the `ffconcat` script, and the rest
+    /// became directives of its own. Such a path is refused.
+    #[test]
+    fn a_playlist_path_with_a_line_break_is_refused() {
+        let dir = std::env::temp_dir().join(format!("fcap-test-ffconcat-{}", std::process::id()));
+        for bad in ["clip\nfile '/elsewhere/x.mp4'.mp4", "clip\r.mp4"] {
+            let items = [ConcatItem {
+                path: dir.join(bad),
+                inpoint: 0.0,
+                outpoint: 0.0,
+            }];
+            let err = write_concat_script(&dir, &items).unwrap_err();
+            assert!(err.contains("line break"), "{err}");
+        }
+        let good = [ConcatItem {
+            path: dir.join("it's fine.mp4"),
+            inpoint: 1.5,
+            outpoint: 0.0,
+        }];
+        let script = std::fs::read_to_string(write_concat_script(&dir, &good).unwrap()).unwrap();
+        assert!(script.contains("it'\\''s fine.mp4'"), "{script}");
+        assert!(script.contains("inpoint 1.500"), "{script}");
+    }
 
     /// B-20 (Gemini, 2026-12-01): an error return left the work folder (and
     /// its segments) behind in the temp folder for good.

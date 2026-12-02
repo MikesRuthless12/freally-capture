@@ -282,11 +282,11 @@ pub fn repair_recording(ffmpeg: &Ffmpeg, input: &Path) -> Result<PathBuf, String
     Ok(output)
 }
 
-/// One `file '…'` line for the concat demuxer's list, with the only escape
-/// it honors (a quote closes, `\'` re-opens: `'` → `'\''`).
-fn concat_list_line(path: &Path) -> String {
-    let text = path.to_string_lossy().replace('\'', "'\\''");
-    format!("file '{text}'\n")
+/// One `file '…'` line for the concat demuxer's list, quoted by
+/// `concat_quoted`; a name holding a line break is refused (S-31).
+fn concat_list_line(path: &Path) -> Result<String, String> {
+    let quoted = crate::decode::concat_quoted(&path.to_string_lossy())?;
+    Ok(format!("file {quoted}\n"))
 }
 
 /// Stitch `segments` (MPEG-TS, same codec parameters — the replay ring's
@@ -297,14 +297,18 @@ pub fn concat_copy(ffmpeg: &Ffmpeg, segments: &[PathBuf], out: &Path) -> Result<
     if segments.is_empty() {
         return Err("the replay buffer is still empty — nothing to save yet".to_string());
     }
+    // The whole list is made before its file is, so a refused name leaves no
+    // half-written list behind.
+    let lines = segments
+        .iter()
+        .map(|segment| concat_list_line(segment))
+        .collect::<Result<String, String>>()?;
     let list_path = out.with_extension("concat.txt");
     {
         let mut list = std::fs::File::create(&list_path)
             .map_err(|err| format!("could not write the concat list: {err}"))?;
-        for segment in segments {
-            list.write_all(concat_list_line(segment).as_bytes())
-                .map_err(|err| format!("could not write the concat list: {err}"))?;
-        }
+        list.write_all(lines.as_bytes())
+            .map_err(|err| format!("could not write the concat list: {err}"))?;
     }
     let mut cmd = command(ffmpeg);
     cmd.args([
@@ -449,14 +453,31 @@ mod tests {
         );
     }
 
+    /// S-31 (Gemini, 2026-12-01): the concat demuxer reads its list a line
+    /// at a time, so a line break in a segment's name ended the quoted name
+    /// and the rest became directives of its own (`file '…'` of anything,
+    /// with `-safe 0`). Such a name is refused before the list is written.
+    #[test]
+    fn a_segment_name_with_a_line_break_is_refused() {
+        let dir = std::env::temp_dir().join(format!("fcap-test-concat-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ffmpeg = Ffmpeg {
+            path: dir.join("no-such-ffmpeg"),
+            version: String::new(),
+        };
+        let bad = dir.join("a.ts\nfile '/elsewhere/secret.ts'");
+        let err = concat_copy(&ffmpeg, &[bad], &dir.join("out.mp4")).unwrap_err();
+        assert!(err.contains("line break"), "{err}");
+    }
+
     #[test]
     fn concat_list_lines_escape_quotes() {
         assert_eq!(
-            concat_list_line(Path::new("C:/tmp/replay-000000001.ts")),
+            concat_list_line(Path::new("C:/tmp/replay-000000001.ts")).unwrap(),
             "file 'C:/tmp/replay-000000001.ts'\n"
         );
         assert_eq!(
-            concat_list_line(Path::new("/tmp/it's here.ts")),
+            concat_list_line(Path::new("/tmp/it's here.ts")).unwrap(),
             "file '/tmp/it'\\''s here.ts'\n"
         );
     }
