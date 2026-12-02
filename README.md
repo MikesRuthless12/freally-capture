@@ -102,7 +102,8 @@ live production.
 Freally Capture is **free software** under the **GNU General Public License, version 3 only**
 (`GPL-3.0-only`) — © 2026 Mike Weaver. You may run it for any purpose, study and change its source, and
 share it, changed or not, as long as you pass on the same freedoms with the source. See
-[`LICENSE`](LICENSE). Every version is GPL-3.0-only (since 2026-12-01; earlier versions were proprietary).
+[`LICENSE`](LICENSE). Every version from 2026-12-01 on is GPL-3.0-only; the versions released before that
+were proprietary.
 Bundled third-party components keep their own licenses — see
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and [`THIRD-PARTY.md`](THIRD-PARTY.md). The name
 **Freally** and the icons are not covered by the GPL: a fork uses its own (see
