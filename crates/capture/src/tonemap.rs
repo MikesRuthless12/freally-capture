@@ -106,7 +106,11 @@ fn half_to_f32(bits: u16) -> f32 {
         0 => f32::from(mantissa) * 2f32.powi(-24), // subnormal
         0x1f => {
             if mantissa == 0 {
-                f32::INFINITY
+                // +inf is "brighter than a half holds": the largest finite
+                // half. As infinity, every operator computed inf / (1 + inf),
+                // NaN, and the brightest highlight drew black (Gemini's
+                // review, B-29).
+                65504.0
             } else {
                 return 0.0; // NaN → black, never poison
             }
@@ -227,6 +231,23 @@ mod tests {
         ToneMapConfig {
             operator,
             paper_white_nits: nits,
+        }
+    }
+
+    /// B-29 (Gemini, 2026-12-01): a +inf half (a highlight brighter than a
+    /// half can hold) went through every operator as `inf / (1 + inf)`, NaN,
+    /// and the brightest part of the frame drew black.
+    #[test]
+    fn the_brightest_highlight_draws_white() {
+        let inf = half_to_f32(0x7c00);
+        for op in [
+            ToneMapOperator::Clip,
+            ToneMapOperator::Reinhard,
+            ToneMapOperator::MaxRgb,
+            ToneMapOperator::Bt2408,
+        ] {
+            let out = map_scrgb([inf, inf, inf], &cfg(op, 80.0));
+            assert!(out.iter().all(|&c| c >= 250), "{op:?}: {out:?}");
         }
     }
 
