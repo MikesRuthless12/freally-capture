@@ -130,6 +130,47 @@ fn font_database() -> &'static fontdb::Database {
     })
 }
 
+/// A font file's bytes, refused unread when it is over `cap`, and read
+/// through a cap in case it grows meanwhile. It was read whole, whatever its
+/// size (Gemini's review, S-39).
+fn read_font_file(path: &std::path::Path, cap: u64) -> Result<Vec<u8>, StaticSourceError> {
+    use std::io::Read;
+    let io = |err: std::io::Error| StaticSourceError::Io {
+        path: path.display().to_string(),
+        message: err.to_string(),
+    };
+    let too_much = |size: u64| StaticSourceError::TooMuch {
+        what: "the font file",
+        size,
+        limit: cap,
+    };
+    let size = std::fs::metadata(path).map_err(io)?.len();
+    if size > cap {
+        return Err(too_much(size));
+    }
+    let mut data = Vec::with_capacity(size as usize);
+    std::fs::File::open(path)
+        .map_err(io)?
+        .take(cap + 1)
+        .read_to_end(&mut data)
+        .map_err(io)?;
+    if data.len() as u64 > cap {
+        return Err(too_much(data.len() as u64));
+    }
+    Ok(data)
+}
+
+/// The largest font file read: room for a whole CJK collection.
+const MAX_FONT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The most fonts kept loaded at once.
+const MAX_CACHED_FONTS: usize = 32;
+
+/// The longest text a text source renders, in bytes. Text was shaped in full
+/// before anything checked it; only the canvas size refused it, after
+/// (Gemini's review, S-39).
+const MAX_TEXT_BYTES: usize = 64 * 1024;
+
 fn font_cache() -> &'static Mutex<HashMap<String, Arc<LoadedFont>>> {
     static CACHE: OnceLock<Mutex<HashMap<String, Arc<LoadedFont>>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
@@ -162,10 +203,39 @@ fn resolve_font(style: &TextStyle) -> Result<Arc<LoadedFont>, StaticSourceError>
         .font_file
         .as_ref()
         .filter(|path| !remote_path(&path.to_string_lossy()));
-    let key = match (font_file, &style.font_family) {
+    // A family is resolved to its face first, and the face is the cache
+    // key: keyed by the requested name, every family the system lacks got
+    // its own entry holding a fresh copy of the same fallback face
+    // (megabytes each), so names alone, an imported pack's, could fill
+    // memory (Gemini's review, S-39).
+    let face = match font_file {
+        Some(_) => None,
+        None => {
+            let db = font_database();
+            let mut families = Vec::new();
+            if let Some(family) = &style.font_family {
+                families.push(fontdb::Family::Name(family));
+            }
+            families.push(fontdb::Family::SansSerif);
+            let query = fontdb::Query {
+                families: &families,
+                weight: fontdb::Weight::NORMAL,
+                stretch: fontdb::Stretch::Normal,
+                style: fontdb::Style::Normal,
+            };
+            Some(
+                db.query(&query)
+                    .or_else(|| db.faces().next().map(|face| face.id))
+                    .ok_or_else(|| {
+                        StaticSourceError::NoFont("this system exposes no fonts at all".to_string())
+                    })?,
+            )
+        }
+    };
+    let key = match (font_file, face) {
         (Some(path), _) => format!("file:{}", path.display()),
-        (None, Some(family)) => format!("family:{family}"),
-        (None, None) => "family:<sans-serif>".to_string(),
+        (None, Some(id)) => format!("face:{id:?}"),
+        (None, None) => unreachable!("a face is resolved whenever there is no file"),
     };
     if let Some(found) = font_cache()
         .lock()
@@ -175,44 +245,35 @@ fn resolve_font(style: &TextStyle) -> Result<Arc<LoadedFont>, StaticSourceError>
         return Ok(Arc::clone(found));
     }
 
-    let loaded = if let Some(path) = font_file {
-        let data = std::fs::read(path).map_err(|err| StaticSourceError::Io {
-            path: path.display().to_string(),
-            message: err.to_string(),
-        })?;
-        LoadedFont { data, index: 0 }
-    } else {
-        let db = font_database();
-        let mut families = Vec::new();
-        if let Some(family) = &style.font_family {
-            families.push(fontdb::Family::Name(family));
-        }
-        families.push(fontdb::Family::SansSerif);
-        let query = fontdb::Query {
-            families: &families,
-            weight: fontdb::Weight::NORMAL,
-            stretch: fontdb::Stretch::Normal,
-            style: fontdb::Style::Normal,
-        };
-        let id = db
-            .query(&query)
-            .or_else(|| db.faces().next().map(|face| face.id))
+    let loaded = match (font_file, face) {
+        (Some(path), _) => LoadedFont {
+            data: read_font_file(path, MAX_FONT_BYTES)?,
+            index: 0,
+        },
+        (None, Some(id)) => font_database()
+            .with_face_data(id, |data, index| LoadedFont {
+                data: data.to_vec(),
+                index,
+            })
             .ok_or_else(|| {
-                StaticSourceError::NoFont("this system exposes no fonts at all".to_string())
-            })?;
-        db.with_face_data(id, |data, index| LoadedFont {
-            data: data.to_vec(),
-            index,
-        })
-        .ok_or_else(|| StaticSourceError::NoFont("the selected face failed to load".to_string()))?
+                StaticSourceError::NoFont("the selected face failed to load".to_string())
+            })?,
+        (None, None) => unreachable!("a face is resolved whenever there is no file"),
     };
 
-    let loaded = Arc::new(loaded);
-    font_cache()
+    let mut cache = font_cache()
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .insert(key, Arc::clone(&loaded));
-    Ok(loaded)
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // Distinct font files still each take an entry: past the cap the cache
+    // starts again rather than growing for good (S-39).
+    if cache.len() >= MAX_CACHED_FONTS && !cache.contains_key(&key) {
+        cache.clear();
+    }
+    // Two renders that missed together both loaded the face; the second to
+    // get here takes the first one's copy, so callers share one.
+    Ok(Arc::clone(
+        cache.entry(key).or_insert_with(|| Arc::new(loaded)),
+    ))
 }
 
 /// One glyph, positioned relative to its line's left edge and baseline
@@ -378,6 +439,13 @@ impl OutlineBuilder for GlyphOutline {
 /// Render the styled text to a straight-alpha RGBA frame sized to the ink
 /// (plus a small pad). Empty text yields a 1×1 transparent frame.
 pub fn render_text(style: &TextStyle) -> Result<Frame, StaticSourceError> {
+    if style.text.len() > MAX_TEXT_BYTES {
+        return Err(StaticSourceError::TooMuch {
+            what: "the text",
+            size: style.text.len() as u64,
+            limit: MAX_TEXT_BYTES as u64,
+        });
+    }
     let font = resolve_font(style)?;
     let primary = rustybuzz::Face::from_slice(&font.data, font.index).ok_or_else(|| {
         StaticSourceError::NoFont("the font file could not be parsed".to_string())
@@ -615,6 +683,51 @@ mod tests {
             size_px: 32.0,
             ..TextStyle::default()
         }
+    }
+
+    /// S-39 (Gemini, 2026-12-01): text of any length was shaped in full
+    /// before anything checked it; only the canvas size refused it, after.
+    #[test]
+    fn text_too_long_is_refused_before_it_is_shaped() {
+        let long = "word ".repeat(MAX_TEXT_BYTES / 5 + 1);
+        match render_text(&style(&long)) {
+            Err(StaticSourceError::TooMuch {
+                what: "the text", ..
+            }) => {}
+            other => panic!("expected TooMuch, got {:?}", other.map(|f| f.width)),
+        }
+    }
+
+    /// S-39: every family name the system lacks was cached under its own
+    /// name, each with a fresh copy of the same fallback face (megabytes
+    /// each), so names alone (an imported pack's) could fill memory.
+    #[test]
+    fn missing_families_share_one_cached_face() {
+        let one = TextStyle {
+            font_family: Some("no-such-family-s39-one".into()),
+            ..style("a")
+        };
+        let two = TextStyle {
+            font_family: Some("no-such-family-s39-two".into()),
+            ..style("a")
+        };
+        match (resolve_font(&one), resolve_font(&two)) {
+            (Ok(a), Ok(b)) => assert!(Arc::ptr_eq(&a, &b), "one face, one copy"),
+            (Err(StaticSourceError::NoFont(why)), _) | (_, Err(StaticSourceError::NoFont(why))) => {
+                eprintln!("SKIPPED: no usable font here ({why})");
+            }
+            (a, b) => panic!("unexpected: {:?} {:?}", a.err(), b.err()),
+        }
+    }
+
+    /// S-39: a font file was read whole, whatever its size.
+    #[test]
+    fn a_font_file_over_the_cap_is_refused_unread() {
+        let path = std::env::temp_dir().join(format!("fcap-s39-font-{}.ttf", std::process::id()));
+        std::fs::write(&path, vec![0u8; 64]).unwrap();
+        assert!(read_font_file(&path, 32).is_err(), "over the cap");
+        assert_eq!(read_font_file(&path, 64).expect("within it").len(), 64);
+        let _ = std::fs::remove_file(&path);
     }
 
     fn ink_count(frame: &Frame) -> usize {

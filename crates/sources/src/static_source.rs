@@ -25,6 +25,12 @@ pub enum StaticSourceError {
     NoFont(String),
     #[error("{what} is {size} px — the limit is {MAX_STATIC_DIMENSION}")]
     TooLarge { what: &'static str, size: u32 },
+    #[error("{what} is {size} bytes — the limit is {limit}")]
+    TooMuch {
+        what: &'static str,
+        size: u64,
+        limit: u64,
+    },
 }
 
 /// Wrap tightly-packed RGBA pixels as a capture-shaped [`Frame`].
