@@ -222,8 +222,10 @@
 
       // Offer the native deep link for anyone who has the app installed — so a
       // machine that scanned the QR (or opened this URL) isn't forced through
-      // the browser guest.
-      if (token) {
+      // the browser guest. Only for an invite that reads and has not expired:
+      // it was offered for any token, malformed or expired (Gemini's review,
+      // S-45).
+      if (inviteNow().ok) {
         const appLink = $("appLink");
         appLink.href = "freally://join?token=" + encodeURIComponent(token);
         $("appLinkWrap").hidden = false;

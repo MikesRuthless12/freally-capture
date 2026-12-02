@@ -559,6 +559,14 @@ describe("the guest's join page", () => {
     assert.equal(parseToken(''), null);
   });
 
+  it('offers the app link only for an invite that reads and has not expired', () => {
+    // S-45 (Gemini, 2026-12-01): the freally:// link was shown for any token,
+    // malformed or expired, before the invite was checked.
+    const offer = /if \((.*?)\) \{\s*const appLink = \$\("appLink"\);/.exec(JOIN_SCRIPT);
+    assert.ok(offer, 'the app link is offered under a condition');
+    assert.equal(offer[1], 'inviteNow().ok');
+  });
+
   it('reads no token from a malformed escape, instead of stopping the page', () => {
     // B-42 (Gemini, 2026-12-01): decodeURIComponent threw on `%ZZ` before any
     // listener was attached, and the page was dead.
