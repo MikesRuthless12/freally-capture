@@ -254,6 +254,12 @@ impl NativePreview {
                     &mut self.overlay_line_scratch,
                     &mut self.overlay_tri_scratch,
                 );
+                // The buffers are fixed: more than they hold panics inside
+                // `write_buffer`. The app's setter clamps the counts, but the
+                // crate holds its own bound too (Gemini's review, B-14).
+                self.overlay_line_scratch
+                    .truncate(OVERLAY_LINE_CAP as usize);
+                self.overlay_tri_scratch.truncate(OVERLAY_TRI_CAP as usize);
                 if !self.overlay_line_scratch.is_empty() {
                     gpu.queue.write_buffer(
                         &self.overlay_line_buf,
