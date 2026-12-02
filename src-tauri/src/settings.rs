@@ -2178,7 +2178,16 @@ pub(crate) fn write_atomic(path: &Path, content: &str) -> io::Result<()> {
     let tmp = path.with_extension(format!("{}.{nanos}.tmp", std::process::id()));
 
     let result = (|| {
-        let mut file = fs::File::create(&tmp)?;
+        // Owner-only on Unix (0600), set as the file is made so it is never
+        // readable by others, even for a moment; the rename keeps it.
+        // settings.json holds stream keys and passwords in plain text, and
+        // the default umask left it readable by every user on the machine
+        // (Gemini's review, S-35). Windows keeps the profile folder's ACL.
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let mut file = options.open(&tmp)?;
         file.write_all(content.as_bytes())?;
         // Flush data before the rename so a power cut can't leave a
         // truncated file behind the metadata commit. (Directory fsync is
@@ -2211,6 +2220,23 @@ mod tests {
             std::process::id(),
             nanos
         ))
+    }
+
+    /// S-35 (Gemini, 2026-12-01): settings.json holds stream keys and
+    /// passwords in plain text, and was written with the default umask,
+    /// readable by every user on a Linux or macOS machine.
+    #[cfg(unix)]
+    #[test]
+    fn saved_files_are_readable_by_their_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = temp_path("mode");
+        write_atomic(&path, "{}").expect("written");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "mode {mode:o}");
+        // A rewrite keeps it so.
+        write_atomic(&path, "{\"a\":1}").expect("rewritten");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600, "mode {mode:o} after a rewrite");
     }
 
     #[test]
