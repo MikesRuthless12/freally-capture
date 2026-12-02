@@ -597,7 +597,11 @@ pub fn spawn_status_thread<R: Runtime>(app: AppHandle<R>) {
         .name("fcap-replay-status".into())
         .spawn(move || loop {
             let state = app.state::<ReplayState>();
-            if state.lock_inner().is_some() && app.emit("replay", &state.status()).is_err() {
+            // The guard is dropped before `status()` takes the same lock: in
+            // `a && b`, the guard from `a` lived on while `b` ran, so the
+            // first pass after arming deadlocked (Gemini's review, B-1).
+            let armed = state.lock_inner().is_some();
+            if armed && app.emit("replay", &state.status()).is_err() {
                 return;
             }
             std::thread::sleep(Duration::from_secs(1));

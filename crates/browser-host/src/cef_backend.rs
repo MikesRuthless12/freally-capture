@@ -245,9 +245,18 @@ unsafe extern "C" fn on_paint(
         }
     }
     // SAFETY: CEF guarantees `buffer` holds width*height*4 bytes for this call.
-    let frame = unsafe { std::slice::from_raw_parts(buffer as *const u8, bytes) };
-    // No flush: the handle is unbuffered, so write_all has already delivered it.
-    if stdout.write_all(frame).is_err() {
+    let bgra = unsafe { std::slice::from_raw_parts(buffer as *const u8, bytes) };
+    // CEF paints BGRA; the protocol is RGBA (B-7).
+    thread_local! {
+        static RGBA: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let written = RGBA.with(|rgba| {
+        let mut rgba = rgba.borrow_mut();
+        super::bgra_to_rgba(bgra, &mut rgba);
+        // No flush: the handle is unbuffered, so write_all has already delivered it.
+        stdout.write_all(&rgba)
+    });
+    if written.is_err() {
         // The app closed the pipe — stop the loop so we exit cleanly.
         STOP.store(true, Ordering::SeqCst);
     }

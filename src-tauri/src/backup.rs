@@ -727,6 +727,18 @@ mod tests {
         assert_eq!(restored["sources"][3]["passphrase"], "");
     }
 
+    /// B-2 (Gemini, 2026-12-01): the backup export (and every other Save As:
+    /// a scene pack, a filter chain, a workspace) opens the dialog plugin's
+    /// save dialog, and the main window's capability allowed only `open`, so
+    /// each one was refused.
+    #[test]
+    fn the_main_window_may_open_a_save_dialog() {
+        let caps: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        let perms = caps["permissions"].as_array().unwrap();
+        assert!(perms.iter().any(|p| p == "dialog:allow-save"), "{perms:?}");
+    }
+
     /// S-16 (Gemini, 2026-12-01): a backup's entries inflate within one
     /// budget, and each within the cap for one config file; past either the
     /// read is refused, so a restore never writes a truncated file.

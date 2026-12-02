@@ -134,6 +134,18 @@ fn main() -> ExitCode {
     }
 }
 
+/// `bgra` (CEF's paint order) as RGBA, the protocol's order, into `out`
+/// (reused frame to frame). The paints went out as CEF gave them, red and
+/// blue swapped (Gemini's review, B-7).
+#[cfg_attr(not(feature = "cef"), allow(dead_code))]
+fn bgra_to_rgba(bgra: &[u8], out: &mut Vec<u8>) {
+    out.clear();
+    out.extend_from_slice(bgra);
+    for px in out.chunks_exact_mut(4) {
+        px.swap(0, 2);
+    }
+}
+
 // The real OSR renderer, compiled only under `--features cef` against the pinned
 // CEF SDK (linked by build.rs). Skeleton and real build share `main` + argument
 // parsing byte-for-byte; only this module differs.
@@ -147,6 +159,16 @@ mod tests {
 
     fn argv(parts: &[&str]) -> Vec<String> {
         parts.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// B-7 (Gemini, 2026-12-01): CEF paints BGRA and the protocol (and the
+    /// app reading it) is RGBA; the paints went out as they came, red and
+    /// blue swapped.
+    #[test]
+    fn a_bgra_paint_goes_out_as_rgba() {
+        let mut out = Vec::new();
+        bgra_to_rgba(&[1, 2, 3, 4, 10, 20, 30, 40], &mut out);
+        assert_eq!(out, [3, 2, 1, 4, 30, 20, 10, 40]);
     }
 
     #[test]
