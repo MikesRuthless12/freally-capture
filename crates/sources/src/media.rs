@@ -1165,13 +1165,18 @@ fn run_wire_stretch(
     let (kill_tx, watchdog) = spawn_kill_watchdog("fcap-media-watchdog", stop, children);
 
     let pause = pause_flag(hub_id);
-    // The audio pump: decoded 48 kHz stereo straight into the mixer's ring.
+    // This stretch is over (a seek, a track change, the end): set before the
+    // audio pump is joined. A paused pump sleeps rather than reads, so it
+    // never saw its pipe close, and watching only the studio's stop it slept
+    // on while the join waited for it (Gemini's review, B-13).
+    let stretch_over = Arc::new(AtomicBool::new(false));
     // Each stretch clears the ring, so a seek never plays pre-jump audio.
     let audio_thread = audio_stdout.map(|mut stdout| {
         let ring = fcap_audio::media_hub::ring(hub_id);
         ring.clear();
         let audio_stop = Arc::clone(stop);
         let audio_pause = Arc::clone(&pause);
+        let audio_over = Arc::clone(&stretch_over);
         std::thread::Builder::new()
             .name("fcap-media-audio".into())
             .spawn(move || {
@@ -1181,7 +1186,9 @@ fn run_wire_stretch(
                     // Pause: stop draining the pipe (ffmpeg -re backpressures
                     // and holds) and push no audio, so a paused video is silent
                     // + frozen on the broadcast.
-                    while audio_pause.load(Ordering::Relaxed) && !audio_stop.load(Ordering::Relaxed)
+                    while audio_pause.load(Ordering::Relaxed)
+                        && !audio_stop.load(Ordering::Relaxed)
+                        && !audio_over.load(Ordering::Acquire)
                     {
                         std::thread::sleep(Duration::from_millis(30));
                     }
@@ -1269,6 +1276,7 @@ fn run_wire_stretch(
     if let Some(handle) = watchdog {
         let _ = handle.join();
     }
+    stretch_over.store(true, Ordering::Release);
     if let Some(Some(handle)) = audio_thread {
         let _ = handle.join();
     }
