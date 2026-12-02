@@ -1394,6 +1394,24 @@ const AUDIO_CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 /// pacer surfaces an error instead of blocking forever.
 const WRITE_STALL_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The longest audio gap padded with silence: a minute at 48 kHz. A real gap
+/// is a few dropped blocks; the position comes from a `.frec` file on export,
+/// and an absurd one allocated its whole gap at once and aborted (Gemini's
+/// review, B-19).
+const MAX_SILENCE_GAP_FRAMES: u64 = 60 * 48_000;
+
+/// How many stereo frames of silence fill the gap before `sample_pos`, or an
+/// error when the jump is too far to be a dropped block.
+fn silence_gap(next_pos: u64, sample_pos: u64) -> Result<usize, String> {
+    let gap = sample_pos.saturating_sub(next_pos);
+    if gap > MAX_SILENCE_GAP_FRAMES {
+        return Err(format!(
+            "the audio jumps ahead by {gap} frames, more than a minute: the recording is damaged"
+        ));
+    }
+    Ok(gap as usize)
+}
+
 /// The result of a bounded send onto a feed channel.
 enum SendOutcome {
     Sent,
@@ -1546,8 +1564,9 @@ impl RecordSink for FfmpegSink {
         // stream ffmpeg reads exactly aligned, so audio never drifts against
         // the (CFR-by-count) video. `sample_pos`/`next_pos` are stereo frames;
         // interleaved samples are twice that.
-        if sample_pos > next_pos {
-            let silence = vec![0.0f32; (sample_pos - next_pos) as usize * 2];
+        let gap = silence_gap(next_pos, sample_pos)?;
+        if gap > 0 {
+            let silence = vec![0.0f32; gap * 2];
             match send_bounded(&tx, silence) {
                 SendOutcome::Sent => {}
                 outcome => return Err(self.audio_send_error(outcome)),
@@ -1652,6 +1671,16 @@ impl Drop for FfmpegSink {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-19 (Gemini, 2026-12-01): the gap was allocated whole, however far
+    /// an untrusted `.frec` position jumped.
+    #[test]
+    fn an_absurd_audio_jump_is_refused_not_allocated() {
+        assert_eq!(silence_gap(1_000, 1_480), Ok(480));
+        assert_eq!(silence_gap(1_000, 900), Ok(0));
+        assert!(silence_gap(0, u64::MAX).is_err());
+        assert!(silence_gap(0, MAX_SILENCE_GAP_FRAMES + 1).is_err());
+    }
 
     #[test]
     fn scrub_secret_removes_the_publish_url_from_stderr() {
