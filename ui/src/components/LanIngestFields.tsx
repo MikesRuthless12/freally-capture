@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { IngestProtocol } from "../api/types";
 import { useT } from "../i18n/t";
 import { LAN_DEFAULT_PORTS, lanIngestUrl, lanPassphraseUsable } from "../lib/lanIngest";
@@ -26,6 +28,13 @@ export function LanIngestFields({
 }) {
   const t = useT();
   const host = useLocalLanIp();
+  // The passphrase, the link that carries it and the QR that encodes it are
+  // shown together or not at all. The field was masked for a live Display
+  // Capture while the link and QR underneath showed it in the clear
+  // (Gemini's review, S-41).
+  const [shown, setShown] = useState(false);
+  const secret = value.protocol === "srt" ? value.passphrase : "";
+  const hidden = secret !== "" && !shown;
   const passUsable = lanPassphraseUsable(value.protocol, value.passphrase);
   const url = lanIngestUrl(
     value.protocol,
@@ -71,12 +80,21 @@ export function LanIngestFields({
               web-panel password, remote-control password, guest key). This was
               the only one rendering a credential in the clear — on a screen
               that is often visible while a Display Capture source is live. */}
-          <input
-            type="password"
-            value={value.passphrase}
-            onChange={(event) => onChange({ ...value, passphrase: event.target.value })}
-            className={`${inputClass} font-mono`}
-          />
+          <span className="flex items-center gap-1">
+            <input
+              type={shown ? "text" : "password"}
+              value={value.passphrase}
+              onChange={(event) => onChange({ ...value, passphrase: event.target.value })}
+              className={`${inputClass} min-w-0 flex-1 font-mono`}
+            />
+            <button
+              type="button"
+              onClick={() => setShown((now) => !now)}
+              className="rounded px-1.5 text-havoc-muted hover:text-havoc-text"
+            >
+              {shown ? t("panel-hide") : t("panel-show")}
+            </button>
+          </span>
           <span className={passUsable ? "" : "text-amber-300"}>
             {t("sources-lan-passphrase-hint")}
           </span>
@@ -96,9 +114,21 @@ export function LanIngestFields({
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="m-0 text-[11px] text-havoc-muted">{t("sources-lan-url-label")}</p>
-          <p className="m-0 break-all font-mono text-xs text-havoc-text">{url}</p>
+          <p className="m-0 break-all font-mono text-xs text-havoc-text">
+            {hidden ? url.replace(/passphrase=[^&]*/, "passphrase=••••••") : url}
+          </p>
         </div>
-        {host && <QrSvg link={url} ariaKey="sources-lan-qr-aria" />}
+        {host &&
+          (hidden ? (
+            // The QR's place, empty until Show: a scannable code is the
+            // passphrase too.
+            <div
+              aria-hidden="true"
+              className="h-24 w-24 rounded border border-dashed border-white/15"
+            />
+          ) : (
+            <QrSvg link={url} ariaKey="sources-lan-qr-aria" />
+          ))}
       </div>
     </>
   );

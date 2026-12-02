@@ -29,6 +29,11 @@ function qrDataUri(text: string): string {
  * The QR/URL block shows the *running* service's address (polled), keyed with
  * the DRAFT password so a freshly typed one scans correctly after Apply.
  */
+/** A panel link with its `k=` password masked, for showing on screen. */
+function maskKey(link: string): string {
+  return link.replace(/([?&]k=)[^&]*/, "$1••••••");
+}
+
 export function LanServicesSections({
   webPanel,
   onChangeWebPanel,
@@ -131,11 +136,24 @@ export function LanServicesSections({
       </label>
 
       {url && webPanel.enabled && webPanel.password ? (
+        // The links and the QR carry the password, so they follow its
+        // Show/Hide: masked, and no QR, until Show (Gemini's review, S-41).
         <div className="flex flex-col items-center gap-2 rounded-lg border border-white/10 p-3">
-          <img src={qrDataUri(panelLink)} alt={t("panel-qr-alt")} className="h-40 w-40" />
-          <code className="break-all text-center text-[10px] text-havoc-muted">{panelLink}</code>
+          {showPassword ? (
+            <img src={qrDataUri(panelLink)} alt={t("panel-qr-alt")} className="h-40 w-40" />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="h-40 w-40 rounded border border-dashed border-white/15"
+            />
+          )}
+          <code className="break-all text-center text-[10px] text-havoc-muted">
+            {showPassword ? panelLink : maskKey(panelLink)}
+          </code>
           <p className="m-0 text-center text-havoc-muted">{t("panel-tally-hint")}</p>
-          <code className="break-all text-center text-[10px] text-havoc-muted">{tallyLink}</code>
+          <code className="break-all text-center text-[10px] text-havoc-muted">
+            {showPassword ? tallyLink : maskKey(tallyLink)}
+          </code>
         </div>
       ) : (
         <p className="m-0 text-havoc-muted">{t("panel-off-hint")}</p>
