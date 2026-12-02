@@ -190,7 +190,12 @@ fn parse_realtime_ms(text: &str) -> Option<u64> {
             _ => value,
         }
     };
-    Some(days * 86_400_000 + hours * 3_600_000 + minutes * 60_000 + seconds * 1_000 + frac_ms)
+    // Checked: the file is untrusted, and an absurd hours or days field
+    // overflowed the sum (Gemini's review, B-18). Minutes and seconds are
+    // under 60, so the rest cannot overflow.
+    days.checked_mul(86_400_000)?
+        .checked_add(hours.checked_mul(3_600_000)?)?
+        .checked_add(minutes * 60_000 + seconds * 1_000 + frac_ms)
 }
 
 /// Parse a `.lss` document. Readable errors, never a guess.
@@ -268,7 +273,7 @@ pub fn comparison_cum(file: &SplitFile, comparison: Comparison) -> Vec<Option<u6
                 .iter()
                 .map(|segment| {
                     total = match (total, segment.best_ms) {
-                        (Some(sum), Some(best)) => Some(sum + best),
+                        (Some(sum), Some(best)) => sum.checked_add(best),
                         _ => None,
                     };
                     total
@@ -283,13 +288,14 @@ pub fn comparison_cum(file: &SplitFile, comparison: Comparison) -> Vec<Option<u6
                     let mean = if segment.history_ms.is_empty() {
                         None
                     } else {
-                        Some(
-                            segment.history_ms.iter().sum::<u64>()
-                                / segment.history_ms.len() as u64,
-                        )
+                        segment
+                            .history_ms
+                            .iter()
+                            .try_fold(0u64, |sum, &ms| sum.checked_add(ms))
+                            .map(|sum| sum / segment.history_ms.len() as u64)
                     };
                     total = match (total, mean) {
-                        (Some(sum), Some(mean)) => Some(sum + mean),
+                        (Some(sum), Some(mean)) => sum.checked_add(mean),
                         _ => None,
                     };
                     total
@@ -616,7 +622,7 @@ fn render_face(
                         w,
                         h,
                         &time,
-                        (w - pad) as i64 - time.width as i64,
+                        w.saturating_sub(pad) as i64 - time.width as i64,
                         row_y as i64,
                     );
                 }
@@ -629,7 +635,7 @@ fn render_face(
                         config.behind
                     };
                     if let Some(delta) = raster(&format_delta(*cum, reference), size, delta_color) {
-                        let x = (w - pad - time_slot) as i64 - delta.width as i64;
+                        let x = w.saturating_sub(pad + time_slot) as i64 - delta.width as i64;
                         blit(&mut face, w, h, &delta, x, row_y as i64);
                     }
                 }
@@ -642,7 +648,7 @@ fn render_face(
                         w,
                         h,
                         &dash,
-                        (w - pad) as i64 - dash.width as i64,
+                        w.saturating_sub(pad) as i64 - dash.width as i64,
                         row_y as i64,
                     );
                 }
@@ -657,7 +663,7 @@ fn render_face(
                             w,
                             h,
                             &time,
-                            (w - pad) as i64 - time.width as i64,
+                            w.saturating_sub(pad) as i64 - time.width as i64,
                             row_y as i64,
                         );
                     }
@@ -688,8 +694,8 @@ fn render_face(
         }
     };
     if let Some(big) = raster(&format_ms(elapsed_ms), size * 2.2, big_color) {
-        let x = (w - pad) as i64 - big.width as i64;
-        let y = (h - pad) as i64 - big.height as i64;
+        let x = w.saturating_sub(pad) as i64 - big.width as i64;
+        let y = h.saturating_sub(pad) as i64 - big.height as i64;
         blit(&mut face, w, h, &big, x, y);
     }
     face
@@ -931,6 +937,42 @@ mod tests {
         assert_eq!(format_ms(3_723_400), "1:02:03.4");
         assert_eq!(format_delta(61_200, 60_000), "+1.2");
         assert_eq!(format_delta(59_200, 60_000), "-0.8");
+    }
+
+    /// B-18 (Gemini, 2026-12-01): a `.lss` file is untrusted, and an absurd
+    /// hours (or days) field overflowed the millisecond sum: a panic in a
+    /// debug build, a wrapped time in a release one.
+    #[test]
+    fn an_absurd_time_reads_as_no_time() {
+        assert_eq!(parse_realtime_ms("99999999999999999:00:00"), None);
+        assert_eq!(parse_realtime_ms("213503982335.00:00:00"), None);
+        assert_eq!(parse_realtime_ms("00:01:00.5"), Some(60_500));
+    }
+
+    /// B-18: a face narrower than its padding underflowed `w - pad`.
+    #[test]
+    fn a_face_narrower_than_its_padding_still_draws() {
+        let file = parse_lss(FIXTURE).expect("parses");
+        let config = SplitTimerConfig {
+            file,
+            comparison: Comparison::Pb,
+            width: 12,
+            height: 240,
+            size_px: 96.0,
+            color: [255, 255, 255, 255],
+            ahead: [0, 255, 0, 255],
+            behind: [255, 0, 0, 255],
+            gold: [255, 200, 0, 255],
+        };
+        let machine = RunMachine::new(3);
+        let face = render_face(
+            &config,
+            &comparison_cum(&config.file, config.comparison),
+            &machine,
+            65_000,
+            true,
+        );
+        assert_eq!(face.len(), 12 * 240 * 4);
     }
 
     #[test]
