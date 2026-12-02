@@ -226,6 +226,10 @@ impl VcamOutput for MfVirtualCamera {
         if !source_registered() {
             return Err(SOURCE_NOT_REGISTERED.into());
         }
+        // A camera already running is stopped and removed first: replacing
+        // the handle dropped it without Stop/Remove, leaving a zombie device
+        // registered and its mapping open (Gemini's review, B-24).
+        self.stop()?;
         // MF + COM must be initialised on this thread before the API calls.
         // SAFETY: apartment-threaded init; a redundant call returns S_FALSE and
         // is harmless. The camera is released in `stop`/Drop.
@@ -264,9 +268,14 @@ impl VcamOutput for MfVirtualCamera {
             )
         }
         .map_err(|err| format!("could not create the virtual camera: {err}"))?;
-        // SAFETY: `camera` is the object we just created.
-        unsafe { camera.Start(None) }
-            .map_err(|err| format!("could not start the virtual camera: {err}"))?;
+        // SAFETY: `camera` is the object we just created; on a failed Start it
+        // is removed, so no device is left registered behind the error (B-24).
+        if let Err(err) = unsafe { camera.Start(None) } {
+            unsafe {
+                let _ = camera.Remove();
+            }
+            return Err(format!("could not start the virtual camera: {err}"));
+        }
 
         self.camera = Some(CameraHandle(camera));
         self.writer = Some(writer);
