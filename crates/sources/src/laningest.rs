@@ -480,14 +480,24 @@ fn skip(reader: &mut impl Read, len: u64) -> bool {
 // The waiting face
 // ---------------------------------------------------------------------------
 
+/// The card's words: the protocol and where to send. ⛔ Never the SRT
+/// passphrase: the card is program output and can be live on stream (Gemini's
+/// review, S-10). The operator gives senders the full URL from the source's
+/// settings.
+fn card_text(protocol_label: &str, connect_url: &str) -> String {
+    match connect_url.split_once("?passphrase=") {
+        Some((address, _)) => format!("{protocol_label}\n{address}\n(passphrase required)"),
+        None => format!("{protocol_label}\n{connect_url}"),
+    }
+}
+
 /// The face shown while no sender is connected: the protocol + the
 /// reachable connect URL on an opaque dark placard, full canvas size so the
 /// stream arriving later never changes the pipe geometry. Program output —
 /// language-neutral where possible, like the timer faces.
 fn waiting_face(protocol_label: &str, connect_url: &str) -> Frame {
-    let text = format!("{protocol_label}\n{connect_url}");
     let raster = render_text(&TextStyle {
-        text,
+        text: card_text(protocol_label, connect_url),
         font_family: None,
         font_file: None,
         size_px: 52.0,
@@ -524,6 +534,24 @@ fn compose_face(raster: Option<Frame>) -> Frame {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-10 (Gemini, 2026-12-01): the waiting card can be live on stream, so it
+    /// shows where to send and never the SRT passphrase itself.
+    #[test]
+    fn the_waiting_card_never_shows_the_passphrase() {
+        let url = connect_url(
+            IngestProtocol::Srt,
+            "192.168.1.23",
+            9710,
+            "correct horse battery",
+        );
+        let text = card_text("SRT", &url);
+        assert!(!text.contains("correct"), "{text}");
+        assert!(text.contains("srt://192.168.1.23:9710"), "{text}");
+        assert!(text.contains("passphrase"), "says one is needed: {text}");
+        let open = connect_url(IngestProtocol::Srt, "192.168.1.23", 9710, "");
+        assert_eq!(card_text("SRT", &open), format!("SRT\n{open}"));
+    }
 
     #[test]
     fn connect_urls_embed_the_escaped_passphrase() {

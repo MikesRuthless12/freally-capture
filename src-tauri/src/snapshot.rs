@@ -84,6 +84,12 @@ fn read_metas(dir: &Path) -> Vec<SnapshotMeta> {
             let bytes = std::fs::metadata(&path).ok()?.len();
             let text = std::fs::read_to_string(&path).ok()?;
             let snapshot: Snapshot = serde_json::from_str(&text).ok()?;
+            // Pruning deletes by id, so it must be this file's own name
+            // (Gemini's review, S-12): a crafted `../` id is never acted on.
+            let stem = path.file_stem().and_then(|s| s.to_str());
+            if !valid_id(&snapshot.id) || stem != Some(snapshot.id.as_str()) {
+                return None;
+            }
             Some(SnapshotMeta {
                 id: snapshot.id,
                 name: snapshot.name,
@@ -245,6 +251,29 @@ pub fn snapshot_delete(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-12 (Gemini, 2026-12-01): pruning deletes by a snapshot's id, so an id
+    /// read from a file must be that file's own name; a crafted `../` id (or
+    /// any id that is not its file's) is skipped, never deleted by.
+    #[test]
+    fn a_snapshot_whose_id_is_not_its_file_name_is_skipped() {
+        let dir = std::env::temp_dir().join(format!("fcap-snapshot-ids-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |file: &str, id: &str| {
+            let snapshot = Snapshot {
+                id: id.into(),
+                name: "n".into(),
+                created: "c".into(),
+                collection: Collection::new(),
+            };
+            std::fs::write(dir.join(file), serde_json::to_string(&snapshot).unwrap()).unwrap();
+        };
+        write("20260101-000000-000.json", "20260101-000000-000");
+        write("20260101-000000-001.json", "../../collections/Show");
+        write("20260101-000000-002.json", "20260101-000000-003");
+        let ids: Vec<String> = read_metas(&dir).into_iter().map(|m| m.id).collect();
+        assert_eq!(ids, ["20260101-000000-000"]);
+    }
 
     #[test]
     fn rejects_traversal_ids() {

@@ -38,11 +38,19 @@ pub struct PluginFrame {
     pub rgba: Vec<u8>,
 }
 
+/// The longest side a plugin frame may have (a GPU texture's usual limit). It
+/// also keeps `width * height * 4` from wrapping in a release build (Gemini's
+/// review, S-23).
+pub const MAX_SIDE: u32 = 16_384;
+
 impl PluginFrame {
     /// A validated frame; `Err` when the buffer doesn't match the size.
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Result<Self, String> {
+        if !(1..=MAX_SIDE).contains(&width) || !(1..=MAX_SIDE).contains(&height) {
+            return Err(format!("plugin frame {width}x{height} is out of range"));
+        }
         let expected = (width as usize) * (height as usize) * 4;
-        if width == 0 || height == 0 || rgba.len() != expected {
+        if rgba.len() != expected {
             return Err(format!(
                 "plugin frame must be width*height*4 bytes (got {} for {width}x{height})",
                 rgba.len()
@@ -161,6 +169,15 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-23 (Gemini, 2026-12-01): 2^31 by 2^31 wrapped to 0 bytes after `* 4`
+    /// in a release build, so an empty buffer was a valid frame.
+    #[test]
+    fn a_frame_too_big_to_count_is_refused() {
+        assert!(PluginFrame::new(1 << 31, 1 << 31, Vec::new()).is_err());
+        assert!(PluginFrame::new(MAX_SIDE + 1, 1, vec![0; (MAX_SIDE as usize + 1) * 4]).is_err());
+        assert!(PluginFrame::new(2, 2, vec![0; 16]).is_ok());
+    }
 
     struct NullSource;
     impl PluginSource for NullSource {

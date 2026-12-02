@@ -42,7 +42,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Install Linux prerequisites
         if: matrix.os == 'ubuntu-latest'
         uses: ./.github/actions/linux-deps
@@ -54,7 +54,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xvfb openbox xdotool xterm
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - name: Build the enumeration probe
         run: cargo build --release -p fcap-capture --example window_enum_check
 

@@ -170,9 +170,14 @@ pub fn write_pack<W: Write + Seek>(
         .compression_method(zip::CompressionMethod::Deflated);
     let mut zip = zip::ZipWriter::new(writer);
 
-    // The collection first, with its original paths preserved verbatim.
-    let collection_json =
-        serde_json::to_string_pretty(collection).map_err(|err| format!("serialize: {err}"))?;
+    // The collection first, with its original paths preserved verbatim, and
+    // never a source's secret (a LAN Ingest passphrase, a Link key: Gemini's
+    // review, S-14) — a pack is made to be shared.
+    let mut collection_value =
+        serde_json::to_value(collection).map_err(|err| format!("serialize: {err}"))?;
+    crate::backup::strip_source_secrets(&mut collection_value);
+    let collection_json = serde_json::to_string_pretty(&collection_value)
+        .map_err(|err| format!("serialize: {err}"))?;
     zip.start_file(COLLECTION_ENTRY, options)
         .map_err(|err| format!("zip: {err}"))?;
     zip.write_all(collection_json.as_bytes())
@@ -276,17 +281,48 @@ pub fn write_pack<W: Write + Seek>(
 /// sanitized — the caller sanitizes after relinking), and every bundled asset's
 /// bytes. Bounds each entry at [`MAX_PACK_BYTES`] against a decompression bomb.
 pub fn read_pack<R: Read + Seek>(reader: R) -> Result<ParsedPack, String> {
+    read_pack_within(
+        reader,
+        Caps {
+            json: MAX_JSON_BYTES,
+            total: MAX_PACK_BYTES,
+        },
+    )
+}
+
+/// The most a manifest or a collection may inflate to.
+const MAX_JSON_BYTES: u64 = 64 * 1024 * 1024;
+
+/// What one pack may inflate to (Gemini's review, S-16): each JSON entry, and
+/// every asset together. A few-hundred-KB bomb used to inflate each entry up to
+/// 4 GiB, with no total.
+struct Caps {
+    json: u64,
+    total: u64,
+}
+
+/// Read one entry whole, refusing it past `limit`: a truncated entry is never
+/// taken for the whole one.
+pub(crate) fn read_capped(file: impl Read, limit: u64, name: &str) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|err| format!("read {name}: {err}"))?;
+    if bytes.len() as u64 > limit {
+        return Err(format!("{name} is larger than it may be ({limit} bytes)"));
+    }
+    Ok(bytes)
+}
+
+fn read_pack_within<R: Read + Seek>(reader: R, caps: Caps) -> Result<ParsedPack, String> {
     let mut archive = zip::ZipArchive::new(reader).map_err(|err| format!("not a pack: {err}"))?;
 
     let read_entry = |archive: &mut zip::ZipArchive<R>, name: &str| -> Result<String, String> {
         let file = archive
             .by_name(name)
             .map_err(|_| format!("the pack is missing {name}"))?;
-        let mut text = String::new();
-        file.take(MAX_PACK_BYTES)
-            .read_to_string(&mut text)
-            .map_err(|err| format!("read {name}: {err}"))?;
-        Ok(text)
+        String::from_utf8(read_capped(file, caps.json, name)?)
+            .map_err(|err| format!("read {name}: {err}"))
     };
 
     let manifest_text = read_entry(&mut archive, MANIFEST_ENTRY)?;
@@ -298,6 +334,7 @@ pub fn read_pack<R: Read + Seek>(reader: R) -> Result<ParsedPack, String> {
 
     // Pull the bytes for every asset the manifest says is bundled.
     let mut assets: HashMap<String, Vec<u8>> = HashMap::new();
+    let mut budget = caps.total;
     for asset in &manifest.assets {
         if asset.external || asset.archived.is_empty() {
             continue;
@@ -308,10 +345,8 @@ pub fn read_pack<R: Read + Seek>(reader: R) -> Result<ParsedPack, String> {
                 asset.archived
             )
         })?;
-        let mut bytes = Vec::new();
-        file.take(MAX_PACK_BYTES)
-            .read_to_end(&mut bytes)
-            .map_err(|err| format!("read {}: {err}", asset.archived))?;
+        let bytes = read_capped(file, budget, &asset.archived)?;
+        budget -= bytes.len() as u64;
         assets.insert(asset.archived.clone(), bytes);
     }
 
@@ -520,6 +555,94 @@ mod tests {
         );
         assert_eq!(parsed.manifest.collection_name, "Show");
         assert_eq!(parsed.manifest.pack_format, PACK_FORMAT);
+    }
+
+    /// S-14 (Gemini, 2026-12-01): a shared pack never carries a LAN Ingest
+    /// passphrase or a Freally Link key.
+    #[test]
+    fn a_pack_carries_no_source_secret() {
+        let mut collection = Collection::new();
+        let scene = collection.active_scene().id;
+        for settings in [
+            SourceSettings::LanIngest {
+                protocol: Default::default(),
+                port: 9710,
+                passphrase: "correct horse battery".into(),
+            },
+            SourceSettings::FreallyLink {
+                host: "pc".into(),
+                port: 47100,
+                label: "PC".into(),
+                key: "gaming-pc-key".into(),
+            },
+        ] {
+            collection
+                .add_item_with_new_source(scene, Source::new("", settings))
+                .expect("seed");
+        }
+        let mut buf = Cursor::new(Vec::new());
+        write_pack(&mut buf, &collection, "Show", "t", |_| unreachable!()).expect("export");
+        let bytes = buf.into_inner();
+        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name(COLLECTION_ENTRY).unwrap(), &mut text)
+            .unwrap();
+        assert!(
+            text.contains("lanIngest") && text.contains("freallyLink"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("correct horse battery"),
+            "leaked the passphrase"
+        );
+        assert!(!text.contains("gaming-pc-key"), "leaked the Link key");
+    }
+
+    /// S-16 (Gemini, 2026-12-01): what a pack inflates to is bounded, its
+    /// assets together and each JSON entry alone, and an entry past its bound
+    /// is refused, never truncated and taken.
+    #[test]
+    fn a_pack_inflating_past_its_caps_is_refused() {
+        let mut collection = Collection::new();
+        let scene = collection.active_scene().id;
+        for (name, path) in [("A", "C:/media/a.png"), ("B", "C:/media/b.png")] {
+            let image = Source::new(
+                name,
+                SourceSettings::Image {
+                    path: path.to_string(),
+                },
+            );
+            collection
+                .add_item_with_new_source(scene, image)
+                .expect("seed image");
+        }
+        let mut buf = Cursor::new(Vec::new());
+        write_pack(&mut buf, &collection, "Show", "t", |_| Ok(vec![0u8; 600])).expect("export");
+        let bytes = buf.into_inner();
+        let read = |caps: Caps| read_pack_within(Cursor::new(&bytes), caps);
+
+        assert!(
+            read(Caps {
+                json: 1 << 20,
+                total: 1200
+            })
+            .is_ok(),
+            "within both caps"
+        );
+        let err = read(Caps {
+            json: 1 << 20,
+            total: 1000,
+        })
+        .err()
+        .expect("assets past the total");
+        assert!(err.contains("larger"), "{err}");
+        let err = read(Caps {
+            json: 64,
+            total: 1 << 20,
+        })
+        .err()
+        .expect("a JSON entry past its cap");
+        assert!(err.contains("larger"), "{err}");
     }
 
     /// An image asset is bundled by bytes and, on import, relinked to its

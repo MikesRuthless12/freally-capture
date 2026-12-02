@@ -117,8 +117,18 @@ pub fn remote_guest_push_frame(request: tauri::ipc::Request<'_>) -> Result<(), S
     push_frame(source_id, width, height, data)
 }
 
+/// The longest side a guest's frame may have (a GPU texture's usual limit). It
+/// also keeps `width * height * 4` and the stride from wrapping in a release
+/// build (Gemini's review, S-22).
+const MAX_SIDE: u32 = 16_384;
+
 /// The push core (unit-testable without a `tauri::ipc::Request`).
 fn push_frame(source_id: SourceId, width: u32, height: u32, data: &[u8]) -> Result<(), String> {
+    if width > MAX_SIDE || height > MAX_SIDE {
+        return Err(format!(
+            "frame {width}x{height} is larger than {MAX_SIDE} a side"
+        ));
+    }
     let expected = width as usize * height as usize * 4;
     if data.len() < expected {
         return Err(format!(
@@ -181,6 +191,17 @@ fn push_audio(source_id: SourceId, samples: &[f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-22 (Gemini, 2026-12-01): sides whose byte count wraps `usize` (2^31
+    /// by 2^31 is 0 bytes after `* 4`) are refused, not taken with an empty body.
+    #[test]
+    fn a_frame_too_big_to_count_is_refused() {
+        let id = SourceId::new();
+        let _session = start_remote_guest(id).expect("open the push channel");
+        push_frame(id, 1 << 31, 1 << 31, &[]).expect_err("wrapped size refused");
+        push_frame(id, MAX_SIDE + 1, 1, &vec![0u8; (MAX_SIDE as usize + 1) * 4])
+            .expect_err("a side past the limit refused");
+    }
 
     /// The whole seam end to end minus IPC: register → push → the session's
     /// receiver yields the frame → stop unregisters (pushes become no-ops).

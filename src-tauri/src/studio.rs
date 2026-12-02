@@ -1360,6 +1360,8 @@ fn active_collection_name(config_dir: &std::path::Path) -> String {
                 .and_then(|name| name.as_str())
                 .map(str::to_owned)
         })
+        // a file name, never a path: a restored backup writes this file (S-12)
+        .filter(|name| crate::profiles::is_valid_name(name))
         .unwrap_or_else(|| crate::profiles::DEFAULT_NAME.to_string())
 }
 
@@ -5853,6 +5855,23 @@ pub(crate) fn encode_program_jpeg(
 
 #[cfg(test)]
 mod tests {
+    /// S-12 (Gemini, 2026-12-01): the active collection's name from
+    /// `workspace.json` (which a restored backup writes) is a file name, never
+    /// a path: the autosave writes to it.
+    #[test]
+    fn the_active_collection_name_is_never_a_path() {
+        let dir = std::env::temp_dir().join(format!("fcap-active-name-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let workspace = dir.join("workspace.json");
+        std::fs::write(&workspace, r#"{"collection":"../../outside"}"#).unwrap();
+        assert_eq!(
+            super::active_collection_name(&dir),
+            crate::profiles::DEFAULT_NAME
+        );
+        std::fs::write(&workspace, r#"{"collection":"My Show"}"#).unwrap();
+        assert_eq!(super::active_collection_name(&dir), "My Show");
+    }
+
     #[test]
     fn spring_step_converges_and_is_deterministic() {
         let mut a = (1.0f32, 0.0f32);

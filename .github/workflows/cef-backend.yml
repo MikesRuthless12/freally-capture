@@ -50,7 +50,9 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # Pin our own Node. The macOS runner's preinstalled Homebrew node@24 is
       # broken against the system SQLite and aborts on startup:
@@ -59,7 +61,7 @@ jobs:
       #     Expected in: /usr/lib/libsqlite3.dylib
       # which killed `node scripts/fetch-cef-sdk.mjs` with SIGABRT (exit 134)
       # before it could do anything.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
@@ -68,7 +70,7 @@ jobs:
         uses: ./.github/actions/linux-deps
       - name: Install the pinned toolchain
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       # libclang for bindgen (the CEF C API bindings). Prebuilt, cached by the OS.
       #
@@ -78,7 +80,7 @@ jobs:
       # NO upload-artifact step, and the release path (release.yml) neither
       # installs LLVM nor builds `--features cef`. Do not add an upload here.
       - name: Install LLVM/Clang
-        uses: KyleMayes/install-llvm-action@v2
+        uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2
         with:
           version: "18"
           cached: true

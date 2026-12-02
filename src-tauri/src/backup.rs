@@ -16,6 +16,7 @@
 //! fields (EULA acceptance, onboarding, the recording counter, camera profiles),
 //! so restoring a backup never re-prompts the EULA or loses local calibration.
 
+use std::collections::HashMap;
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
@@ -50,7 +51,94 @@ const SECRET_SCALARS: &[&str] = &[
     "/remote/turnUsername",
     "/remoteControl/password",
     "/webPanel/password",
+    "/link/key",
 ];
+
+/// Where a scene source keeps a secret: its `kind`, and the field. A collection
+/// carries these as its sources' own fields, so an archive blanks them as it
+/// blanks the settings' (Gemini's review, S-14), and a restore keeps this
+/// machine's for the same source, by id.
+const SOURCE_SECRETS: &[(&str, &str)] = &[("lanIngest", "passphrase"), ("freallyLink", "key")];
+
+/// The secret field of a source object, if it is a kind that has one.
+fn source_secret(source: &serde_json::Map<String, Value>) -> Option<&'static str> {
+    let kind = source.get("kind")?.as_str()?;
+    SOURCE_SECRETS
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .map(|(_, field)| *field)
+}
+
+/// Visit every object in `value`, however deep.
+fn each_object(value: &mut Value, visit: &mut impl FnMut(&mut serde_json::Map<String, Value>)) {
+    match value {
+        Value::Object(map) => {
+            visit(map);
+            map.values_mut().for_each(|v| each_object(v, visit));
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| each_object(v, visit)),
+        _ => {}
+    }
+}
+
+/// Blank every source secret in a collection's JSON (a backup or a pack).
+pub(crate) fn strip_source_secrets(collection: &mut Value) {
+    each_object(collection, &mut |source| {
+        if let Some(field) = source_secret(source) {
+            if source.contains_key(field) {
+                source.insert(field.to_string(), Value::String(String::new()));
+            }
+        }
+    });
+}
+
+/// On restore: a blank source secret takes this machine's, from the source with
+/// the same id in the collection the restore replaces.
+fn graft_source_secrets(restored: &mut Value, current: &Value) {
+    let mut kept: HashMap<String, Value> = HashMap::new();
+    each_object(&mut current.clone(), &mut |source| {
+        if let (Some(field), Some(id)) = (source_secret(source), source.get("id")) {
+            if let Some(secret) = source.get(field) {
+                kept.insert(id.to_string(), secret.clone());
+            }
+        }
+    });
+    each_object(restored, &mut |source| {
+        let (Some(field), Some(id)) = (source_secret(source), source.get("id")) else {
+            return;
+        };
+        let blank = source.get(field).and_then(Value::as_str) == Some("");
+        if let (true, Some(secret)) = (blank, kept.get(&id.to_string())) {
+            source.insert(field.to_string(), secret.clone());
+        }
+    });
+}
+
+/// The settings a restore applies: the archive's preferences with this
+/// machine's secrets ([`graft_secrets`]). The archive carries no Link key and
+/// Link cannot be on without one, so where this machine has none either, Link
+/// comes back off rather than the whole restore being refused.
+fn settings_to_restore(restored: Value, current: &Value) -> Value {
+    let mut merged = graft_secrets(restored, current);
+    let keyless = merged
+        .pointer("/link/key")
+        .and_then(Value::as_str)
+        .is_some_and(|key| key.trim().is_empty());
+    if keyless {
+        if let Some(on) = merged.pointer_mut("/link/enabled") {
+            *on = Value::Bool(false);
+        }
+    }
+    merged
+}
+
+/// A collection file for an archive, its source secrets blanked; `None` when it
+/// is not JSON (it is left out, as an unreadable profile is).
+fn stripped_collection(bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut value = serde_json::from_slice::<Value>(bytes).ok()?;
+    strip_source_secrets(&mut value);
+    serde_json::to_vec_pretty(&value).ok()
+}
 
 /// The archive's self-description.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -221,14 +309,20 @@ fn write_backup<W: Write + Seek>(
     // The Default scene collection + every named one.
     let mut collections = Vec::new();
     let default_collection = config_dir.join("scene-collection.json");
-    if let Ok(bytes) = std::fs::read(&default_collection) {
+    if let Some(bytes) = std::fs::read(&default_collection)
+        .ok()
+        .and_then(|b| stripped_collection(&b))
+    {
         add_file(&mut zip, options, "scene-collection.json", &bytes)?;
         total_bytes += bytes.len() as u64;
         collections.push("Default".to_string());
     }
     let collections_dir = config_dir.join("collections");
     for name in json_stems(&collections_dir) {
-        if let Ok(bytes) = std::fs::read(collections_dir.join(format!("{name}.json"))) {
+        if let Some(bytes) = std::fs::read(collections_dir.join(format!("{name}.json")))
+            .ok()
+            .and_then(|b| stripped_collection(&b))
+        {
             add_file(
                 &mut zip,
                 options,
@@ -370,12 +464,22 @@ pub fn backup_inspect(path: String) -> Result<BackupManifest, String> {
     let entry = archive
         .by_name(MANIFEST_ENTRY)
         .map_err(|_| "this file is not a Freally Capture backup".to_string())?;
-    let mut text = String::new();
-    entry
-        .take(MAX_BACKUP_BYTES)
-        .read_to_string(&mut text)
-        .map_err(|err| format!("read manifest: {err}"))?;
-    serde_json::from_str(&text).map_err(|err| format!("bad backup manifest: {err}"))
+    let mut budget = MAX_ENTRY_BYTES;
+    let bytes = read_entry(entry, &mut budget, MANIFEST_ENTRY)?;
+    serde_json::from_slice(&bytes).map_err(|err| format!("bad backup manifest: {err}"))
+}
+
+/// The most one config file in a backup may inflate to (settings, a
+/// collection, a profile: KB to low MB in life).
+const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Read one backup entry whole, within `MAX_ENTRY_BYTES` and what is left of
+/// the archive's `budget` (Gemini's review, S-16): past either it is refused,
+/// never truncated and written.
+fn read_entry(entry: impl Read, budget: &mut u64, name: &str) -> Result<Vec<u8>, String> {
+    let bytes = crate::pack::read_capped(entry, MAX_ENTRY_BYTES.min(*budget), name)?;
+    *budget -= bytes.len() as u64;
+    Ok(bytes)
 }
 
 /// Restore the selected parts of a backup onto this machine. Settings apply
@@ -406,6 +510,7 @@ pub fn backup_restore<R: Runtime>(
     let mut collections = 0usize;
     let mut profiles = 0usize;
     let mut restored_settings = false;
+    let mut budget = MAX_BACKUP_BYTES;
     let mut restored_collection_paths: Vec<PathBuf> = Vec::new();
 
     for i in 0..archive.len() {
@@ -417,11 +522,7 @@ pub fn backup_restore<R: Runtime>(
         let Some(target) = safe_target(&config_dir, &name, &selection) else {
             continue;
         };
-        let mut bytes = Vec::new();
-        entry
-            .take(MAX_BACKUP_BYTES)
-            .read_to_end(&mut bytes)
-            .map_err(|err| format!("read {name}: {err}"))?;
+        let bytes = read_entry(entry, &mut budget, &name)?;
 
         if name == "settings.json" {
             // A backup never carries secrets (they were blanked on export), so
@@ -438,7 +539,7 @@ pub fn backup_restore<R: Runtime>(
             let current_value = serde_json::to_value(store.get())
                 .map_err(|err| format!("could not read current settings: {err}"))?;
             let settings: Settings =
-                serde_json::from_value(graft_secrets(restored_value, &current_value))
+                serde_json::from_value(settings_to_restore(restored_value, &current_value))
                     .map_err(|err| format!("bad settings in backup: {err}"))?;
             settings.validate()?;
             store
@@ -452,9 +553,23 @@ pub fn backup_restore<R: Runtime>(
             std::fs::create_dir_all(parent)
                 .map_err(|err| format!("could not create {}: {err}", parent.display()))?;
         }
-        crate::settings::write_atomic(&target, &String::from_utf8_lossy(&bytes))
-            .map_err(|err| err.to_string())?;
-        if name.starts_with("collections/") || name == "scene-collection.json" {
+        let collection = name.starts_with("collections/") || name == "scene-collection.json";
+        let mut text = String::from_utf8_lossy(&bytes).into_owned();
+        if collection {
+            // The archive's source secrets are blank: keep this machine's.
+            let current = std::fs::read(&target)
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+            if let (Ok(mut restored), Some(current)) =
+                (serde_json::from_slice::<Value>(&bytes), current)
+            {
+                graft_source_secrets(&mut restored, &current);
+                text = serde_json::to_string_pretty(&restored)
+                    .map_err(|err| format!("serialize: {err}"))?;
+            }
+        }
+        crate::settings::write_atomic(&target, &text).map_err(|err| err.to_string())?;
+        if collection {
             collections += 1;
             restored_collection_paths.push(target.clone());
         } else if name.starts_with("profiles/") {
@@ -500,6 +615,7 @@ mod tests {
             "remoteControl": { "password": "deckpass" },
             "webPanel": { "password": "panelpass" },
             "browserDocks": [ { "name": "Chat", "url": "https://chat.example/?token=DOCKTOKEN" } ],
+            "link": { "enabled": true, "port": 47100, "key": "LINKKEY" },
             "language": "en"
         })
     }
@@ -516,6 +632,7 @@ mod tests {
             "deckpass",
             "panelpass",
             "DOCKTOKEN",
+            "LINKKEY",
         ] {
             assert!(!text.contains(secret), "leaked {secret}");
         }
@@ -545,11 +662,91 @@ mod tests {
             "deckpass",
             "panelpass",
             "DOCKTOKEN",
+            "LINKKEY",
         ] {
             assert!(text.contains(secret), "dropped live secret {secret}");
         }
         // the restored (non-secret) preference wins
         assert!(text.contains("\"fr\""));
+    }
+
+    /// The Link key is blank in an archive, and Link cannot be on without one:
+    /// a machine with a key of its own keeps it and Link stays on; one without
+    /// gets Link back off, instead of the whole restore being refused.
+    #[test]
+    fn a_restore_turns_link_off_only_where_this_machine_has_no_key() {
+        let restored = strip_secrets(sample_secrets());
+        let merged = settings_to_restore(restored.clone(), &sample_secrets());
+        assert_eq!(merged["link"]["enabled"], true);
+        assert_eq!(merged["link"]["key"], "LINKKEY");
+
+        let keyless = strip_secrets(sample_secrets());
+        let merged = settings_to_restore(restored, &keyless);
+        assert_eq!(merged["link"]["enabled"], false);
+    }
+
+    /// S-14 (Gemini, 2026-12-01): a collection carries its sources' secrets as
+    /// their own fields, wherever the source sits. An archive blanks them; a
+    /// restore takes this machine's back for the same source (by id), and a
+    /// source this machine never had stays blank.
+    #[test]
+    fn collection_secrets_are_blanked_and_kept_on_restore() {
+        let live = serde_json::json!({
+            "sources": [
+                { "id": "a", "kind": "lanIngest", "port": 9710, "passphrase": "correct horse" },
+                { "id": "b", "kind": "freallyLink", "host": "pc", "key": "gaming-pc-key" },
+                { "id": "c", "kind": "color", "key": "not a secret" }
+            ],
+            "scenes": [ { "nested": { "id": "d", "kind": "freallyLink", "key": "nested-key" } } ]
+        });
+        let mut stripped = live.clone();
+        strip_source_secrets(&mut stripped);
+        let text = stripped.to_string();
+        for secret in ["correct horse", "gaming-pc-key", "nested-key"] {
+            assert!(!text.contains(secret), "leaked {secret}");
+        }
+        assert!(
+            text.contains("not a secret"),
+            "only the listed kinds' fields"
+        );
+        assert!(text.contains("9710"));
+
+        let mut restored = stripped.clone();
+        restored["sources"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({ "id": "e", "kind": "lanIngest", "passphrase": "" }));
+        graft_source_secrets(&mut restored, &live);
+        let text = restored.to_string();
+        for secret in ["correct horse", "gaming-pc-key", "nested-key"] {
+            assert!(text.contains(secret), "dropped live secret {secret}");
+        }
+        assert_eq!(restored["sources"][3]["passphrase"], "");
+    }
+
+    /// S-16 (Gemini, 2026-12-01): a backup's entries inflate within one
+    /// budget, and each within the cap for one config file; past either the
+    /// read is refused, so a restore never writes a truncated file.
+    #[test]
+    fn backup_entries_inflate_within_their_caps() {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for (name, len) in [
+            ("a.json", 60usize),
+            ("b.json", 60),
+            ("big.json", MAX_ENTRY_BYTES as usize + 1),
+        ] {
+            zip.start_file(name, options).unwrap();
+            zip.write_all(&vec![b' '; len]).unwrap();
+        }
+        let mut archive = zip::ZipArchive::new(zip.finish().unwrap()).unwrap();
+        let mut budget = 100u64;
+        let a = read_entry(archive.by_name("a.json").unwrap(), &mut budget, "a.json").unwrap();
+        assert_eq!(a.len(), 60);
+        assert!(read_entry(archive.by_name("b.json").unwrap(), &mut budget, "b.json").is_err());
+        let mut budget = u64::MAX;
+        let big = archive.by_name("big.json").unwrap();
+        assert!(read_entry(big, &mut budget, "big.json").is_err());
     }
 
     #[test]

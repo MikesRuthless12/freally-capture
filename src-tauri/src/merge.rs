@@ -40,6 +40,10 @@ fn load_other(
 ) -> Result<Collection, String> {
     match target {
         DiffTarget::Collection { name } => {
+            // a file name, never a path (Gemini's review, S-12)
+            if !crate::profiles::is_valid_name(name) {
+                return Err(format!("{name:?} is not a collection name"));
+            }
             let path = crate::studio::collection_file(base_dir, name);
             Ok(crate::studio::read_collection(&path))
         }
@@ -101,4 +105,20 @@ pub fn collection_merge<R: Runtime>(
     })?;
     let base = studio.with_collection(Collection::clone);
     Ok(fcap_scene::diff_collections(&base, &other))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// S-12 (Gemini, 2026-12-01): the page names a collection to compare, and a
+    /// collection's name is a file name, never a path.
+    #[test]
+    fn a_diff_names_a_collection_never_a_path() {
+        let dir = std::env::temp_dir();
+        let target = DiffTarget::Collection {
+            name: "../../outside".into(),
+        };
+        assert!(load_other(&dir, "Default", &target).is_err());
+    }
 }

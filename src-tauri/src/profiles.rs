@@ -71,6 +71,7 @@ impl WorkspaceState {
             .as_ref()
             .and_then(|dir| std::fs::read_to_string(dir.join("workspace.json")).ok())
             .and_then(|text| serde_json::from_str::<Workspace>(&text).ok())
+            .map(Workspace::checked)
             .unwrap_or_default();
         WorkspaceState {
             dir,
@@ -171,6 +172,26 @@ fn sanitize_name(name: &str) -> Result<String, String> {
         return Err("names may use letters, digits, spaces, - and _".to_string());
     }
     Ok(name.to_string())
+}
+
+/// A name as it is stored: exactly what [`sanitize_name`] keeps, so it is a
+/// file name and never a path.
+pub(crate) fn is_valid_name(name: &str) -> bool {
+    sanitize_name(name).is_ok_and(|clean| clean == name)
+}
+
+impl Workspace {
+    /// The names read from disk, each a valid name or Default: `workspace.json`
+    /// can come from a restored backup, and its names become file names
+    /// (Gemini's review, S-12).
+    fn checked(mut self) -> Self {
+        for name in [&mut self.profile, &mut self.collection] {
+            if !is_valid_name(name) {
+                *name = DEFAULT_NAME.to_string();
+            }
+        }
+        self
+    }
 }
 
 /// The names on disk for one kind (`profiles` / `collections`).
@@ -491,6 +512,28 @@ fn resolve_imported_video_devices(collection: &mut fcap_scene::Collection) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// S-12 (Gemini, 2026-12-01): `workspace.json` can come from a restored
+    /// backup, and its names become file names; one that is not a valid name
+    /// falls back to Default instead of becoming a path.
+    #[test]
+    fn workspace_names_read_from_disk_are_checked() {
+        let crafted: Workspace =
+            serde_json::from_str(r#"{"profile":"../../x","collection":"..\\y"}"#).unwrap();
+        let crafted = crafted.checked();
+        assert_eq!(crafted.profile, DEFAULT_NAME);
+        assert_eq!(crafted.collection, DEFAULT_NAME);
+        let fine: Workspace =
+            serde_json::from_str(r#"{"profile":"Live","collection":"My Show"}"#).unwrap();
+        let fine = fine.checked();
+        assert_eq!(
+            (fine.profile.as_str(), fine.collection.as_str()),
+            ("Live", "My Show")
+        );
+        assert!(is_valid_name("My Show"));
+        assert!(!is_valid_name(" padded "));
+        assert!(!is_valid_name("a/b"));
+    }
 
     #[test]
     fn import_names_are_cleaned_and_bounded() {
