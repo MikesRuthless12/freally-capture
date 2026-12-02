@@ -148,25 +148,46 @@ fn push_queued<R: Runtime>(
     let spawned = std::thread::Builder::new()
         .name("fcap-pipeline".into())
         .spawn(move || {
-            loop {
-                let next = handle
-                    .state::<PipelineState>()
-                    .queue
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .pop_front();
-                let Some(job) = next else { break };
-                run_job(&handle, job);
-            }
-            handle
-                .state::<PipelineState>()
-                .running
-                .store(false, Ordering::SeqCst);
+            let state = handle.state::<PipelineState>();
+            drain(&state.queue, &state.running, |job| run_job(&handle, job));
         });
     if spawned.is_err() {
         app.state::<PipelineState>()
             .running
             .store(false, Ordering::SeqCst);
+    }
+}
+
+/// Run every queued job, one at a time, until the queue stays empty, then
+/// mark the pipeline idle (Gemini's review, B-34):
+///
+/// - a job that panics is reported and the next one runs: the panic took the
+///   worker with it and left `running` set, so no worker started again;
+/// - after going idle the queue is looked at once more: a push between the
+///   last empty pop and the idle mark saw `running` still set, started no
+///   worker, and its job waited for the next push. If work came, this worker
+///   takes it back (unless a new worker already has).
+fn drain<T>(queue: &Mutex<VecDeque<T>>, running: &AtomicBool, mut run: impl FnMut(T)) {
+    let pop = || {
+        queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .pop_front()
+    };
+    loop {
+        while let Some(job) = pop() {
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job))).is_err() {
+                eprintln!("pipeline: a job panicked; the next one runs");
+            }
+        }
+        running.store(false, Ordering::SeqCst);
+        let waiting = !queue
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty();
+        if !waiting || running.swap(true, Ordering::SeqCst) {
+            break;
+        }
     }
 }
 
@@ -596,5 +617,28 @@ mod tests {
             "an existing file is never clobbered"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod drain_tests {
+    use super::*;
+
+    /// B-34 (Gemini, 2026-12-01): a job that panicked took the worker with
+    /// it and left `running` set, so no worker ever started again and every
+    /// later recording's chain waited for good.
+    #[test]
+    fn a_job_that_panics_does_not_stop_the_pipeline() {
+        let queue = Mutex::new(VecDeque::from([1, 2, 3]));
+        let running = AtomicBool::new(true);
+        let mut done = Vec::new();
+        drain(&queue, &running, |job| {
+            if job == 2 {
+                panic!("job 2 fails");
+            }
+            done.push(job);
+        });
+        assert_eq!(done, vec![1, 3]);
+        assert!(!running.load(Ordering::SeqCst), "idle again");
     }
 }
