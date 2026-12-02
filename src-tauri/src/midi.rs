@@ -308,13 +308,41 @@ fn on_message(app: &AppHandle, message: &[u8]) {
             None => return,
         }
     };
-    let handle = app.clone();
-    std::thread::spawn(move || {
-        // `dispatch_any` re-checks the allowlist itself.
-        if let Err(err) = crate::remote_api::dispatch_any(&handle, &command, &params) {
-            eprintln!("midi: {command} failed: {err}");
-        }
+    dispatch_in_order(app, command, params);
+}
+
+/// Hand a command to the one MIDI dispatcher thread. A thread per message, as
+/// this was, let a fader sweep's dozens of messages a second race each other:
+/// the last to finish, not the last sent, set the fader, and every message
+/// cost a thread (Gemini's review, B-35). One thread over a channel runs them
+/// in the order they came, off midir's callback thread as before.
+fn dispatch_in_order(app: &AppHandle, command: String, params: serde_json::Value) {
+    type Job = (AppHandle, String, serde_json::Value);
+    static QUEUE: std::sync::OnceLock<Option<std::sync::mpsc::Sender<Job>>> =
+        std::sync::OnceLock::new();
+    let queue = QUEUE.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Job>();
+        std::thread::Builder::new()
+            .name("fcap-midi-dispatch".into())
+            .spawn(move || {
+                for (handle, command, params) in rx {
+                    // `dispatch_any` re-checks the allowlist itself.
+                    if let Err(err) = crate::remote_api::dispatch_any(&handle, &command, &params) {
+                        eprintln!("midi: {command} failed: {err}");
+                    }
+                }
+            })
+            .ok()
+            .map(|_| tx)
     });
+    match queue {
+        Some(tx) => {
+            if tx.send((app.clone(), command, params)).is_err() {
+                eprintln!("midi: the dispatcher has stopped");
+            }
+        }
+        None => eprintln!("midi: no dispatcher thread"),
+    }
 }
 
 /// Push the studio's state back out to the surface (CAP-N03's feedback): pad
