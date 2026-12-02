@@ -41,7 +41,7 @@ const QOS_INTERVAL_MS = 1000;
 
 /** rVFC is not in every lib.dom yet — the narrow slice the pump needs. */
 type VideoWithRvfc = HTMLVideoElement & {
-  requestVideoFrameCallback: (callback: () => void) => number;
+  requestVideoFrameCallback?: (callback: () => void) => number;
 };
 
 /** A control message on the host↔guest data channel: the two mute gates, the
@@ -213,6 +213,14 @@ type GuestConn = {
   qosTimer?: number;
   /** Per-guest teardown (bridge, tapped tracks, timers). */
   stops: Array<() => void>;
+  /** Torn down: a bridge still being set up must not go live (B-41). */
+  gone?: boolean;
+  /** A screen shared while in the green room, bridged when seated (B-41). */
+  heldScreen?: MediaStream;
+  /** Stops the current screen share's bridge. */
+  stopScreen?: () => void;
+  /** Stops the current cam bridge (a rejoin's new call replaces it). */
+  stopCam?: () => void;
 };
 
 type LiveSession = {
@@ -295,6 +303,8 @@ function publishGuests(): void {
 /** Tear down one guest's resources (call, channel, bridge, QoS) without
  * touching the store — the caller publishes. */
 function teardownGuest(conn: GuestConn): void {
+  conn.gone = true;
+  conn.heldScreen = undefined;
   if (conn.qosTimer) window.clearInterval(conn.qosTimer);
   conn.stops.forEach((stop) => stop());
   conn.stops = [];
@@ -327,7 +337,13 @@ function teardownLive(): void {
 // TASK-R11: a dropped guest auto-redials the same host with backoff while
 // their invite token stays valid; a user Leave/Stop cancels the cycle.
 const REJOIN_MAX_ATTEMPTS = 8;
-let rejoin: { timer: number; attempt: number } | null = null;
+/** `selfGate`: the guest's own mute, kept across the redial (B-41: a rejoin
+ * cleared it and unmuted a guest who had muted themselves). */
+let rejoin: { timer: number; attempt: number; selfGate: boolean } | null = null;
+/** Bumped by every stop: a host or join still awaiting its devices or its
+ * peer checks it and backs out if the session it was starting is gone
+ * (B-41: a Leave during the camera prompt still joined). */
+let sessionEpoch = 0;
 
 function cancelRejoin(): void {
   if (rejoin) {
@@ -336,7 +352,7 @@ function cancelRejoin(): void {
   }
 }
 
-function scheduleRejoin(hostPeerId: string): void {
+function scheduleRejoin(hostPeerId: string, selfGate: boolean): void {
   const attempt = (rejoin?.attempt ?? 0) + 1;
   if (attempt > REJOIN_MAX_ATTEMPTS) {
     rejoin = null;
@@ -350,13 +366,14 @@ function scheduleRejoin(hostPeerId: string): void {
   const timer = window.setTimeout(() => {
     void spikeJoin(hostPeerId, { rejoining: true });
   }, delaySec * 1000);
-  rejoin = { timer, attempt };
+  rejoin = { timer, attempt, selfGate };
 }
 
 /** Tear down whichever session is running and reset the store. An optional
  * final status stays readable in the setup dialog (e.g. why it ended). */
 export function spikeStop(finalStatus?: string): void {
   cancelRejoin();
+  sessionEpoch += 1;
   if (live?.role === "host") {
     // A courtesy goodbye so each guest's app ends cleanly instead of
     // auto-rejoining a dead session (best-effort — teardown proceeds).
@@ -473,9 +490,14 @@ export async function spikeHost(
     invite: null,
     guests: [],
   });
+  const epoch = sessionEpoch;
   if (opts.freshId) savePref(HOST_ID_KEY, null);
   const requestedId = loadPref(HOST_ID_KEY);
   const peer = await buildPeer(requestedId);
+  if (epoch !== sessionEpoch) {
+    peer.destroy(); // stopped while the peer was being built
+    return;
+  }
   const session: LiveSession = {
     peer,
     stops: [],
@@ -535,7 +557,11 @@ export async function spikeHost(
       guest = newGuest(session, conn.peer);
       session.guests.set(conn.peer, guest);
     }
+    // A rejoin (same persisted id) replaces the control channel: close the
+    // old one, whose own close no longer drops the guest (B-41).
+    const previousData = guest.data;
     guest.data = conn;
+    if (previousData && previousData !== conn) previousData.close();
     guest.status = "guest connected.";
     const sendHostGate = () =>
       conn.send({ t: "host", muted: guest.gates.hostGate } satisfies ControlMsg);
@@ -583,22 +609,33 @@ export async function spikeHost(
     }
     const kind = (call.metadata as { kind?: string } | null)?.kind ?? "cam";
     if (kind === "screen") {
+      // A rejoin's share replaces the old one: its bridge stops and its call
+      // closes (B-41: both were left running).
+      const previous = guest.screenIn;
       guest.screenIn = call;
+      guest.stopScreen?.();
+      guest.stopScreen = undefined;
+      guest.heldScreen = undefined;
+      if (previous && previous !== call) previous.close();
       call.answer();
       watchIce(call);
-      let stopScreen: (() => void) | undefined;
       call.on("stream", (stream) => {
-        addAndPump(stream, sceneId, guest, {
-          label: `${guest.label} Screen`,
-          assign: "guestScreenItem",
-        })
-          .then((stop) => {
-            stopScreen = stop;
-          })
-          .catch((err) => setState({ status: `screen bridge failed: ${err}` }));
+        if (guest.screenIn !== call) return;
+        if (guest.greenRoom) {
+          // CAP-N54: a guest in the green room is not on air, and neither is
+          // their screen; it is bridged when they are seated (B-41: it went
+          // straight to the program).
+          guest.heldScreen = stream;
+          return;
+        }
+        bridgeGuestScreen(session, guest, call, stream);
       });
       call.on("close", () => {
-        stopScreen?.();
+        if (guest.screenIn !== call) return; // replaced by a rejoin's share
+        guest.screenIn = undefined;
+        guest.heldScreen = undefined;
+        guest.stopScreen?.();
+        guest.stopScreen = undefined;
         if (guest.guestScreenItem) {
           void studioRemoveItem(guest.guestScreenItem.sceneId, guest.guestScreenItem.itemId).catch(
             () => undefined,
@@ -609,12 +646,21 @@ export async function spikeHost(
       });
       return;
     }
+    // A rejoin's call replaces the old one, which is closed; its own close no
+    // longer drops the guest (B-41: it was left open).
+    const previousCall = guest.call;
     guest.call = call;
+    if (previousCall && previousCall !== call) {
+      guest.stopCam?.();
+      guest.stopCam = undefined;
+      previousCall.close();
+    }
     guest.status = "guest calling — answering…";
     watchIce(call);
     void answerWithTalkback(call, session);
     startQos(guest);
     call.on("stream", (stream) => {
+      if (guest.call !== call) return;
       guest.stream = stream;
       if (guest.greenRoom) {
         // CAP-N54: hold the stream in the green room; the host seats them.
@@ -664,13 +710,54 @@ function seatGuestStream(session: LiveSession, guest: GuestConn, stream: MediaSt
   const sceneId = session.sceneId;
   if (!sceneId) return;
   guest.greenRoom = false;
-  addAndPump(stream, sceneId, guest, { label: guest.label, assign: "guestItem" })
-    .then(() => {
+  addAndPump(
+    stream,
+    sceneId,
+    guest,
+    { label: guest.label, assign: "guestItem" },
+    () => live === session && !guest.gone && guest.stream === stream,
+  )
+    .then((stop) => {
+      if (guest.gone || guest.stream !== stream) {
+        stop();
+        return;
+      }
+      guest.stopCam = stop;
       guest.status = `${guest.label} is live in the scene ✔`;
       publishGuests();
       if (state.autoGridArmed) void spikeAutoGrid();
     })
     .catch((err) => setState({ status: `bridge failed: ${err}` }));
+  // A screen shared from the green room goes on air with its guest.
+  const held = guest.heldScreen;
+  if (held && guest.screenIn) {
+    guest.heldScreen = undefined;
+    bridgeGuestScreen(session, guest, guest.screenIn, held);
+  }
+}
+
+/** Bridge a guest's shared screen (its own "… Screen" item), for as long as
+ * `call` is the guest's share. */
+function bridgeGuestScreen(
+  session: LiveSession,
+  guest: GuestConn,
+  call: MediaConnection,
+  stream: MediaStream,
+): void {
+  const sceneId = session.sceneId;
+  if (!sceneId) return;
+  addAndPump(
+    stream,
+    sceneId,
+    guest,
+    { label: `${guest.label} Screen`, assign: "guestScreenItem" },
+    () => live === session && !guest.gone && guest.screenIn === call,
+  )
+    .then((stop) => {
+      if (guest.screenIn === call) guest.stopScreen = stop;
+      else stop();
+    })
+    .catch((err) => setState({ status: `screen bridge failed: ${err}` }));
 }
 
 /** CAP-N54: seat a green-roomed guest on air (one-click). */
@@ -701,12 +788,22 @@ async function dropGuest(session: LiveSession, peerId: string, why: string): Pro
 async function answerWithTalkback(call: MediaConnection, session: LiveSession): Promise<void> {
   try {
     if (!session.micStream) {
-      session.micStream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: micConstraints(state.micId),
       });
-      session.micTrack = session.micStream.getAudioTracks()[0];
-      const stream = session.micStream;
-      session.stops.push(() => stream.getTracks().forEach((track) => track.stop()));
+      if (live !== session) {
+        // The session ended during the mic prompt: nothing will stop it later.
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      if (session.micStream) {
+        // Another guest's answer got the mic first: keep that one.
+        stream.getTracks().forEach((track) => track.stop());
+      } else {
+        session.micStream = stream;
+        session.micTrack = stream.getAudioTracks()[0];
+        session.stops.push(() => stream.getTracks().forEach((track) => track.stop()));
+      }
     }
     call.answer(session.micStream);
   } catch {
@@ -748,6 +845,8 @@ export async function spikeJoin(
   const carried = opts.rejoining ? rejoin : null;
   spikeStop();
   rejoin = carried;
+  const epoch = sessionEpoch;
+  const selfGate = carried?.selfGate ?? false;
   setState({
     active: true,
     role: "guest",
@@ -764,25 +863,41 @@ export async function spikeJoin(
       audio: micConstraints(state.micId),
     });
   } catch (err) {
+    if (epoch !== sessionEpoch) return; // left while the prompt was up
     if (rejoin) {
-      scheduleRejoin(hostPeerId);
+      scheduleRejoin(hostPeerId, selfGate);
       return;
     }
     setState({ status: `camera/mic blocked: ${err}` });
+    return;
+  }
+  const stopStream = () => stream.getTracks().forEach((track) => track.stop());
+  // Left (or started something else) during the camera prompt: this join is
+  // over, and its camera with it (Gemini's review, B-41: it joined anyway).
+  if (epoch !== sessionEpoch) {
+    stopStream();
     return;
   }
   // Persist the guest's own peer id (like the host's) so a rejoin reuses it:
   // the host then reclaims the same tile/source instead of stacking a duplicate,
   // and a ban's denylist actually catches a reconnection (TASK-R11 / R8).
   const peer = await buildPeer(loadPref(GUEST_ID_KEY));
+  if (epoch !== sessionEpoch) {
+    peer.destroy();
+    stopStream();
+    return;
+  }
+  const micTrack = stream.getAudioTracks()[0];
+  // A guest who muted themselves stays muted when the session redials.
+  if (micTrack) micTrack.enabled = !selfGate;
   const session: LiveSession = {
     peer,
-    stops: [() => stream.getTracks().forEach((track) => track.stop())],
+    stops: [stopStream],
     role: "guest",
     guests: new Map(),
     screenOuts: [],
-    gates: GATES_CLEAR,
-    guestMicTrack: stream.getAudioTracks()[0],
+    gates: { ...GATES_CLEAR, selfGate },
+    guestMicTrack: micTrack,
   };
   live = session;
   session.hostPeer = hostPeerId;
@@ -810,6 +925,8 @@ export async function spikeJoin(
     conn.on("open", () => {
       rejoin = null; // connected — the backoff cycle is over
       setState({ gates: session.gates ?? GATES_CLEAR });
+      // The host learns of a mute carried over a redial.
+      if (session.gates?.selfGate) conn.send({ t: "self", muted: true } satisfies ControlMsg);
     });
     conn.on("data", (raw) => {
       const msg = raw as ControlMsg;
@@ -838,8 +955,9 @@ export async function spikeJoin(
         spikeStop(message);
         return;
       }
+      const muted = session.gates?.selfGate ?? false;
       teardownLive();
-      scheduleRejoin(hostPeerId);
+      scheduleRejoin(hostPeerId, muted);
     });
     const call = peer.call(hostPeerId, stream);
     session.call = call;
@@ -862,8 +980,9 @@ export async function spikeJoin(
       return;
     }
     if (rejoin && (err.type === "peer-unavailable" || err.type === "network")) {
+      const muted = session.gates?.selfGate ?? false;
       if (live === session) teardownLive();
-      scheduleRejoin(hostPeerId);
+      scheduleRejoin(hostPeerId, muted);
       return;
     }
     setState({ status: `peer error: ${err.type}` });
@@ -1090,6 +1209,12 @@ export async function spikeShareScreen(share: boolean): Promise<void> {
     setState({ status: `screen share blocked: ${err}` });
     return;
   }
+  if (live !== session) {
+    // The session ended during the screen picker: nothing will stop this
+    // capture later (Gemini's review, B-41).
+    stream.getTracks().forEach((track) => track.stop());
+    return;
+  }
   session.screenStream = stream;
   session.stops.push(() => stream.getTracks().forEach((track) => track.stop()));
   stream.getVideoTracks()[0]?.addEventListener("ended", () => void spikeShareScreen(false));
@@ -1122,6 +1247,11 @@ export async function spikeSetMic(deviceId: string | null): Promise<void> {
   if (calls.length === 0) return;
   try {
     const mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(deviceId) });
+    if (live !== session) {
+      // The session ended while the device opened (B-41).
+      mic.getTracks().forEach((track) => track.stop());
+      return;
+    }
     const track = mic.getAudioTracks()[0];
     if (!track) return;
     const keepEnabled =
@@ -1162,13 +1292,20 @@ export async function spikeSetSpeaker(deviceId: string | null): Promise<void> {
 // ===========================================================================
 
 /** rVFC → canvas → RGBA → raw-payload IPC. Returns a stop() so one bridge (e.g.
- * an unshared screen) can end without tearing the session down. */
+ * an unshared screen) can end without tearing the session down.
+ *
+ * `wanted` is asked after each wait: a guest who dropped (or a session that
+ * ended) while the item was being added or the video starting had its item
+ * left in the scene and its pump, audio context and tap running for good
+ * (Gemini's review, B-41). */
 async function addAndPump(
   stream: MediaStream,
   sceneId: SceneId,
   guest: GuestConn,
   target: { label: string; assign: "guestItem" | "guestScreenItem" },
+  wanted: () => boolean,
 ): Promise<() => void> {
+  const idle = () => {};
   const existing = target.assign === "guestItem" ? guest.guestItem : guest.guestScreenItem;
   let ref: GuestItemRef;
   if (existing && existing.sceneId === sceneId) {
@@ -1179,6 +1316,10 @@ async function addAndPump(
       { kind: "remoteGuest", label: target.label },
       target.label,
     );
+    if (!wanted()) {
+      await studioRemoveItem(sceneId, added.itemId).catch(() => undefined);
+      return idle;
+    }
     ref = { sceneId, itemId: added.itemId, sourceId: added.sourceId };
   }
   if (target.assign === "guestItem") guest.guestItem = ref;
@@ -1190,6 +1331,11 @@ async function addAndPump(
   video.playsInline = true;
   video.srcObject = stream;
   await video.play();
+  if (!wanted()) {
+    // The item is the guest's now: its own teardown removes it.
+    video.srcObject = null;
+    return idle;
+  }
 
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -1200,10 +1346,22 @@ async function addAndPump(
 
   let alive = true;
   const stopAudio = pumpGuestAudio(stream, ref.sourceId, guest);
+  // Runs once: a screen's stop is held by the guest and by its own call.
   const stop = () => {
+    if (!alive) return;
     alive = false;
     video.srcObject = null;
     stopAudio();
+  };
+  // Not every webview has requestVideoFrameCallback: without it the bridge
+  // threw and the guest never reached the scene (B-41). Animation frames
+  // carry it there.
+  const nextFrame = (callback: () => void) => {
+    if (typeof video.requestVideoFrameCallback === "function") {
+      video.requestVideoFrameCallback(callback);
+    } else {
+      window.requestAnimationFrame(callback);
+    }
   };
   // Owned by the guest only — teardownGuest runs these; a stale copy in
   // session.stops would double-fire stop()/close on full teardown.
@@ -1231,9 +1389,9 @@ async function addAndPump(
         // Dropped frame (e.g. the source is still starting) — latest-wins.
       });
     }
-    video.requestVideoFrameCallback(pump);
+    nextFrame(pump);
   };
-  video.requestVideoFrameCallback(pump);
+  nextFrame(pump);
   return stop;
 }
 
@@ -1259,7 +1417,9 @@ function pumpGuestAudio(stream: MediaStream, sourceId: string, guest: GuestConn)
   const ctx = new AudioCtx({ sampleRate: AUDIO_RATE });
   void ctx.resume();
   const source = ctx.createMediaStreamSource(stream);
-  const processor = ctx.createScriptProcessor(4096, 1, 1);
+  // Two channels in: with one, a stereo guest was folded to mono before the
+  // left/right split below ever saw it (Gemini's review, B-41).
+  const processor = ctx.createScriptProcessor(4096, 2, 2);
   processor.onaudioprocess = (event) => {
     // Host gate: drop this guest's audio while the host has muted them.
     if (guest.gates.hostGate) return;
