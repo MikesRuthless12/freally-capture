@@ -33,6 +33,7 @@ pub mod laningest;
 pub mod link;
 pub mod media;
 pub mod playlist;
+pub(crate) mod private_dir;
 pub(crate) mod registry;
 pub mod replaysrc;
 pub mod slideshow;

@@ -279,9 +279,12 @@ pub fn start_playlist(
         total,
     });
 
-    // The concat script lives in a per-process, per-source workdir.
-    let workdir =
-        std::env::temp_dir().join(format!("fcap-playlist-{}-{}", std::process::id(), hub_id));
+    // The concat script lives in a per-process, per-source workdir, in the
+    // app's own cache: ffmpeg reads it with `-safe 0`, and in the shared temp
+    // folder another user could plant one first (S-38).
+    let workdir = crate::private_dir::private_cache("playlist")
+        .map_err(CaptureError::Backend)?
+        .join(format!("{}-{}", std::process::id(), hub_id));
     let script =
         decode::write_concat_script(&workdir, &concat_items).map_err(CaptureError::Backend)?;
 

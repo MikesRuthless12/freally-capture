@@ -1866,6 +1866,7 @@ name = "fcap-sources"
 version = "1.2.1"
 dependencies = [
  "chrono",
+ "directories",
  "fcap-audio",
  "fcap-capture",
  "fcap-encode",

@@ -18,6 +18,8 @@ fcap-capture = { path = "../capture" }
 fcap-audio = { path = "../audio" }
 fcap-encode = { path = "../encode" }
 thiserror = { workspace = true }
+# The app's per-user cache folder (S-38), as fcap-encode finds it.
+directories = { workspace = true }
 tracing = { workspace = true }
 # Webcams + capture cards; `input-native` = MSMF (Windows), AVFoundation
 # (macOS), V4L2 (Linux). The default `decoding` feature handles MJPEG/YUYV.

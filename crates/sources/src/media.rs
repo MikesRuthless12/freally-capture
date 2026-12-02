@@ -317,7 +317,16 @@ fn reversed_cache_path(src: &Path, tag: &str) -> Result<std::path::PathBuf, Capt
             since.as_secs().hash(&mut hasher);
         }
     }
-    Ok(std::env::temp_dir().join(format!("fcap-reversed-{tag}-{:016x}.mp4", hasher.finish())))
+    // The app's own cache, not the shared temp folder (S-38).
+    let dir = crate::private_dir::private_cache("reversed").map_err(CaptureError::Backend)?;
+    Ok(dir.join(format!("fcap-reversed-{tag}-{:016x}.mp4", hasher.finish())))
+}
+
+/// A reversal's work folder, beside the cache it fills: the shared temp
+/// folder let another user swap segments mid-render (S-38).
+fn reverse_work_dir(cache: &Path) -> std::path::PathBuf {
+    let stem = cache.file_stem().and_then(|s| s.to_str()).unwrap_or("x");
+    cache.with_file_name(format!("work-{}-{stem}", std::process::id()))
 }
 
 fn require_ffmpeg() -> Result<fcap_encode::ffmpeg::Ffmpeg, CaptureError> {
@@ -338,11 +347,7 @@ fn ensure_reversed_wire(src: &Path) -> Result<std::path::PathBuf, CaptureError> 
     }
     let ffmpeg = require_ffmpeg()?;
     let info = decode::probe_media(&ffmpeg, src).map_err(CaptureError::Backend)?;
-    let work = std::env::temp_dir().join(format!(
-        "fcap-reverse-work-{}-{}",
-        std::process::id(),
-        cache.file_stem().and_then(|s| s.to_str()).unwrap_or("x")
-    ));
+    let work = reverse_work_dir(&cache);
     decode::reverse_wire_file(&ffmpeg, src, &work, &cache, info.has_audio)
         .map_err(CaptureError::Backend)?;
     Ok(cache)
@@ -415,11 +420,7 @@ fn ensure_reversed_frec(src: &Path) -> Result<std::path::PathBuf, CaptureError> 
             "the reverse bridge encoder failed".into(),
         ));
     }
-    let work = std::env::temp_dir().join(format!(
-        "fcap-reverse-work-{}-{}",
-        std::process::id(),
-        cache.file_stem().and_then(|s| s.to_str()).unwrap_or("x")
-    ));
+    let work = reverse_work_dir(&cache);
     let result = decode::reverse_wire_file(&ffmpeg, &forward, &work, &cache, false)
         .map_err(CaptureError::Backend);
     let _ = std::fs::remove_file(&forward);
