@@ -55,7 +55,7 @@ works © Mike Weaver, covered by [`LICENSE`](LICENSE) — they are not third-par
 | [`directories`](https://crates.io/crates/directories) | OS config/data paths | MIT OR Apache-2.0 |
 | [`serde`](https://serde.rs) / [`serde_json`](https://crates.io/crates/serde_json) | scene/profile (de)serialization | MIT OR Apache-2.0 |
 | [`fluent`](https://crates.io/crates/fluent) / `fluent-bundle` | i18n catalogs (18 locales) | Apache-2.0 OR MIT |
-| [`ureq`](https://crates.io/crates/ureq) (+ `rustls`, `webpki-roots`) | the ffmpeg component's TLS download (the app's only fetch path) | MIT OR Apache-2.0 / ISC / MPL-2.0 (root store data) |
+| [`ureq`](https://crates.io/crates/ureq) (+ `rustls`, `webpki-roots`) | TLS for the ffmpeg component's download and the chat overlays (Kick and YouTube over HTTPS; Twitch's IRC over TLS, which uses `rustls` and `webpki-roots` directly) | `ureq`: MIT OR Apache-2.0; `rustls`: Apache-2.0 OR ISC OR MIT; `webpki-roots` (Mozilla's root certificate list, as data): [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/) |
 | [`sha2`](https://crates.io/crates/sha2) | SHA-256 verification of the fetched ffmpeg archive | MIT OR Apache-2.0 |
 | [`zip`](https://crates.io/crates/zip) *(Windows/macOS)* | unpack the fetched ffmpeg archive | MIT |
 | [`tar`](https://crates.io/crates/tar) + [`lzma-rs`](https://crates.io/crates/lzma-rs) *(Linux only)* | unpack the fetched ffmpeg tar.xz archive | MIT OR Apache-2.0 / MIT |

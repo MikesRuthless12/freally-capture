@@ -26,6 +26,15 @@ work, others' only under a licence that already allows GPL-3.0, everything discl
 | Codec patents (H.264, AAC, HEVC, AV1) | cleared | only through the downloaded ffmpeg or the user's hardware encoders, never implemented in Capture; disclosed in `EULA.md` § 3 |
 | The Freally and Freally Capture names and icons | kept back | the owner's brand: `TRADEMARKS.md` (GPL-3.0 § 7(e)) |
 
+## Corrections
+
+- **2026-12-02:** `THIRD-PARTY-NOTICES.md` gave `webpki-roots` (Mozilla's root certificate list, compiled in
+  through `ureq`) as MPL-2.0. Both versions in `Cargo.lock` (0.26.11 and 1.0.8) declare
+  **CDLA-Permissive-2.0**, the licence `deny.toml` already allows and the register above already clears. The
+  notice now names it, links its text, and says what the TLS crates are used for: the ffmpeg download, and since
+  this date the chat overlays too (Twitch's chat moved from plain IRC to TLS, Gemini's review S-37, using
+  `rustls` and `webpki-roots` directly; nothing new is built or shipped). Found while making that change.
+
 ## The history (every commit, every branch)
 
 - **Removed from every commit on 2026-12-01, the owner's yes:** `.claude/skills/dark-luxury-design/`, a design

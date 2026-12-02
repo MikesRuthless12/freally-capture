@@ -35,5 +35,9 @@ gilrs = { workspace = true }
 # over HTTPS (rustls, same stack as the ffmpeg fetch); Twitch reads
 # anonymous plaintext IRC over std TcpStream. Timestamps are local time.
 ureq = { workspace = true, features = ["json"] }
+# Twitch chat over TLS (Gemini's review, S-37): the same rustls build and
+# Mozilla roots ureq already uses (ring), so nothing new is built or shipped.
+rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+webpki-roots = "0.26"
 serde_json = { workspace = true }
 chrono = { workspace = true }

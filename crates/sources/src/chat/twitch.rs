@@ -1,17 +1,22 @@
 //! Anonymous Twitch chat over IRC — **no credentials, ever** (the hard
 //! rule): Twitch's chat servers accept the well-known `justinfan<digits>`
 //! guest nick read-only, exactly what a logged-out twitch.tv visitor gets.
-//! Plain TCP (the anonymous read-only feed is public data); reconnects
+//! Over TLS (:6697): the feed is public, but in plain text anyone on the
+//! path could write lines into an overlay shown on stream. Reconnects
 //! with backoff; PINGs answered; unknown lines skipped, never panicked on.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use super::{interruptible_sleep, ChatSink};
 
-const HOST: &str = "irc.chat.twitch.tv:6667";
+const HOST: &str = "irc.chat.twitch.tv";
+/// Twitch's TLS IRC port. Chat came over plain :6667, where anyone on the
+/// path could inject lines into an on-stream overlay (Gemini's review, S-37).
+const PORT: u16 = 6697;
 
 pub(crate) fn run(channel: &str, sink: &ChatSink, stop: &AtomicBool) {
     // A Twitch login is `[a-z0-9_]{1,25}` — pin the channel to that charset
@@ -39,23 +44,26 @@ pub(crate) fn run(channel: &str, sink: &ChatSink, stop: &AtomicBool) {
 fn session(channel: &str, sink: &ChatSink, stop: &AtomicBool) -> Result<(), String> {
     // A connect with a deadline: a plain connect could hang for minutes on
     // a dead route before the retry loop got its turn (S-37).
-    let addr = HOST
+    let addr = (HOST, PORT)
         .to_socket_addrs()
         .map_err(|err| format!("resolve {HOST} failed: {err}"))?
         .next()
         .ok_or_else(|| format!("{HOST} has no address"))?;
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(10))
+    let tcp = TcpStream::connect_timeout(&addr, Duration::from_secs(10))
         .map_err(|err| format!("connect {HOST} failed: {err}"))?;
-    stream
-        .set_write_timeout(Some(Duration::from_secs(10)))
+    tcp.set_write_timeout(Some(Duration::from_secs(10)))
         .map_err(|err| err.to_string())?;
-    stream
-        .set_read_timeout(Some(Duration::from_secs(2)))
+    tcp.set_read_timeout(Some(Duration::from_secs(2)))
         .map_err(|err| err.to_string())?;
-    // The anonymous guest nick — digits vary so parallel overlays never
-    // collide on one nick.
-    // Overlays in one app shared one nick (the process id alone); a counter
-    // now sets each session apart (S-37).
+    let server = rustls::pki_types::ServerName::try_from(HOST).map_err(|err| err.to_string())?;
+    let conn = rustls::ClientConnection::new(tls_config(), server)
+        .map_err(|err| format!("TLS setup failed: {err}"))?;
+    // One stream reads and writes: a TLS session cannot be split across a
+    // cloned socket, so the PONG goes out through it too.
+    let mut stream = rustls::StreamOwned::new(conn, tcp);
+    // The anonymous guest nick. The digits vary so parallel overlays never
+    // collide on one: overlays in one app shared one (the process id alone),
+    // and a counter now sets each session apart (S-37).
     static SESSIONS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = SESSIONS.fetch_add(1, Ordering::Relaxed);
     let nick = format!(
@@ -66,8 +74,7 @@ fn session(channel: &str, sink: &ChatSink, stop: &AtomicBool) -> Result<(), Stri
         .write_all(format!("NICK {nick}\r\nJOIN #{channel}\r\n").as_bytes())
         .map_err(|err| format!("IRC handshake failed: {err}"))?;
 
-    let mut writer = stream.try_clone().map_err(|err| err.to_string())?;
-    let mut reader = BufReader::new(stream);
+    let mut chunk = [0u8; 4096];
     // Read RAW BYTES into a persistent buffer: a read timeout mid-line must
     // keep the partial bytes (read_line into a fresh String would drop them
     // — and a timeout that split a multi-byte char would tear the session
@@ -78,9 +85,9 @@ fn session(channel: &str, sink: &ChatSink, stop: &AtomicBool) -> Result<(), Stri
         if stop.load(Ordering::Relaxed) {
             return Ok(());
         }
-        match reader.read_until(b'\n', &mut buffer) {
+        match stream.read(&mut chunk) {
             Ok(0) => return Err("the IRC server closed the connection".to_string()),
-            Ok(_) => {}
+            Ok(n) => buffer.extend_from_slice(&chunk[..n]),
             Err(err)
                 if err.kind() == std::io::ErrorKind::WouldBlock
                     || err.kind() == std::io::ErrorKind::TimedOut =>
@@ -92,7 +99,7 @@ fn session(channel: &str, sink: &ChatSink, stop: &AtomicBool) -> Result<(), Stri
         // Every complete `\n`-terminated line the buffer now holds.
         for line in take_lines(&mut buffer)? {
             if line.starts_with("PING") {
-                let _ = writer.write_all(b"PONG :tmi.twitch.tv\r\n");
+                let _ = stream.write_all(b"PONG :tmi.twitch.tv\r\n");
                 continue;
             }
             if let Some((user, text)) = parse_privmsg(&line) {
@@ -100,6 +107,25 @@ fn session(channel: &str, sink: &ChatSink, stop: &AtomicBool) -> Result<(), Stri
             }
         }
     }
+}
+
+/// The TLS client setup: the bundled Mozilla roots (the same webpki-roots
+/// ureq trusts for every download), ring's crypto. Made once.
+fn tls_config() -> Arc<rustls::ClientConfig> {
+    static CONFIG: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
+    Arc::clone(CONFIG.get_or_init(|| {
+        let roots = rustls::RootCertStore {
+            roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+        };
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        Arc::new(
+            rustls::ClientConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .expect("ring supports the default TLS versions")
+                .with_root_certificates(roots)
+                .with_no_client_auth(),
+        )
+    }))
 }
 
 /// Keep only a valid Twitch login's characters (`[a-z0-9_]`, ≤25) so the
@@ -152,6 +178,37 @@ mod tests {
 
     /// S-37 (Gemini, 2026-12-01): a server that never sent a line end
     /// grew the read buffer without limit.
+    /// S-37: the TLS client is set up with the bundled roots.
+    #[test]
+    fn the_tls_setup_has_its_roots() {
+        let config = tls_config();
+        assert!(Arc::ptr_eq(&config, &tls_config()), "made once");
+        assert!(!webpki_roots::TLS_SERVER_ROOTS.is_empty());
+    }
+
+    /// S-37: a real TLS handshake with Twitch's chat server, read up to its
+    /// welcome. Network, so ignored by default: run by hand with
+    /// `cargo test -p fcap-sources -- --ignored twitch_speaks_tls`. Sends a
+    /// guest nick only and joins no channel.
+    #[test]
+    #[ignore]
+    fn twitch_speaks_tls() {
+        let addr = (HOST, PORT).to_socket_addrs().unwrap().next().unwrap();
+        let tcp = TcpStream::connect_timeout(&addr, Duration::from_secs(10)).unwrap();
+        tcp.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let server = rustls::pki_types::ServerName::try_from(HOST).unwrap();
+        let conn = rustls::ClientConnection::new(tls_config(), server).unwrap();
+        let mut stream = rustls::StreamOwned::new(conn, tcp);
+        stream.write_all(b"NICK justinfan54321\r\n").unwrap();
+        let mut seen = Vec::new();
+        let mut chunk = [0u8; 4096];
+        while !String::from_utf8_lossy(&seen).contains(" 001 ") {
+            let n = stream.read(&mut chunk).expect("a reply over TLS");
+            assert!(n > 0, "closed: {}", String::from_utf8_lossy(&seen));
+            seen.extend_from_slice(&chunk[..n]);
+        }
+    }
+
     #[test]
     fn a_line_without_an_end_is_not_kept_forever() {
         let mut buffer = b"PING :a\r\n:x PRIVMSG #c :hi\r\npartial".to_vec();

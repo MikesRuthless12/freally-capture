@@ -1873,6 +1873,7 @@ dependencies = [
  "gilrs",
  "image",
  "nokhwa",
+ "rustls",
  "rustybuzz",
  "serde_json",
  "thiserror 2.0.18",
@@ -1880,6 +1881,7 @@ dependencies = [
  "tracing",
  "unicode-bidi",
  "ureq",
+ "webpki-roots 0.26.11",
 ]
 
 [[package]]
