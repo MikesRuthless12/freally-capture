@@ -182,14 +182,21 @@ fn start(app: AppHandle, settings: &WebPanelSettings) -> Result<PanelServer, Str
         std::thread::Builder::new()
             .name("fcap-panel".into())
             .spawn(move || {
+                let slots = ClientSlots::default();
                 while !shutdown.load(Ordering::Relaxed) {
                     match listener.accept() {
                         Ok((stream, _)) => {
+                            // Over the cap, the connection is closed unread.
+                            let Some(slot) = slots.take() else {
+                                drop(stream);
+                                continue;
+                            };
                             let app = app.clone();
                             let password = password.clone();
                             let _ = std::thread::Builder::new()
                                 .name("fcap-panel-client".into())
                                 .spawn(move || {
+                                    let _slot = slot;
                                     let _ = serve(stream, &app, &password);
                                 });
                         }
@@ -256,12 +263,38 @@ fn key_matches(query: &str, password: &str) -> bool {
         .find_map(|pair| pair.strip_prefix("k="))
         .map(percent_decode)
         .unwrap_or_default();
-    supplied.len() == password.len()
-        && supplied
-            .iter()
-            .zip(password.bytes())
-            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-            == 0
+    // By digest, the same compare as Freally Link's: a length check first
+    // told a prober the password's length (Gemini's review, S-32).
+    fcap_encode::link::secrets_equal(&supplied, password.as_bytes())
+}
+
+/// The most clients the panel serves at once. Each had a thread of its own,
+/// without limit, so a flood of connections from the LAN could exhaust the
+/// machine's threads (Gemini's review, S-32). A panel has a phone or two.
+const MAX_PANEL_CLIENTS: usize = 16;
+
+/// Client slots: a guard per served connection, given back when it drops.
+#[derive(Clone, Default)]
+struct ClientSlots(Arc<std::sync::atomic::AtomicUsize>);
+
+struct ClientSlot(Arc<std::sync::atomic::AtomicUsize>);
+
+impl ClientSlots {
+    /// A slot, or `None` when `MAX_PANEL_CLIENTS` are being served.
+    fn take(&self) -> Option<ClientSlot> {
+        self.0
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+                (n < MAX_PANEL_CLIENTS).then_some(n + 1)
+            })
+            .ok()
+            .map(|_| ClientSlot(Arc::clone(&self.0)))
+    }
+}
+
+impl Drop for ClientSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 /// `%HH` escapes turned back into their bytes; anything else as it is.
@@ -457,6 +490,26 @@ mod tests {
         assert!(key_matches("t=1&k=plain", "plain"));
         assert!(!key_matches("k=a%20b", "a%20b"));
         assert!(!key_matches("k=wrong", "plain"));
+    }
+
+    /// S-32: a password's length must not decide the answer early.
+    #[test]
+    fn keys_of_other_lengths_do_not_match() {
+        for query in ["k=plai", "k=plainer", "k=", "t=1"] {
+            assert!(!key_matches(query, "plain"), "{query}");
+        }
+    }
+
+    /// S-32: every connection had a thread of its own, without limit.
+    #[test]
+    fn the_panel_serves_a_bounded_number_of_clients() {
+        let slots = ClientSlots::default();
+        let held: Vec<ClientSlot> = (0..MAX_PANEL_CLIENTS)
+            .map(|_| slots.take().expect("a slot"))
+            .collect();
+        assert!(slots.take().is_none(), "full");
+        drop(held);
+        assert!(slots.take().is_some(), "given back when a client ends");
     }
 
     /// A reader that hands its bytes over in pieces, as TCP may.

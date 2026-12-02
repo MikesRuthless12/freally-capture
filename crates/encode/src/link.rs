@@ -250,17 +250,26 @@ pub fn decode_join(payload: &[u8]) -> Option<String> {
 /// Constant-time key comparison — a byte-by-byte `==` on a network-facing
 /// secret leaks its prefix through timing (the web panel's rule, same fix).
 pub fn key_matches(expected: &str, offered: &str) -> bool {
-    let (expected, offered) = (expected.as_bytes(), offered.as_bytes());
     // An empty key is no key: it matches nothing, not every empty offer
     // (Gemini's review, S-13).
-    if expected.is_empty() || expected.len() != offered.len() {
+    if expected.is_empty() {
         return false;
     }
-    let mut diff = 0u8;
-    for (a, b) in expected.iter().zip(offered) {
-        diff |= a ^ b;
-    }
-    diff == 0
+    secrets_equal(expected.as_bytes(), offered.as_bytes())
+}
+
+/// Whether two secrets are equal, in a time that tells nothing about either.
+///
+/// Their SHA-256 digests are compared, all 32 bytes every time. Comparing
+/// the bytes themselves returned early when the lengths differed, which
+/// told a prober the key's length (Gemini's review, S-32).
+pub fn secrets_equal(a: &[u8], b: &[u8]) -> bool {
+    use sha2::{Digest, Sha256};
+    let (a, b) = (Sha256::digest(a), Sha256::digest(b));
+    a.iter()
+        .zip(b.iter())
+        .fold(0u8, |diff, (x, y)| diff | (x ^ y))
+        == 0
 }
 
 /// Decode a hello payload (`None` = malformed).
@@ -622,6 +631,17 @@ mod tests {
         assert!(!key_matches("", "anything"));
         assert!(key_matches("studio-link-key", "studio-link-key"));
         assert!(!key_matches("studio-link-key", "studio-link-kez"));
+    }
+
+    /// S-32: keys of other lengths, longer, shorter and a prefix, are
+    /// compared like any other wrong key (by digest, not refused early).
+    #[test]
+    fn keys_of_other_lengths_do_not_match() {
+        for offered in ["studio", "studio-link-key-and-more", "studio-link-ke", ""] {
+            assert!(!key_matches("studio-link-key", offered), "{offered}");
+        }
+        assert!(secrets_equal(b"same", b"same"));
+        assert!(!secrets_equal(b"same", b"sam"));
     }
 
     #[test]
