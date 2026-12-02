@@ -1113,6 +1113,17 @@ pub fn drive<R: TauriRuntime>(app: &AppHandle<R>) {
     });
 }
 
+/// Run `steps` as one macro run (a rundown cue): in order, waits parked,
+/// variables set, beside any macro already running.
+pub fn run_steps<R: TauriRuntime>(app: &AppHandle<R>, label: &str, steps: Vec<MacroStep>) {
+    app.state::<AutomationState>().queue(Plan {
+        rule: label.to_owned(),
+        steps,
+        repeat: 1,
+    });
+    drive(app);
+}
+
 /// Run a macro by name (a hotkey, the UI's Run button, or the remote API).
 pub fn run_macro_by_name<R: TauriRuntime>(app: &AppHandle<R>, name: &str) {
     let settings = app

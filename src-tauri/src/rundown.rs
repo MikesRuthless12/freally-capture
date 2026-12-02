@@ -187,32 +187,28 @@ impl RundownState {
     }
 }
 
-/// Fire a step: cut to its scene (through the ordinary, undoable command) and
-/// run its actions (the automation allowlist).
-fn run_step<R: Runtime>(app: &AppHandle<R>, step: &RundownStep) {
+/// A cue as a macro's steps: its scene cut first, then its actions.
+fn cue_steps(step: &RundownStep) -> Vec<MacroStep> {
+    let mut steps = Vec::with_capacity(step.actions.len() + 1);
     if !step.scene.trim().is_empty() {
-        let scene = step.scene.clone();
-        let handle = app.clone();
-        std::thread::spawn(move || {
-            if let Err(err) = crate::remote_api::dispatch_any(
-                &handle,
-                "setProgramScene",
-                &serde_json::json!({ "scene": scene }),
-            ) {
-                eprintln!("rundown: could not switch to {scene}: {err}");
-            }
+        steps.push(MacroStep::Action {
+            command: "setProgramScene".to_owned(),
+            params: serde_json::json!({ "scene": step.scene }),
         });
     }
-    for action in &step.actions {
-        if let MacroStep::Action { command, params } = action {
-            let (command, params) = (command.clone(), params.clone());
-            let handle = app.clone();
-            std::thread::spawn(move || {
-                if let Err(err) = crate::remote_api::dispatch_any(&handle, &command, &params) {
-                    eprintln!("rundown: action {command} failed: {err}");
-                }
-            });
-        }
+    steps.extend(step.actions.iter().cloned());
+    steps
+}
+
+/// Fire a step: cut to its scene (through the ordinary, undoable command) and
+/// run its actions (the automation allowlist), all as one macro run, in the
+/// order written. The cut and each action ran on threads of their own, in no
+/// order, and a cue's Wait and SetVariable steps were dropped (Gemini's
+/// review, B-36).
+fn run_step<R: Runtime>(app: &AppHandle<R>, step: &RundownStep) {
+    let steps = cue_steps(step);
+    if !steps.is_empty() {
+        crate::automation::run_steps(app, &format!("rundown: {}", step.name), steps);
     }
 }
 
@@ -240,6 +236,39 @@ pub fn tick<R: Runtime>(app: &AppHandle<R>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// B-36 (Gemini, 2026-12-01): the scene cut and each action ran on
+    /// threads of their own, in no order (an action could land before its
+    /// scene), and a cue's Wait and SetVariable steps were dropped.
+    #[test]
+    fn a_cue_runs_its_scene_then_every_step_in_order() {
+        let step = RundownStep {
+            name: "Open".into(),
+            scene: "Intro".into(),
+            hold_secs: 0,
+            actions: vec![
+                MacroStep::SetVariable {
+                    name: "seg".into(),
+                    value: "1".into(),
+                },
+                MacroStep::Wait { ms: 500 },
+                MacroStep::Action {
+                    command: "startRecording".into(),
+                    params: serde_json::Value::Null,
+                },
+            ],
+        };
+        let steps = cue_steps(&step);
+        assert_eq!(steps.len(), 4, "{steps:?}");
+        assert!(
+            matches!(&steps[0], MacroStep::Action { command, .. } if command == "setProgramScene")
+        );
+        assert!(matches!(&steps[1], MacroStep::SetVariable { .. }));
+        assert!(matches!(&steps[2], MacroStep::Wait { ms: 500 }));
+        assert!(
+            matches!(&steps[3], MacroStep::Action { command, .. } if command == "startRecording")
+        );
+    }
 
     fn step(name: &str, hold: u32) -> RundownStep {
         RundownStep {
