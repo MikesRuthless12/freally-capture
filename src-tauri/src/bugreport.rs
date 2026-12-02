@@ -97,22 +97,57 @@ fn crash_dir() -> Option<PathBuf> {
 /// no personal identifiers. The report is always shown to the user before it
 /// can be sent, so over-redaction is safe and under-redaction is visible.
 pub fn scrub(text: &str) -> String {
-    let mut out = text.to_string();
-    if let Some(dirs) = directories::UserDirs::new() {
-        let home = dirs.home_dir().to_string_lossy().to_string();
-        if !home.is_empty() {
-            out = out.replace(&home, "<home>");
-            // Also the bare username, if it's not a trivially-short substring.
-            if let Some(name) = std::path::Path::new(&home)
-                .file_name()
-                .and_then(|n| n.to_str())
-            {
-                if name.len() >= 3 {
-                    out = out.replace(name, "<user>");
-                }
-            }
-        }
+    match directories::UserDirs::new() {
+        Some(dirs) => scrub_with(text, &dirs.home_dir().to_string_lossy()),
+        None => text.to_string(),
     }
+}
+
+/// [`scrub`] for the home folder `home`. Every spelling of it is redacted,
+/// in any ASCII case: as the OS gives it, with `{:?}`'s doubled backslashes
+/// and with forward slashes; then the bare account name, in any case. Only
+/// the exact spelling and case were (Gemini's review, S-44), and Windows
+/// paths turn up lowercased and with either slash.
+fn scrub_with(text: &str, home: &str) -> String {
+    if home.is_empty() {
+        return text.to_string();
+    }
+    let mut out = text.to_string();
+    // The doubled form first: it holds the plain one.
+    for spelling in [
+        home.replace('\\', "\\\\"),
+        home.to_string(),
+        home.replace('\\', "/"),
+    ] {
+        out = replace_ignoring_ascii_case(&out, &spelling, "<home>");
+    }
+    // Also the bare username, if it's not a trivially-short substring.
+    if let Some(name) = std::path::Path::new(home)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|name| name.len() >= 3)
+    {
+        out = replace_ignoring_ascii_case(&out, name, "<user>");
+    }
+    out
+}
+
+/// `text` with every `from` (ASCII case ignored) made `to`. ASCII lowering
+/// keeps every byte where it was, so an index into one is an index into the
+/// other.
+fn replace_ignoring_ascii_case(text: &str, from: &str, to: &str) -> String {
+    if from.is_empty() {
+        return text.to_string();
+    }
+    let (lower, from_lower) = (text.to_ascii_lowercase(), from.to_ascii_lowercase());
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(found) = lower[at..].find(&from_lower) {
+        out.push_str(&text[at..at + found]);
+        out.push_str(to);
+        at += found + from.len();
+    }
+    out.push_str(&text[at..]);
     out
 }
 
@@ -659,6 +694,24 @@ mod tests {
                 assert!(!scrubbed.contains(&home), "home path must be redacted");
             }
         }
+    }
+
+    /// S-44 (Gemini, 2026-12-01): only the home folder as the OS spells it,
+    /// in its exact case, was redacted, and the account name only in its
+    /// exact case: a lowercased path, forward slashes or `{:?}`'s doubled
+    /// backslashes kept the name.
+    #[test]
+    fn scrub_redacts_every_spelling_of_the_home_and_the_name() {
+        let home = r"C:\Users\Mike";
+        assert_eq!(
+            scrub_with(
+                r"at C:/USERS/MIKE/x, c:\users\mike\y and C:\\Users\\Mike\\z",
+                home
+            ),
+            r"at <home>/x, <home>\y and <home>\\z"
+        );
+        assert_eq!(scrub_with("signed in as MIKE", home), "signed in as <user>");
+        assert_eq!(scrub_with("no names here", home), "no names here");
     }
 
     #[test]
