@@ -38,6 +38,7 @@ mod win;
 pub mod gamecapture {
     pub use crate::win::inject::Consent;
 }
+mod chunk;
 /// Durable window identity + re-resolution, shared by the per-OS window paths.
 #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 mod window_match;

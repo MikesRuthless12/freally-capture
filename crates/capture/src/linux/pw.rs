@@ -6,6 +6,8 @@
 //! watches the stop flag and quits the main loop. All safe Rust — the
 //! `pipewire` crate owns the FFI.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,12 +15,14 @@ use std::time::{Duration, Instant};
 use pipew::properties::properties;
 use pipew::spa;
 use pipewire as pipew;
+use spa::buffer::ChunkFlags;
 use spa::param::format::{FormatProperties, MediaSubtype, MediaType};
 use spa::param::video::{VideoFormat, VideoInfoRaw};
 use spa::pod::{Pod, Value};
 use spa::utils::{Direction, Fraction, Rectangle, SpaTypes};
 
 use super::portal::PortalStream;
+use crate::chunk::cut_frame;
 use crate::{CaptureError, Frame, FrameSender, PixelFormat};
 
 #[derive(Default)]
@@ -60,9 +64,31 @@ fn run_inner(
     )
     .map_err(|err| CaptureError::Backend(format!("pipewire stream: {err}")))?;
 
+    // Why the stream ended on its own (the user stopped sharing, the source
+    // went away): the loop quits and the capture ends with this error. With
+    // no state listener the capture waited on a dead stream for good
+    // (Gemini's review, B-28).
+    let ended: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let process_sender = sender.clone();
     let _listener = stream
         .add_local_listener_with_user_data(StreamData::default())
+        .state_changed({
+            let weak_loop = main_loop.downgrade();
+            let ended = Rc::clone(&ended);
+            move |_, _, _, new| {
+                let why = match new {
+                    pipew::stream::StreamState::Error(message) => {
+                        format!("the screen share failed: {message}")
+                    }
+                    pipew::stream::StreamState::Unconnected => "the screen share ended".to_owned(),
+                    _ => return,
+                };
+                *ended.borrow_mut() = Some(why);
+                if let Some(main_loop) = weak_loop.upgrade() {
+                    main_loop.quit();
+                }
+            }
+        })
         .param_changed(|_, data, id, param| {
             let Some(param) = param else {
                 return;
@@ -90,25 +116,18 @@ fn run_inner(
             let Some(plane) = datas.first_mut() else {
                 return;
             };
-            let chunk_stride = plane.chunk().stride();
+            let chunk = plane.chunk();
+            // A frame the producer marked damaged is dropped, not shown (B-28).
+            if chunk.flags().contains(ChunkFlags::CORRUPTED) {
+                return;
+            }
+            let (offset, valid, chunk_stride) = (chunk.offset(), chunk.size(), chunk.stride());
             let Some(bytes) = plane.data() else {
                 return;
             };
 
             let size = data.format.size();
             let (width, height) = (size.width, size.height);
-            if width == 0 || height == 0 {
-                return;
-            }
-            let stride = if chunk_stride > 0 {
-                chunk_stride as u32
-            } else {
-                width * 4
-            };
-            let needed = stride as usize * height as usize;
-            if bytes.len() < needed || stride < width * 4 {
-                return;
-            }
 
             let (format, opaque_alpha) = match data.format.format() {
                 VideoFormat::BGRA => (PixelFormat::Bgra8, false),
@@ -118,13 +137,18 @@ fn run_inner(
                 _ => return, // never negotiated — see the EnumFormat pod below
             };
 
-            let mut out = bytes[..needed].to_vec();
-            if opaque_alpha {
-                // The 'x' byte is undefined — make the frame honestly opaque.
-                for px in out.chunks_exact_mut(4) {
-                    px[3] = 0xFF;
-                }
-            }
+            // The 'x' byte is undefined: such a frame is made honestly opaque.
+            let Some((stride, out)) = cut_frame(
+                bytes,
+                offset,
+                valid,
+                chunk_stride,
+                width,
+                height,
+                opaque_alpha,
+            ) else {
+                return;
+            };
             process_sender.send(Frame {
                 width,
                 height,
@@ -225,5 +249,11 @@ fn run_inner(
         .map_err(|err| CaptureError::Backend(format!("stop timer: {err}")))?;
 
     main_loop.run();
-    Ok(())
+    let why = ended.borrow_mut().take();
+    match why {
+        // Asked to stop: that is how a capture ends, not an error.
+        Some(_) if stop.load(Ordering::Relaxed) => Ok(()),
+        Some(why) => Err(CaptureError::Backend(why)),
+        None => Ok(()),
+    }
 }
