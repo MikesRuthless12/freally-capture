@@ -1208,11 +1208,8 @@ impl FfmpegSink {
         // survives into any string this sink hands back. The same reader
         // watches for tee slave-failure reports so the stream engine can
         // split a dead target out while the healthy ones keep publishing.
-        let mut secrets: Vec<Vec<u8>> = plan
-            .urls
-            .iter()
-            .map(|url| url.clone().into_bytes())
-            .collect();
+        let mut secrets: Vec<Vec<u8>> =
+            plan.urls.iter().flat_map(|url| secret_forms(url)).collect();
         if let Some(token) = plan.auth_bearer.as_deref().filter(|t| !t.is_empty()) {
             secrets.push(token.as_bytes().to_vec());
         }
@@ -1284,6 +1281,36 @@ impl FfmpegSink {
             split: false,
         })
     }
+}
+
+/// Every form a publish URL's secret can take in ffmpeg's stderr: the URL as
+/// configured, the URL with its default port written in (`:1935` for rtmp,
+/// `:443` for rtmps), and the stream key alone, its last path segment, when
+/// it is long enough to be a key rather than a word like `live` (Gemini's
+/// review, S-15: only the URL as configured was scrubbed).
+fn secret_forms(url: &str) -> Vec<Vec<u8>> {
+    let mut forms = vec![url.as_bytes().to_vec()];
+    let default_port = if url.starts_with("rtmps://") {
+        Some(("rtmps://", ":443"))
+    } else if url.starts_with("rtmp://") {
+        Some(("rtmp://", ":1935"))
+    } else {
+        None
+    };
+    if let Some((scheme, port)) = default_port {
+        let rest = &url[scheme.len()..];
+        if let Some(slash) = rest.find('/') {
+            let host = &rest[..slash];
+            if !host.contains(':') {
+                forms.push(format!("{scheme}{host}{port}{}", &rest[slash..]).into_bytes());
+            }
+        }
+    }
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    if let Some(key) = path.rsplit('/').next().filter(|k| k.len() >= 8) {
+        forms.push(key.as_bytes().to_vec());
+    }
+    forms
 }
 
 /// Replace every occurrence of `secret` in `haystack` with `[redacted]` — the
@@ -1635,6 +1662,24 @@ mod tests {
         assert!(!text.contains("secretkey"), "key leaked: {text}");
         assert!(text.contains("[redacted]"));
         assert!(text.contains("Error opening output"), "the rest survives");
+    }
+
+    /// S-15 (Gemini, 2026-12-01): ffmpeg can log the stream key alone, or the
+    /// URL with its default port written in; each form is scrubbed, not only
+    /// the URL as configured. A short last segment (`live`) is not a key.
+    #[test]
+    fn every_form_of_a_publish_url_is_a_secret() {
+        let forms = secret_forms("rtmp://live.example/app/live_abc123_secretkey");
+        let line = b"playpath live_abc123_secretkey; rtmp://live.example:1935/app/live_abc123_secretkey failed";
+        let mut scrubbed = line.to_vec();
+        for form in &forms {
+            scrubbed = scrub_secret(&scrubbed, form);
+        }
+        let text = String::from_utf8_lossy(&scrubbed);
+        assert!(!text.contains("secretkey"), "key leaked: {text}");
+        assert!(secret_forms("rtmps://host.example/live")
+            .iter()
+            .all(|f| f != b"live"));
     }
 
     #[test]
