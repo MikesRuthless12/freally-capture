@@ -95,7 +95,12 @@ export function parseInviteInput(input: string): string | null {
   // here. The deep link (`freally://join?token=…`) keeps the query form.
   const match = trimmed.match(/[?&#]token=([^&\s]+)/);
   if (match) {
-    return decodeURIComponent(match[1]);
+    // A malformed escape (`%ZZ`) threw a URIError (Gemini's review, B-42).
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return null;
+    }
   }
   // A bare token is base64url only.
   return /^[A-Za-z0-9_-]+$/.test(trimmed) && trimmed.length >= 8 ? trimmed : null;

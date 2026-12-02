@@ -559,6 +559,32 @@ describe("the guest's join page", () => {
     assert.equal(parseToken(''), null);
   });
 
+  it('reads no token from a malformed escape, instead of stopping the page', () => {
+    // B-42 (Gemini, 2026-12-01): decodeURIComponent threw on `%ZZ` before any
+    // listener was attached, and the page was dead.
+    assert.equal(parseToken('#token=%ZZ'), null);
+  });
+
+  it('keeps a session-ending message on screen', () => {
+    // B-42: after Leave, a removal, a ban, the host ending it or giving up on
+    // reconnecting, describeInvite() overwrote the message with "You're
+    // invited". settleInvite() only re-enables Join while the invite is good.
+    for (const key of ['join.status.left', 'join.status.ended', 'join.status.noReconnect']) {
+      const at = JOIN_SCRIPT.indexOf(`"${key}"`);
+      const next = /(settleInvite|describeInvite)\(\)/.exec(JOIN_SCRIPT.slice(at, at + 400));
+      assert.ok(at >= 0, key);
+      assert.equal(next?.[1], 'settleInvite', key);
+    }
+  });
+
+  it('clears the cue and the green-room banner when a session ends', () => {
+    // B-42: teardown() left the cue countdown running and both banners up.
+    const teardown = /function teardown\(\) \{[\s\S]*?\n {6}\}/.exec(JOIN_SCRIPT)?.[0] ?? '';
+    for (const piece of ['clearInterval(cueTimer)', '$("cueBanner").hidden = true', '$("greenBanner").hidden = true']) {
+      assert.ok(teardown.includes(piece), piece);
+    }
+  });
+
   it("still speaks the app's protocol and offers the app link", () => {
     for (const piece of [
       't === "host"',

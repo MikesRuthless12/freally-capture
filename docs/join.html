@@ -177,8 +177,14 @@
       // a fragment, and every scanned QR said "No invite in this link".
       function parseToken(input) {
         const match = (input || "").match(/[?&#]token=([^&\s]+)/);
-        if (match) return decodeURIComponent(match[1]);
-        return null;
+        if (!match) return null;
+        // A malformed escape (`%ZZ`) threw here, before any listener was
+        // attached, and the page was dead (Gemini's review, B-42).
+        try {
+          return decodeURIComponent(match[1]);
+        } catch {
+          return null;
+        }
       }
 
       function resolveInvite(token, now) {
@@ -257,6 +263,16 @@
         }
       }
 
+      // After a session ends, its message stays on screen ("You left", "The
+      // host ended the session"): Join is offered again while the invite is
+      // good, and only an invite that is no longer good says so instead.
+      // describeInvite() here overwrote every such message with "You're
+      // invited" (Gemini's review, B-42).
+      function settleInvite() {
+        if (inviteNow().ok) joinBtn.disabled = false;
+        else describeInvite();
+      }
+
       function renderMute() {
         if (hostGate) {
           muteBtn.textContent = T("join.button.mutedByHost", "Muted by the host");
@@ -292,6 +308,12 @@
           // Best-effort teardown.
         }
         live = null;
+        // The session's cue and green-room banner go with it (Gemini's
+        // review, B-42: the countdown ran on and both stayed up).
+        if (cueTimer) window.clearInterval(cueTimer);
+        cueTimer = null;
+        $("cueBanner").hidden = true;
+        $("greenBanner").hidden = true;
         $("videos").style.display = "none";
         $("hostShareWrap").hidden = true;
         muteBtn.hidden = true;
@@ -321,7 +343,7 @@
               "Couldn't reconnect — reload this page while your invite is still valid to rejoin.",
             ),
           );
-          describeInvite();
+          settleInvite();
           return;
         }
         const delaySec = Math.min(Math.pow(2, attempt), 30);
@@ -458,7 +480,7 @@
                     ? T("join.status.banned", "The host removed you from this session.")
                     : T("join.status.ended", "The host ended the session."),
               );
-              describeInvite();
+              settleInvite();
               return;
             }
             teardown();
@@ -577,7 +599,7 @@
         cancelRejoin();
         teardown();
         say(() => T("join.status.left", "You left the session."));
-        describeInvite();
+        settleInvite();
       });
 
       // A change of language repaints everything this script wrote.

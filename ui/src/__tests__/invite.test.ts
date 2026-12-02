@@ -76,6 +76,8 @@ describe("parseInviteInput", () => {
     const token = mintInvite(PEER, 30, NOW);
     expect(parseInviteInput(`  ${token}  `)).toBe(token);
     expect(parseInviteInput("hi")).toBeNull();
+    // B-42 (Gemini, 2026-12-01): a malformed escape threw a URIError.
+    expect(parseInviteInput("https://freally.example/join#token=%ZZ")).toBeNull();
     expect(parseInviteInput("")).toBeNull();
   });
 });
