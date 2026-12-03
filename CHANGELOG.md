@@ -1,5 +1,7 @@
 # Changelog
 
+Every bug fix, with what broke, why and how it was fixed: [`docs/bug-fixes.md`](docs/bug-fixes.md).
+
 All notable changes to Freally Capture will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
