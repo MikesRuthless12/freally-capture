@@ -8,9 +8,31 @@ Gathered from the history by Freally Bugs' `fixes/harvest.py` (the owner, 2026-1
 cause and everything as a part of my changelogs"*). It is run again after each fix;
 a fix's commit says what broke, why, and how it was fixed.
 
-75 fixes, the newest on 2026-12-02.
+76 fixes, the newest on 2026-12-03.
 
 ## 2026-12
+
+### Report a bug: issues go where anyone can file them, and a picture of the window waits on the clipboard (the owner, 2026-12-03)
+
+`d50d5d4`, 2026-12-03
+
+The owner, 2026-12-03: reports with no server, the GitHub issue and the email
+the same, "the same image on both"; picture copied automatically when the person
+presses Report.
+
+- Capture's repository is private, so its pre-filled GitHub issue was a 404 for
+  everyone but its owner. Reports go to the public freally-bugs inbox until it
+  goes public (bugreport::ISSUES; About's issues link too). The title still
+  leads with the app's name.
+- bug_report_picture: on Help > Report a bug the app puts a picture of its own
+  window on the clipboard (freally-window-picture, Freally Bugs window-picture-v1)
+  before the dialog shows, and the dialog says it is waiting to be pasted. Opened
+  by itself for a crash at start-up, it takes none. Windows only; elsewhere the
+  dialog says nothing of a picture. deny.toml allows the Freally Bugs git source.
+- bugreport-picture-ready in all 18 locales; the e2e mock answers the command.
+- docs/legal-review.md: the feature's row.
+
+(the rest: `git show d50d5d4`)
 
 ### Join page: the app link offered only for a good invite (Gemini's review, S-45)
 
