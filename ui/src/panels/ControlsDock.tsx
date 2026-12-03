@@ -100,6 +100,9 @@ export function ControlsDock({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<ControlsDialogKind | null>(null);
+  // Report a bug opened by the person (the menu) takes a picture of the window;
+  // opened by itself for a crash, it takes none (the owner, 2026-12-03).
+  const [bugPicture, setBugPicture] = useState(false);
 
   const [openedFrec, setOpenedFrec] = useState<string | null>(null);
   const [vcam, setVcam] = useState<VirtualCameraStatus | null>(null);
@@ -123,7 +126,10 @@ export function ControlsDock({
 
   useEffect(() => {
     if (!menuOpenRef) return;
-    menuOpenRef.current = setDialog;
+    menuOpenRef.current = (kind) => {
+      setBugPicture(kind === "bug");
+      setDialog(kind);
+    };
     return () => {
       menuOpenRef.current = null;
     };
@@ -144,6 +150,7 @@ export function ControlsDock({
       .then(async (ctx) => {
         if (!alive) return;
         if (ctx.pendingCrash) {
+          setBugPicture(false);
           setDialog("bug");
           return;
         }
@@ -476,7 +483,7 @@ export function ControlsDock({
       )}
       {dialog === "teleprompter" && <TeleprompterDialog onClose={() => setDialog(null)} />}
       {dialog === "quickActions" && <QuickActionsDialog onClose={() => setDialog(null)} />}
-      {dialog === "bug" && <BugReportDialog onClose={() => setDialog(null)} />}
+      {dialog === "bug" && <BugReportDialog picture={bugPicture} onClose={() => setDialog(null)} />}
       {dialog === "updates" && <UpdatesDialog onClose={() => setDialog(null)} />}
       {dialog === "whatsnew" && <WhatsNewDialog onClose={() => setDialog(null)} />}
       {dialog === "settings" && settings && (

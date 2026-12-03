@@ -1049,6 +1049,7 @@ pickershell-close = 닫기
 # --- BugReport.tsx ---
 bugreport-title = 버그 신고
 bugreport-intro = 신고는 익명이며 선택형입니다 — 자동으로 전송되는 것은 없습니다. 아래의 정확한 내용을 검토한 다음 미리 채워진 GitHub 이슈나 이메일 앱으로 제출합니다. 개인 데이터는 없습니다 (홈 경로와 사용자 이름은 가려집니다). 계정도, 서버도 없습니다.
+bugreport-picture-ready = 이 창의 사진이 클립보드에 있습니다. 이슈나 이메일이 열리면 본문에서 Ctrl+V(Mac에서는 Cmd+V)를 눌러 넣으세요.
 bugreport-crash-notice = Freally Capture가 이전 실행에서 예기치 않게 종료되었습니다 — 익명 크래시 세부 정보가 아래에 포함되어 있습니다. 신고하면 빠르게 고치는 데 도움이 됩니다.
 bugreport-description-label = 문제가 발생했을 때 무엇을 하고 있었나요? (선택 사항)
 bugreport-description-placeholder = 예: 두 번째 웹캠을 추가했을 때 미리 보기가 멈췄습니다

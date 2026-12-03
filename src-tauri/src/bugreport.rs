@@ -55,7 +55,11 @@ use serde::Serialize;
 /// the shared inbox is instantly attributable to the right Havoc app.
 const APP_NAME: &str = "Freally Capture";
 /// The project's issue tracker (a pre-filled URL the user submits — no token).
-const GITHUB_NEW_ISSUE: &str = "https://github.com/MikesRuthless12/freally-capture/issues/new";
+/// ⛔ The fleet's public inbox while this app's repository is private (the owner,
+/// 2026-12-03): nobody else can file an issue in a private repository. The day it
+/// goes public, this becomes its own `…/issues/new` again.
+pub const ISSUES: &str = "https://github.com/MikesRuthless12/freally-bugs/issues";
+const GITHUB_NEW_ISSUE: &str = "https://github.com/MikesRuthless12/freally-bugs/issues/new";
 /// Where an emailed report goes (the user's own mail client sends it).
 const REPORT_EMAIL: &str = "freallyproducts@gmail.com";
 /// Gmail's web compose window. Plain https — no API key, no token, and nothing
@@ -647,6 +651,27 @@ pub fn bug_report_submit(
     open_url(&url)
 }
 
+/// ⛔ **A picture of this app's own window on the clipboard** (the owner,
+/// 2026-12-03: the same image in the issue and the email). Taken when the person
+/// opens Report a bug, before the dialog shows; `true` when it is there, and the
+/// dialog then says to paste it. Never the screen, never another program's window,
+/// and never unasked (a dialog opened for a crash at start-up takes none).
+/// Windows only: elsewhere `false`, and the clipboard is untouched.
+#[tauri::command]
+pub fn bug_report_picture(window: tauri::WebviewWindow) -> bool {
+    #[cfg(windows)]
+    {
+        window
+            .hwnd()
+            .is_ok_and(|hwnd| freally_window_picture::copy_window(hwnd.0 as isize))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        false
+    }
+}
+
 /// Dismiss + delete the pending crash report(s).
 #[tauri::command]
 pub fn bug_report_clear_crash() {
@@ -682,6 +707,24 @@ pub fn arm_test_crash(args: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// ⛔ The owner, 2026-12-03: this app's repository is private, so nobody but its
+    /// owner can file an issue there (a 404 for everyone else). A report goes to the
+    /// fleet's public inbox, `freally-bugs`, until the repository goes public; the
+    /// app's name leads the title, so the inbox tells the apps apart.
+    #[test]
+    fn a_report_goes_to_an_inbox_anyone_can_file_in() {
+        let gh = github_url("t", "b");
+        assert!(
+            gh.starts_with("https://github.com/MikesRuthless12/freally-bugs/issues/new?"),
+            "{gh}"
+        );
+        assert_eq!(
+            crate::buildinfo::build_info().issues,
+            "https://github.com/MikesRuthless12/freally-bugs/issues",
+            "About's issues link"
+        );
+    }
 
     #[test]
     fn scrub_redacts_home_and_username() {

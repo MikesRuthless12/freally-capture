@@ -1071,6 +1071,7 @@ pickershell-close = 閉じる
 # --- BugReport.tsx ---
 bugreport-title = バグを報告
 bugreport-intro = レポートは匿名でオプトインです — 自動送信は一切ありません。下の正確なテキストを確認してから、事前入力済みのGitHub issueまたはメールアプリで送信します。個人データはありません（ホームパスとユーザー名は伏せられます）。アカウント不要、サーバー不要。
+bugreport-picture-ready = このウィンドウの画像がクリップボードにあります。Issue またはメールを開いたら、本文で Ctrl+V（Mac では Cmd+V）を押して追加してください。
 bugreport-crash-notice = Freally Capture が前回の実行で予期せず終了しました — 匿名のクラッシュ詳細を下に含めています。報告すると素早い修正に役立ちます。
 bugreport-description-label = 発生時に何をしていましたか？（任意）
 bugreport-description-placeholder = 例: 2台目のウェブカメラを追加したらプレビューが固まった

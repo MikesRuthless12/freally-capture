@@ -1049,6 +1049,7 @@ pickershell-close = Cerrar
 # --- BugReport.tsx ---
 bugreport-title = Informar de un error
 bugreport-intro = Los informes son anónimos y voluntarios — nada se envía automáticamente. Revisarás el texto exacto de abajo y luego lo enviarás mediante una incidencia de GitHub prerrellenada o tu app de correo. Sin datos personales (tu ruta de inicio y tu nombre de usuario se ocultan); sin cuenta, sin servidor.
+bugreport-picture-ready = Una imagen de esta ventana está en tu portapapeles. Cuando el issue o el correo esté abierto, pulsa Ctrl+V (Cmd+V en un Mac) en su texto para añadirla.
 bugreport-crash-notice = Freally Capture se cerró inesperadamente en una ejecución anterior — los detalles anónimos del fallo se incluyen abajo. Informar de ellos ayuda a corregirlo rápido.
 bugreport-description-label = ¿Qué estabas haciendo cuando ocurrió? (opcional)
 bugreport-description-placeholder = p. ej. la vista previa se congeló al añadir una segunda webcam

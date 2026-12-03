@@ -1292,6 +1292,7 @@ pickershell-close = Close
 # --- BugReport.tsx ---
 bugreport-title = Report a bug
 bugreport-intro = Reports are anonymous and opt-in — nothing is sent automatically. You'll review the exact text below, then submit it via a pre-filled GitHub issue or your email app. No personal data (your home path and username are redacted); no account, no server.
+bugreport-picture-ready = A picture of this window is on your clipboard. Once the issue or the email is open, press Ctrl+V (Cmd+V on a Mac) in its text to add it.
 bugreport-crash-notice = Freally Capture closed unexpectedly on a previous run — the anonymous crash details are included below. Reporting them helps fix it fast.
 bugreport-description-label = What were you doing when it happened? (optional)
 bugreport-description-placeholder = e.g. the preview froze when I added a second webcam

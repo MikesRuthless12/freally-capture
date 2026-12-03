@@ -291,6 +291,7 @@ fn main() {
             buildinfo::release_notes,
             bugreport::bug_report_context,
             bugreport::bug_report_submit,
+            bugreport::bug_report_picture,
             bugreport::bug_report_clear_crash,
             bugreport::open_external,
             diagnostics::diagnostics_preview,

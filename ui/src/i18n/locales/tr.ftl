@@ -1071,6 +1071,7 @@ pickershell-close = Kapat
 # --- BugReport.tsx ---
 bugreport-title = Hata bildir
 bugreport-intro = Raporlar anonimdir ve isteğe bağlıdır — hiçbir şey otomatik gönderilmez. Aşağıdaki tam metni gözden geçirir, sonra önceden doldurulmuş bir GitHub sorunu veya e-posta uygulamanız aracılığıyla gönderirsiniz. Kişisel veri yok (ev yolunuz ve kullanıcı adınız gizlenir); hesap yok, sunucu yok.
+bugreport-picture-ready = Bu pencerenin bir görüntüsü panonuzda. Sorun ya da e-posta açılınca metninde Ctrl+V'ye (Mac'te Cmd+V) basarak ekleyin.
 bugreport-crash-notice = Freally Capture önceki bir çalıştırmada beklenmedik şekilde kapandı — anonim çökme ayrıntıları aşağıda yer alır. Bunları bildirmek hızlı düzeltmeye yardımcı olur.
 bugreport-description-label = Bu olduğunda ne yapıyordunuz? (isteğe bağlı)
 bugreport-description-placeholder = örn. ikinci bir web kamerası eklediğimde önizleme dondu

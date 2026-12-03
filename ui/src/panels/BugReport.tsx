@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   bugReportClearCrash,
   bugReportContext,
+  bugReportPicture,
   bugReportSubmit,
   diagnosticsExport,
   diagnosticsPreview,
@@ -18,9 +19,22 @@ import { useT } from "../i18n/t";
  * GitHub issue or their email client. The subject is `[Freally Capture] <what
  * went wrong>` so a report is instantly attributable. No server, no shipped
  * credentials — the user still clicks send.
+ *
+ * ⛔ `picture` (the owner, 2026-12-03): opened by the person, the app first puts a
+ * picture of its own window on the clipboard (the dialog shows only once it is
+ * taken, so it is not in it) and says it is waiting to be pasted. Opened by itself
+ * for a crash at start-up, it takes none: the clipboard is never replaced unasked.
  */
-export function BugReportDialog({ onClose }: { onClose: () => void }) {
+export function BugReportDialog({
+  onClose,
+  picture = false,
+}: {
+  onClose: () => void;
+  picture?: boolean;
+}) {
   const t = useT();
+  // null while the picture is being taken: the dialog is not drawn until then
+  const [pictured, setPictured] = useState<boolean | null>(picture ? null : false);
   const [ctx, setCtx] = useState<BugReportContext | null>(null);
   const [description, setDescription] = useState("");
   const [includeCrash, setIncludeCrash] = useState(true);
@@ -37,6 +51,17 @@ export function BugReportDialog({ onClose }: { onClose: () => void }) {
   };
 
   useEffect(load, []);
+
+  useEffect(() => {
+    if (!picture) return;
+    let alive = true;
+    bugReportPicture()
+      .catch(() => false)
+      .then((ok) => alive && setPictured(ok));
+    return () => {
+      alive = false;
+    };
+  }, [picture]);
 
   // Mirrors `compose_body(.., BodyStyle::Plain)` in `bugreport.rs`. The GitHub
   // target sends the same content as Markdown (`###` headings, fenced
@@ -80,10 +105,18 @@ export function BugReportDialog({ onClose }: { onClose: () => void }) {
       .catch((err) => setError(String(err)));
   };
 
+  if (pictured === null) return null;
+
   return (
     <PickerShell title={t("bugreport-title")} onClose={onClose} wide>
       <div className="flex flex-col gap-3 text-xs text-havoc-text">
         <p className="m-0 text-[11px] leading-snug text-havoc-muted">{t("bugreport-intro")}</p>
+
+        {pictured && (
+          <p className="m-0 text-[11px] leading-snug text-havoc-text">
+            {t("bugreport-picture-ready")}
+          </p>
+        )}
 
         {ctx?.pendingCrash && (
           <div className="rounded-lg border border-amber-400/40 bg-amber-400/[0.07] px-2.5 py-2">

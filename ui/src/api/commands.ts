@@ -1806,6 +1806,12 @@ export function bugReportContext(): Promise<BugReportContext> {
   return invoke<BugReportContext>("bug_report_context");
 }
 
+/** A picture of this window on the clipboard, for the report (the owner,
+ * 2026-12-03); `true` when it is there. Windows only. */
+export function bugReportPicture(): Promise<boolean> {
+  return invoke<boolean>("bug_report_picture");
+}
+
 /** Open a pre-filled GitHub issue ("github"), Gmail web compose ("gmail"), or
  * the OS mail client ("email") with the anonymous report — the user still
  * clicks send. Nothing auto-sends. */

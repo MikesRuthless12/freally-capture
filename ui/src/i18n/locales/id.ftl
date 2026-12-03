@@ -1071,6 +1071,7 @@ pickershell-close = Tutup
 # --- BugReport.tsx ---
 bugreport-title = Laporkan bug
 bugreport-intro = Laporan bersifat anonim dan opt-in — tidak ada yang dikirim otomatis. Anda akan meninjau teks persis di bawah, lalu mengirimkannya lewat isu GitHub yang sudah terisi atau aplikasi email Anda. Tanpa data pribadi (path home dan nama pengguna Anda disamarkan); tanpa akun, tanpa server.
+bugreport-picture-ready = Gambar jendela ini ada di papan klip Anda. Setelah issue atau email terbuka, tekan Ctrl+V (Cmd+V di Mac) di teksnya untuk menambahkannya.
 bugreport-crash-notice = Freally Capture tertutup tak terduga pada jalannya sebelumnya — detail crash anonim disertakan di bawah. Melaporkannya membantu memperbaikinya cepat.
 bugreport-description-label = Apa yang sedang Anda lakukan saat itu terjadi? (opsional)
 bugreport-description-placeholder = mis. pratinjau membeku saat saya menambah webcam kedua

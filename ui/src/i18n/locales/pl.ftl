@@ -1049,6 +1049,7 @@ pickershell-close = Zamknij
 # --- BugReport.tsx ---
 bugreport-title = Zgłoś błąd
 bugreport-intro = Zgłoszenia są anonimowe i dobrowolne — nic nie jest wysyłane automatycznie. Sprawdzisz dokładny tekst poniżej, a następnie prześlesz go przez wstępnie wypełnione zgłoszenie na GitHubie lub swoją aplikację e-mail. Żadnych danych osobowych (Twoja ścieżka domowa i nazwa użytkownika są ukryte); żadnego konta, żadnego serwera.
+bugreport-picture-ready = Obraz tego okna jest w schowku. Gdy zgłoszenie lub e-mail będzie otwarte, naciśnij w jego treści Ctrl+V (na Macu Cmd+V), aby go dodać.
 bugreport-crash-notice = Freally Capture nieoczekiwanie zamknął się podczas poprzedniego uruchomienia — anonimowe szczegóły awarii znajdują się poniżej. Ich zgłoszenie pomaga szybko to naprawić.
 bugreport-description-label = Co robiłeś, gdy to się stało? (opcjonalnie)
 bugreport-description-placeholder = np. podgląd zamarł, gdy dodałem drugą kamerę

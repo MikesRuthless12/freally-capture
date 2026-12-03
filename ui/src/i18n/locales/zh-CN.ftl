@@ -1054,6 +1054,7 @@ pickershell-close = 关闭
 # --- BugReport.tsx ---
 bugreport-title = 报告错误
 bugreport-intro = 报告是匿名且自愿的 — 不会自动发送任何内容。你会先审阅下方的确切文本，然后通过预填的 GitHub issue 或你的邮件应用提交。不含个人数据（你的主目录路径和用户名已隐去）；无需账户，无需服务器。
+bugreport-picture-ready = 此窗口的图片已在你的剪贴板中。打开议题或邮件后，在正文中按 Ctrl+V（Mac 上按 Cmd+V）即可添加。
 bugreport-crash-notice = Freally Capture 在上一次运行中意外关闭 — 下方包含匿名的崩溃详情。报告它们有助于快速修复。
 bugreport-description-label = 发生时你在做什么？（可选）
 bugreport-description-placeholder = 例如：添加第二个摄像头时预览卡住了

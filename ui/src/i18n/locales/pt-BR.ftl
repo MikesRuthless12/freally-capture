@@ -1042,6 +1042,7 @@ pickershell-close = Fechar
 # --- BugReport.tsx ---
 bugreport-title = Relatar um bug
 bugreport-intro = Os relatórios são anônimos e opcionais — nada é enviado automaticamente. Você revisará o texto exato abaixo e depois o enviará por uma issue do GitHub pré-preenchida ou pelo seu app de e-mail. Sem dados pessoais (seu caminho de usuário e nome de usuário são ocultados); sem conta, sem servidor.
+bugreport-picture-ready = Uma imagem desta janela está na sua área de transferência. Depois de abrir a issue ou o e-mail, pressione Ctrl+V (Cmd+V no Mac) no texto para adicioná-la.
 bugreport-crash-notice = O Freally Capture fechou inesperadamente em uma execução anterior — os detalhes anônimos da falha estão incluídos abaixo. Relatá-los ajuda a corrigir rápido.
 bugreport-description-label = O que você estava fazendo quando aconteceu? (opcional)
 bugreport-description-placeholder = ex.: a prévia travou quando adicionei uma segunda webcam

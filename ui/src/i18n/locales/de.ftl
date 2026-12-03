@@ -1049,6 +1049,7 @@ pickershell-close = Schließen
 # --- BugReport.tsx ---
 bugreport-title = Fehler melden
 bugreport-intro = Meldungen sind anonym und opt-in — nichts wird automatisch gesendet. Du prüfst den genauen Text unten und sendest ihn dann über ein vorausgefülltes GitHub-Issue oder deine E-Mail-App. Keine persönlichen Daten (dein Home-Pfad und Benutzername werden geschwärzt); kein Konto, kein Server.
+bugreport-picture-ready = Ein Bild dieses Fensters liegt in deiner Zwischenablage. Sobald das Issue oder die E-Mail offen ist, drücke im Text Strg+V (auf einem Mac Cmd+V), um es einzufügen.
 bugreport-crash-notice = Freally Capture wurde bei einem früheren Lauf unerwartet geschlossen — die anonymen Absturzdetails sind unten enthalten. Sie zu melden hilft, es schnell zu beheben.
 bugreport-description-label = Was hast du getan, als es passierte? (optional)
 bugreport-description-placeholder = z. B. die Vorschau fror ein, als ich eine zweite Webcam hinzufügte

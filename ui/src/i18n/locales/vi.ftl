@@ -1049,6 +1049,7 @@ pickershell-close = Đóng
 # --- BugReport.tsx ---
 bugreport-title = Báo lỗi
 bugreport-intro = Báo cáo là ẩn danh và tự nguyện — không gì được gửi tự động. Bạn sẽ xem lại chính xác nội dung bên dưới, rồi gửi qua một issue GitHub điền sẵn hoặc ứng dụng email của bạn. Không có dữ liệu cá nhân (đường dẫn nhà và tên người dùng được ẩn); không tài khoản, không máy chủ.
+bugreport-picture-ready = Ảnh của cửa sổ này đang ở trong bộ nhớ tạm của bạn. Khi issue hoặc email đã mở, nhấn Ctrl+V (Cmd+V trên Mac) trong nội dung để thêm vào.
 bugreport-crash-notice = Freally Capture đã đóng bất ngờ ở lần chạy trước — chi tiết sự cố ẩn danh được đính kèm bên dưới. Báo cáo chúng giúp sửa nhanh.
 bugreport-description-label = Bạn đang làm gì khi nó xảy ra? (tùy chọn)
 bugreport-description-placeholder = ví dụ bản xem trước bị đơ khi tôi thêm webcam thứ hai

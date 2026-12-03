@@ -1071,6 +1071,7 @@ pickershell-close = Fermer
 # --- BugReport.tsx ---
 bugreport-title = Signaler un bug
 bugreport-intro = Les rapports sont anonymes et sur adhésion — rien n'est envoyé automatiquement. Vous relirez le texte exact ci-dessous, puis vous le soumettrez via un ticket GitHub pré-rempli ou votre application de messagerie. Aucune donnée personnelle (votre chemin personnel et votre nom d'utilisateur sont masqués) ; aucun compte, aucun serveur.
+bugreport-picture-ready = Une image de cette fenêtre est dans votre presse-papiers. Une fois l'issue ou l'e-mail ouvert, appuyez sur Ctrl+V (Cmd+V sur un Mac) dans son texte pour l'ajouter.
 bugreport-crash-notice = Freally Capture s'est fermé inopinément lors d'une exécution précédente — les détails anonymes du plantage sont inclus ci-dessous. Les signaler aide à corriger rapidement.
 bugreport-description-label = Que faisiez-vous quand c'est arrivé ? (facultatif)
 bugreport-description-placeholder = ex. l'aperçu s'est figé quand j'ai ajouté une deuxième webcam

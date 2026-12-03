@@ -293,6 +293,7 @@
       arch: "x86_64",
       target: "x86_64-pc-windows-msvc",
     },
+    bug_report_picture: false,
     bug_report_context: {
       appVersion: "0.95.0",
       os: "windows",

@@ -52,7 +52,7 @@ pub fn build_info() -> BuildInfo {
         first_stable_released: FIRST_STABLE_RELEASED.map(str::to_string),
         copyright: format!("© 2026 {}. Free software under the GPL-3.0.", author_name()),
         homepage: HOMEPAGE.to_string(),
-        issues: format!("{repository}/issues"),
+        issues: crate::bugreport::ISSUES.to_string(),
         repository,
         os: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
