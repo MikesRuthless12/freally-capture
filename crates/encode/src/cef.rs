@@ -17,9 +17,9 @@
 //! hash. A mismatch refuses the install.
 //!
 //! Hardened after Gemini's review (S-17): HTTPS only and no redirect followed
-//! ([`agent`]); the index, the download and the unpacked archive each capped;
+//! (`agent`); the index, the download and the unpacked archive each capped;
 //! the index's file name taken only as one plain `cef_binary_…_minimal.tar.bz2`
-//! name; the archive unpacked entry by entry ([`extract_entries`]). Not done:
+//! name; the archive unpacked entry by entry (`extract_entries`). Not done:
 //! pinning a SHA-256. The index publishes SHA-1 only, and pinning one build's
 //! digest would freeze the runtime at that build, giving up the in-line
 //! Chromium security updates the pin to a major exists for; TLS to the CDN is
