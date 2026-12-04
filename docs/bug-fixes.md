@@ -8,9 +8,33 @@ Gathered from the history by Freally Bugs' `fixes/harvest.py` (the owner, 2026-1
 cause and everything as a part of my changelogs"*). It is run again after each fix;
 a fix's commit says what broke, why, and how it was fixed.
 
-85 fixes, the newest on 2026-12-04.
+86 fixes, the newest on 2026-12-04.
 
 ## 2026-12
+
+### Three failures seen only on GitHub's runners: no audio device, a Windows-only home in a test, and a test that depended on order (2026-12-04)
+
+`0a33a35`, 2026-12-04
+
+What broke on the first hosted run (Capture public, 2026-12-04):
+- Windows: list_audio_apps failed with "Element not found" on a machine
+  with no audio output (GetDefaultAudioEndpoint). With no output device
+  nothing is playing: it now lists no app instead of failing.
+- Linux and macOS: scrub_redacts_every_spelling_of_the_home_and_the_name
+  used a Windows home (C:\Users\Mike); a backslash is no separator
+  there, so the account name was not found. Its Windows spellings stay
+  Windows-only; the name check uses each system's own home form.
+- Linux UI: the invite-expiry test failed because an earlier test's
+  30-minute invite was restored from storage. It passed here only
+  because Node 26 hides jsdom's localStorage (nothing was ever saved).
+  The test setup now gives every run a working storage when the runtime
+  hides it, and each remote test starts without a saved host id or
+  invite.
+
+Tests: with storage working, the old expiry test failed here exactly
+as on GitHub, and passes with the fix (also in shuffled orders); all
+260 UI tests, the app's 258 and appaudio's pass on Windows. The Linux,
+macOS and no-audio paths are proven by the next hosted run.
 
 ### Browser source host: the Chromium renderer never runs without its sandbox: CEF's bootstrap on Windows, a checked sandbox on Linux, a refusal on macOS (Gemini's review, S-18)
 
