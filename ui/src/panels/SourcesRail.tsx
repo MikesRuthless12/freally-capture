@@ -2942,7 +2942,7 @@ function RemoteGuestForm({ sceneId, onClose }: { sceneId: SceneId; onClose: () =
       return;
     }
     setFormError(null);
-    spikeJoin(target.peerId).catch((err) =>
+    spikeJoin(target.peerId, target.key).catch((err) =>
       setFormError(t("sources-remote-join-failed", { error: String(err) })),
     );
   };

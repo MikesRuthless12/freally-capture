@@ -25,7 +25,14 @@ import {
 import type { ItemId, SceneId } from "../api/types";
 import { micConstraints, routeToOutput } from "./devices";
 import { type ControlMsg, parseControl } from "./control";
-import { inviteLink as buildInviteLink, joinTargetFromInput, mintInvite } from "./invite";
+import {
+  type HostInvite,
+  inviteKeyAdmits,
+  inviteLink as buildInviteLink,
+  inviteToken,
+  joinTargetFromInput,
+  newInviteKey,
+} from "./invite";
 import { GATES_CLEAR, type GateState, guestToggleSelf } from "./mute";
 import { type GuestQos, type QosPrev, sampleQos } from "./qos";
 
@@ -139,6 +146,9 @@ const SPEAKER_KEY = "remote.speakerId";
 /** TASK-R11: the host's peer id persists so a relaunched host reclaims it —
  * the invite links guests already hold keep working. */
 const HOST_ID_KEY = "remote.hostPeerId";
+/** The invite the host shows (its key and expiry), kept with the host's id so
+ * a relaunched host's link keeps working until it expires (TASK-R11). */
+const HOST_INVITE_KEY = "remote.hostInvite";
 /** A guest's peer id persists too, so a rejoin reuses it — the host reclaims
  * the same tile (no duplicate) and a ban's denylist stays effective. */
 const GUEST_ID_KEY = "remote.guestPeerId";
@@ -166,6 +176,40 @@ function savePref(key: string, value: string | null): void {
 
 let state: SpikeState = { ...IDLE, micId: loadPref(MIC_KEY), speakerId: loadPref(SPEAKER_KEY) };
 const listeners = new Set<(s: SpikeState) => void>();
+
+/** The host's kept invite, if it reads. */
+function loadHostInvite(): HostInvite | null {
+  try {
+    const parsed: unknown = JSON.parse(loadPref(HOST_INVITE_KEY) ?? "null");
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const { key, exp } = parsed as Partial<HostInvite>;
+    return typeof key === "string" && typeof exp === "number" ? { key, exp } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A new invite for the host: a fresh key, valid `ttlMinutes` from now. It
+ * replaces the one shown before, whose key admits no one from now on. */
+function freshInvite(session: LiveSession, ttlMinutes: number): HostInvite {
+  const invite = { key: newInviteKey(), exp: Date.now() + ttlMinutes * 60_000 };
+  session.invite = invite;
+  savePref(HOST_INVITE_KEY, JSON.stringify(invite));
+  return invite;
+}
+
+/**
+ * Whether the host lets `peerId` in (Gemini's review, S-28): a peer already
+ * admitted in this session, or one whose connection or call carries the key
+ * of the invite shown now, before it expires. The host admitted any caller
+ * who knew its id before.
+ */
+function admits(session: LiveSession, peerId: string, metadata: unknown): boolean {
+  if (session.admitted?.has(peerId)) return true;
+  if (!session.invite || !inviteKeyAdmits(metadata, session.invite, Date.now())) return false;
+  session.admitted?.add(peerId);
+  return true;
+}
 
 function setState(patch: Partial<SpikeState>): void {
   state = { ...state, ...patch };
@@ -224,6 +268,13 @@ type LiveSession = {
   sceneId?: SceneId;
   /** Host: the invite TTL the link is minted with (re-mints on change). */
   ttlMinutes?: number;
+  /** Host: the invite shown now. A caller is admitted only with its key,
+   * before it expires (Gemini's review, S-28). */
+  invite?: HostInvite;
+  /** Host: peers admitted in this session by the invite's key. A dropped
+   * guest redials without needing the invite to be still valid; a removed or
+   * banned one leaves this set. */
+  admitted?: Set<string>;
   /** Host: connected guests, keyed by peer id. */
   guests: Map<string, GuestConn>;
   /** Host: the shared talkback mic (answered into every guest call). */
@@ -234,6 +285,8 @@ type LiveSession = {
   call?: MediaConnection;
   /** Guest: the host's peer id (screen shares call back to it). */
   hostPeer?: string;
+  /** Guest: the invite's key, sent with the connection and every call. */
+  inviteKey?: string;
   /** Guest: the host said goodbye deliberately — do NOT auto-rejoin. */
   byeReason?: "removed" | "banned" | "ended";
   /** Guest: an incoming shared-screen call (the host's view). */
@@ -251,9 +304,9 @@ type LiveSession = {
 };
 let live: LiveSession | null = null;
 
-// TASK-R8: banned guest peer ids. Persisted so a ban survives a relaunch —
-// honest limitation: a guest who mints a fresh peer id needs a valid invite
-// link to rejoin (multi-guest keeps the shared link so the other guests stay).
+// TASK-R8: banned guest peer ids. Persisted so a ban survives a relaunch. A
+// banned guest with a fresh peer id is kept out by the invite instead: a ban
+// retires it, so the link they hold admits no one (S-28).
 const DENY_KEY = "remote.bannedPeers";
 
 function loadDenylist(): Set<string> {
@@ -345,7 +398,7 @@ function cancelRejoin(): void {
   }
 }
 
-function scheduleRejoin(hostPeerId: string, selfGate: boolean): void {
+function scheduleRejoin(hostPeerId: string, inviteKey: string, selfGate: boolean): void {
   const attempt = (rejoin?.attempt ?? 0) + 1;
   if (attempt > REJOIN_MAX_ATTEMPTS) {
     rejoin = null;
@@ -357,7 +410,7 @@ function scheduleRejoin(hostPeerId: string, selfGate: boolean): void {
     status: `connection lost — reconnecting in ${delaySec}s (attempt ${attempt}/${REJOIN_MAX_ATTEMPTS})…`,
   });
   const timer = window.setTimeout(() => {
-    void spikeJoin(hostPeerId, { rejoining: true });
+    void spikeJoin(hostPeerId, inviteKey, { rejoining: true });
   }, delaySec * 1000);
   rejoin = { timer, attempt, selfGate };
 }
@@ -407,7 +460,9 @@ export function spikeJoinFromLink(raw: string): void {
     return;
   }
   setState({ joinPrefill: null });
-  void spikeJoin(target.peerId).catch((err) => setState({ status: `join failed: ${err}` }));
+  void spikeJoin(target.peerId, target.key).catch((err) =>
+    setState({ status: `join failed: ${err}` }),
+  );
 }
 
 /** CAP-N54: toggle whether new guests land in the green room first (host). */
@@ -466,9 +521,10 @@ function watchIce(call: MediaConnection): void {
 // ===========================================================================
 
 /** Host: wait for guests; when media arrives, bridge each in (or hold it in
- * the green room). The session id persists across relaunches (TASK-R11): a
- * restarted host reclaims it so already-shared invite links keep working; a
- * ban denylists the guest's id (the shared link stays live for the others). */
+ * the green room). The session id and the invite persist across relaunches
+ * (TASK-R11): a restarted host reclaims them so already-shared invite links
+ * keep working until they expire. Only a caller with the invite's key is let
+ * in (S-28); a ban denylists the guest's id and retires the invite. */
 export async function spikeHost(
   sceneId: SceneId,
   ttlMinutes: number,
@@ -499,13 +555,21 @@ export async function spikeHost(
     screenOuts: [],
     sceneId,
     ttlMinutes,
+    admitted: new Set(),
   };
   live = session;
   peer.on("open", (id) => {
     savePref(HOST_ID_KEY, id);
+    // A relaunched host that reclaimed its id shows the same invite while it
+    // is still valid, so links already shared keep working (TASK-R11).
+    const kept = id === requestedId ? loadHostInvite() : null;
+    const invite =
+      kept && Date.now() <= kept.exp
+        ? (session.invite = kept)
+        : freshInvite(session, session.ttlMinutes ?? ttlMinutes);
     setState({
       peerId: id,
-      invite: buildInviteLink(mintInvite(id, session.ttlMinutes ?? ttlMinutes, Date.now())),
+      invite: buildInviteLink(inviteToken(id, invite)),
       status: "hosting — share the invite link; waiting for guests…",
     });
   });
@@ -538,6 +602,11 @@ export async function spikeHost(
     if (DENYLIST.has(conn.peer)) {
       conn.close();
       setState({ status: "a banned guest tried to rejoin — refused." });
+      return;
+    }
+    if (!admits(session, conn.peer, conn.metadata)) {
+      conn.close();
+      setState({ status: "a caller without a valid invite was refused." });
       return;
     }
     let guest = session.guests.get(conn.peer);
@@ -590,6 +659,11 @@ export async function spikeHost(
     if (DENYLIST.has(call.peer)) {
       call.close();
       setState({ status: "a banned guest tried to call — refused." });
+      return;
+    }
+    if (!admits(session, call.peer, call.metadata)) {
+      call.close();
+      setState({ status: "a caller without a valid invite was refused." });
       return;
     }
     let guest = session.guests.get(call.peer);
@@ -834,6 +908,7 @@ function startQos(guest: GuestConn): void {
  * session auto-rejoins with backoff (`rejoining`) as a fresh guest host-side. */
 export async function spikeJoin(
   hostPeerId: string,
+  inviteKey: string,
   opts: { rejoining?: boolean } = {},
 ): Promise<void> {
   const carried = opts.rejoining ? rejoin : null;
@@ -859,7 +934,7 @@ export async function spikeJoin(
   } catch (err) {
     if (epoch !== sessionEpoch) return; // left while the prompt was up
     if (rejoin) {
-      scheduleRejoin(hostPeerId, selfGate);
+      scheduleRejoin(hostPeerId, inviteKey, selfGate);
       return;
     }
     setState({ status: `camera/mic blocked: ${err}` });
@@ -895,6 +970,7 @@ export async function spikeJoin(
   };
   live = session;
   session.hostPeer = hostPeerId;
+  session.inviteKey = inviteKey;
   // The host may share their view back — accept media calls only from the
   // host we joined; anything else is refused.
   peer.on("call", (call) => {
@@ -914,7 +990,9 @@ export async function spikeJoin(
   peer.on("open", (id) => {
     savePref(GUEST_ID_KEY, id);
     setState({ status: "calling the host…" });
-    const conn = peer.connect(hostPeerId);
+    // The invite's key goes with the connection and every call: the host
+    // admits no caller without it (S-28).
+    const conn = peer.connect(hostPeerId, { metadata: { inv: inviteKey } });
     session.data = conn;
     conn.on("open", () => {
       rejoin = null; // connected — the backoff cycle is over
@@ -952,9 +1030,9 @@ export async function spikeJoin(
       }
       const muted = session.gates?.selfGate ?? false;
       teardownLive();
-      scheduleRejoin(hostPeerId, muted);
+      scheduleRejoin(hostPeerId, inviteKey, muted);
     });
-    const call = peer.call(hostPeerId, stream);
+    const call = peer.call(hostPeerId, stream, { metadata: { kind: "cam", inv: inviteKey } });
     session.call = call;
     watchIce(call);
     call.on("stream", (hostStream) => playHostAudio(hostStream, session));
@@ -971,13 +1049,13 @@ export async function spikeJoin(
     if (err.type === "unavailable-id") {
       savePref(GUEST_ID_KEY, null);
       if (live === session) teardownLive();
-      window.setTimeout(() => void spikeJoin(hostPeerId, { rejoining: !!carried }), 0);
+      window.setTimeout(() => void spikeJoin(hostPeerId, inviteKey, { rejoining: !!carried }), 0);
       return;
     }
     if (rejoin && (err.type === "peer-unavailable" || err.type === "network")) {
       const muted = session.gates?.selfGate ?? false;
       if (live === session) teardownLive();
-      scheduleRejoin(hostPeerId, muted);
+      scheduleRejoin(hostPeerId, inviteKey, muted);
       return;
     }
     setState({ status: `peer error: ${err.type}` });
@@ -1019,18 +1097,19 @@ async function applySink(element: HTMLAudioElement, speakerId: string | null): P
 /**
  * Host moderation (TASK-R8): remove one guest. The call + control channel close
  * (the guest's app sees an honest session end), the bridge stops, and the
- * guest's tile frees. With `ban`, the peer id is denylisted (persisted) so a
- * reconnect is refused. If the banned guest was the ONLY one, the host session
- * id also rotates (a fresh invite link — the old one dies), exactly as the
- * single-guest ban did; with other guests still connected the shared link must
- * stay live for them, so a banned guest who clears their id and reuses the link
- * could rejoin as a new guest (an honest limit of a shared invite).
+ * guest's tile frees. A removed guest comes back only with an invite that is
+ * still valid. With `ban`, the peer id is denylisted (persisted) and **the
+ * invite is retired**: a fresh key and link, so the banned guest's link admits
+ * no one, not even with a fresh peer id from the web join page (Gemini's
+ * review, S-28). The guests still connected stay; anyone still to join needs
+ * the new link.
  */
 export async function spikeRemoveGuest(peerId: string, ban: boolean): Promise<void> {
   const session = live;
   if (!session || session.role !== "host") return;
   const guest = session.guests.get(peerId);
   if (!guest) return;
+  session.admitted?.delete(peerId);
   if (ban) {
     DENYLIST.add(peerId);
     saveDenylist();
@@ -1043,12 +1122,12 @@ export async function spikeRemoveGuest(peerId: string, ban: boolean): Promise<vo
     // The channel may already be dead — the drop below still lands.
   }
   await dropGuest(session, peerId, ban ? "banned" : "removed");
-  // Kill the invite link on a ban when no one else is on it — a fresh host id
-  // invalidates every link a lone banned guest still holds.
-  if (ban && session.guests.size === 0 && session.sceneId) {
-    const ttl = session.ttlMinutes ?? 30;
-    void spikeHost(session.sceneId, ttl, { freshId: true });
-    setState({ status: "guest banned — minting a fresh invite link (the old one is dead)…" });
+  if (ban && live === session && state.peerId) {
+    const invite = freshInvite(session, session.ttlMinutes ?? 30);
+    setState({
+      invite: buildInviteLink(inviteToken(state.peerId, invite)),
+      status: "guest banned — the old invite link no longer works; share the new one.",
+    });
   }
 }
 
@@ -1058,7 +1137,9 @@ export function spikeSetInviteTtl(ttlMinutes: number): void {
   if (!session || session.role !== "host") return;
   session.ttlMinutes = ttlMinutes;
   if (state.peerId) {
-    setState({ invite: buildInviteLink(mintInvite(state.peerId, ttlMinutes, Date.now())) });
+    // A new key with the new expiry: the link shown before stops admitting.
+    const invite = freshInvite(session, ttlMinutes);
+    setState({ invite: buildInviteLink(inviteToken(state.peerId, invite)) });
   }
 }
 
@@ -1215,7 +1296,9 @@ export async function spikeShareScreen(share: boolean): Promise<void> {
   stream.getVideoTracks()[0]?.addEventListener("ended", () => void spikeShareScreen(false));
   // The host calls every guest; a guest calls the one host. Track every call
   // so a later Stop closes all of them.
-  const metadata = { kind: session.role === "host" ? "hostScreen" : "screen" };
+  // A guest's share carries the invite's key like its other calls (S-28).
+  const metadata =
+    session.role === "host" ? { kind: "hostScreen" } : { kind: "screen", inv: session.inviteKey };
   session.screenOuts = targets.map((targetPeer) =>
     session.peer.call(targetPeer, stream, { metadata }),
   );

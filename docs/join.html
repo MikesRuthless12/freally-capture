@@ -120,8 +120,11 @@
       //   * a media call carrying cam+mic; the host answers with talkback
       //   * an optional outbound screen-share call, metadata {kind:"screen"}
       //   * auto-rejoin with capped exponential backoff on an unexplained drop
-      // Invite tokens are base64url JSON {v:1, p:<host peer id>, exp:<ms>} —
-      // mirrors ui/src/remote/invite.ts (kept in sync BY HAND; bump both).
+      // Invite tokens are base64url JSON {v:2, p:<host peer id>, exp:<ms>,
+      // k:<the invite's key>} — mirrors ui/src/remote/invite.ts (kept in sync
+      // BY HAND; bump both). The key goes with the connection and every call
+      // as metadata {inv}: the host admits no caller without it (Gemini's
+      // review, S-28). A version-1 invite carried no key and reads as expired.
       //
       // ⛔ Every string this script writes goes through T(key, English): the
       // English is the source of truth (scripts/site.test.mjs holds
@@ -204,18 +207,22 @@
         } catch {
           return { ok: false, reason: "malformed" };
         }
+        if (typeof payload !== "object" || payload === null) {
+          return { ok: false, reason: "malformed" };
+        }
+        if (payload.v === 1) return { ok: false, reason: "expired" };
         if (
-          typeof payload !== "object" ||
-          payload === null ||
-          payload.v !== 1 ||
+          payload.v !== 2 ||
           typeof payload.p !== "string" ||
           !payload.p ||
-          typeof payload.exp !== "number"
+          typeof payload.exp !== "number" ||
+          typeof payload.k !== "string" ||
+          !/^[A-Za-z0-9_-]{22,64}$/.test(payload.k)
         ) {
           return { ok: false, reason: "malformed" };
         }
         if (now > payload.exp) return { ok: false, reason: "expired" };
-        return { ok: true, peerId: payload.p, exp: payload.exp };
+        return { ok: true, peerId: payload.p, exp: payload.exp, key: payload.k };
       }
 
       const token = parseToken(window.location.hash) || parseToken(window.location.search);
@@ -453,7 +460,7 @@
 
         peer.on("open", () => {
           say(() => T("join.status.calling", "Calling the host…"));
-          const conn = peer.connect(hostId);
+          const conn = peer.connect(hostId, { metadata: { inv: invite.key } });
           session.conn = conn;
           conn.on("open", () => {
             cancelRejoin(); // connected — the backoff cycle is over
@@ -506,7 +513,9 @@
             scheduleRejoin();
           });
 
-          const call = peer.call(hostId, camStream);
+          const call = peer.call(hostId, camStream, {
+            metadata: { kind: "cam", inv: invite.key },
+          });
           session.call = call;
           // The host answers with their mic — play the talkback.
           call.on("stream", (hostStream) => {
@@ -608,7 +617,7 @@
             renderShare();
           });
         live.screenCall = live.peer.call(invite.peerId, screen, {
-          metadata: { kind: "screen" },
+          metadata: { kind: "screen", inv: invite.key },
         });
         renderShare();
         say(() => T("join.status.sharing", "Sharing your screen into the session."));

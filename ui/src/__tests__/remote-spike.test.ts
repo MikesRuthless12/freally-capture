@@ -46,8 +46,8 @@ const h = vi.hoisted(() => {
       super();
       peers.push(this);
     }
-    connect = vi.fn((peer: string) => {
-      const conn = new FakeConn(peer);
+    connect = vi.fn((peer: string, opts?: { metadata?: unknown }) => {
+      const conn = new FakeConn(peer, opts?.metadata ?? null);
       this.conns.push(conn);
       return conn;
     });
@@ -82,16 +82,30 @@ vi.mock("../api/commands", () => ({
 }));
 
 import type { SceneId } from "../api/types";
+import { parseInviteInput, resolveInvite } from "../remote/invite";
 import {
   spikeGetState,
   spikeHost,
-  spikeJoin,
+  spikeJoin as spikeJoinWithKey,
+  spikeRemoveGuest,
   spikeSeatGuest,
+  spikeSetInviteTtl,
   spikeSetGreenRoomDefault,
   spikeShareScreen,
   spikeStop,
   spikeToggleSelfMute,
 } from "../remote/spike";
+
+const GUEST_KEY = "a-key-the-guest-was-given";
+const spikeJoin = (hostPeerId: string) => spikeJoinWithKey(hostPeerId, GUEST_KEY);
+
+/** The key of the invite the host is showing now. */
+function hostInviteKey(): string {
+  const token = parseInviteInput(spikeGetState().invite ?? "");
+  const invite = token ? resolveInvite(token, Date.now()) : null;
+  if (!invite?.ok) throw new Error("the host shows no valid invite");
+  return invite.key;
+}
 
 type FakeTrack = { kind: string; enabled: boolean; stop: ReturnType<typeof vi.fn> };
 type FakeStream = MediaStream & { tracks: FakeTrack[] };
@@ -179,12 +193,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A host with one connected guest (control channel open). */
+/** A host with one connected guest (control channel open), admitted by
+ * the invite's key. */
 async function hostWithGuest(peerId = "guest-1") {
   await spikeHost(SCENE, 30);
   const peer = h.peers.at(-1)!;
   peer.emit("open", "host-id");
-  const conn = new h.FakeConn(peerId);
+  const conn = new h.FakeConn(peerId, { inv: hostInviteKey() });
   peer.emit("connection", conn);
   return { peer, conn };
 }
@@ -339,5 +354,89 @@ describe("remote guests (Gemini's review, B-41)", () => {
     again.emit("open");
     expect(spikeGetState().gates?.selfGate).toBe(true);
     expect(again.send).toHaveBeenCalledWith({ t: "self", muted: true });
+  });
+});
+
+// Gemini's review, S-28: the host admitted any PeerJS caller who knew its id,
+// forever, and a banned guest came back with a fresh id through the web join
+// page. An invite now carries a key the host minted; the host admits a
+// connection or a call only with that key, before the invite expires.
+describe("remote guests: the invite's key (Gemini's review, S-28)", () => {
+  it("refuses a connection and a call that carry no key", async () => {
+    await spikeHost(SCENE, 30);
+    const peer = h.peers.at(-1)!;
+    peer.emit("open", "host-id");
+    const conn = new h.FakeConn("stranger");
+    peer.emit("connection", conn);
+    const call = new h.FakeConn("stranger", { kind: "cam" });
+    peer.emit("call", call);
+    expect(conn.close).toHaveBeenCalled();
+    expect(call.close).toHaveBeenCalled();
+    expect(call.answer).not.toHaveBeenCalled();
+    expect(spikeGetState().guests).toHaveLength(0);
+  });
+
+  it("refuses a wrong key, and the right key once the invite has expired", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await spikeHost(SCENE, 5);
+    const peer = h.peers.at(-1)!;
+    peer.emit("open", "host-id");
+    const key = hostInviteKey();
+    const wrong = new h.FakeConn("guest-1", { inv: `${key}x` });
+    peer.emit("connection", wrong);
+    expect(wrong.close).toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 6 * 60_000);
+    const late = new h.FakeConn("guest-2", { kind: "cam", inv: key });
+    peer.emit("call", late);
+    expect(late.close).toHaveBeenCalled();
+    expect(spikeGetState().guests).toHaveLength(0);
+  });
+
+  it("admits a call that brings the key before its control channel", async () => {
+    await spikeHost(SCENE, 30);
+    const peer = h.peers.at(-1)!;
+    peer.emit("open", "host-id");
+    const call = new h.FakeConn("guest-1", { kind: "cam", inv: hostInviteKey() });
+    peer.emit("call", call);
+    expect(call.close).not.toHaveBeenCalled();
+    expect(spikeGetState().guests).toHaveLength(1);
+  });
+
+  it("a ban retires the invite: the banned guest's key admits no fresh id", async () => {
+    const { peer } = await hostWithGuest();
+    const used = hostInviteKey();
+    await spikeRemoveGuest("guest-1", true);
+    await flush();
+    expect(hostInviteKey()).not.toBe(used);
+    const back = new h.FakeConn("fresh-id-from-the-web-page", { inv: used });
+    peer.emit("connection", back);
+    expect(back.close).toHaveBeenCalled();
+    expect(spikeGetState().guests).toHaveLength(0);
+    const invited = new h.FakeConn("someone-new", { inv: hostInviteKey() });
+    peer.emit("connection", invited);
+    expect(invited.close).not.toHaveBeenCalled();
+  });
+
+  it("a new expiry retires the link shown before it", async () => {
+    await spikeHost(SCENE, 30);
+    const peer = h.peers.at(-1)!;
+    peer.emit("open", "host-id");
+    const before = hostInviteKey();
+    spikeSetInviteTtl(10);
+    expect(hostInviteKey()).not.toBe(before);
+    const stale = new h.FakeConn("guest-1", { inv: before });
+    peer.emit("connection", stale);
+    expect(stale.close).toHaveBeenCalled();
+  });
+
+  it("a guest sends the key with its connection and its call", async () => {
+    await spikeJoin("host-id");
+    const peer = h.peers.at(-1)!;
+    peer.emit("open", "guest-id");
+    expect(peer.conns[0].metadata).toEqual({ inv: GUEST_KEY });
+    expect(peer.calls[0].metadata).toEqual({ kind: "cam", inv: GUEST_KEY });
+    peer.conns[0].emit("open");
+    await spikeShareScreen(true);
+    expect(peer.calls[1].metadata).toEqual({ kind: "screen", inv: GUEST_KEY });
   });
 });

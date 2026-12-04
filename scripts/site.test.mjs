@@ -551,6 +551,34 @@ describe("the guest's join page", () => {
     `${/function parseToken\(input\) \{[\s\S]*?\n {6}\}/.exec(JOIN_SCRIPT)?.[0]}; return parseToken;`,
   )();
 
+  // eslint-disable-next-line no-new-func
+  const resolveInvite = new Function(
+    `${/function resolveInvite\(token, now\) \{[\s\S]*?\n {6}\}/.exec(JOIN_SCRIPT)?.[0]}; return resolveInvite;`,
+  )();
+  const b64 = (json) => Buffer.from(JSON.stringify(json)).toString('base64url');
+  const KEY = 'Q2FwdHVyZS1pbnZpdGUta2V5';
+
+  // Gemini's review, S-28: the host admits a caller only with the invite's key,
+  // so the page reads it (version 2) and sends it with its connection and calls.
+  it("reads the invite's key, and refuses a version-1 invite as no longer valid", () => {
+    const exp = Date.now() + 60_000;
+    assert.deepEqual(resolveInvite(b64({ v: 2, p: 'host', exp, k: KEY }), Date.now()), {
+      ok: true,
+      peerId: 'host',
+      exp,
+      key: KEY,
+    });
+    assert.deepEqual(resolveInvite(b64({ v: 1, p: 'host', exp }), Date.now()), { ok: false, reason: 'expired' });
+    assert.equal(resolveInvite(b64({ v: 2, p: 'host', exp }), Date.now()).ok, false);
+    assert.equal(resolveInvite(b64({ v: 2, p: 'host', exp, k: 'short' }), Date.now()).ok, false);
+  });
+
+  it("sends the invite's key with its connection, its camera call and its screen share", () => {
+    assert.match(JOIN_SCRIPT, /peer\.connect\(hostId, \{ metadata: \{ inv: invite\.key \} \}\)/);
+    assert.match(JOIN_SCRIPT, /peer\.call\(hostId, camStream, \{\s*metadata: \{ kind: "cam", inv: invite\.key \},?\s*\}\)/);
+    assert.match(JOIN_SCRIPT, /metadata: \{ kind: "screen", inv: invite\.key \}/);
+  });
+
   it('reads the token the app puts in the fragment, and the older query form', () => {
     // ui/src/remote/invite.ts `webJoinLink`: `join.html#token=…`.
     assert.equal(parseToken('#token=abc_-123'), 'abc_-123');

@@ -2,20 +2,47 @@
  * Remote Guests — invite tokens & links (TASK-R2/R3, the codec half).
  *
  * An invite is an opaque, URL-safe token that carries the host's live PeerJS
- * session id plus a host-chosen expiry. The guest decodes it, checks the
- * expiry, and calls that peer — so a shareable `freally://join?token=…` link
- * (or the future web-join URL) replaces pasting a raw session id.
+ * session id, a host-chosen expiry and **the invite's key**: a random secret
+ * the host minted. The guest decodes it, checks the expiry, and calls that
+ * peer with the key in its connection's and its calls' metadata; the host
+ * admits a caller only with the key of the invite it is showing, before that
+ * invite expires (`inviteKeyAdmits`, used by `spike.ts`).
  *
- * PoC honesty (matches design/remote-guests-p2p.md §10): the token embeds the
- * peer id (unguessable via PeerJS's random UUID) and a TTL that is checked
- * here. **Single-use** invalidation and server-side validation need the
- * server-backed signaling that lands with the productionized flow — this codec
- * is deliberately server-free. Nothing here is a security boundary on its own.
+ * ⛔ Version 2 (Gemini's review, S-28, 2026-12-04). Version 1 carried only
+ * the peer id and the expiry, and the host checked neither: anyone who had
+ * ever held an invite, or learned the host's id, could call in for good, and
+ * a banned guest came back with a fresh peer id from the web join page. A
+ * version-1 invite now reads as expired. Still server-free: the key is the
+ * capability, and the host retires it on a ban or a new expiry.
  */
 export const INVITE_SCHEME = "freally://join";
-export const INVITE_VERSION = 1;
+export const INVITE_VERSION = 2;
 
-type InvitePayload = { v: number; p: string; exp: number };
+type InvitePayload = { v: number; p: string; exp: number; k: string };
+
+/** An invite's key: 16 random bytes, base64url (22 characters). */
+const KEY_SHAPE = /^[A-Za-z0-9_-]{22,64}$/;
+
+/** A fresh invite key from the platform's cryptographic random source. */
+export function newInviteKey(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return base64UrlEncode(String.fromCharCode(...bytes));
+}
+
+/** The invite the host is showing: its key and when it stops admitting. */
+export type HostInvite = { key: string; exp: number };
+
+/**
+ * Whether a caller's connection or call `metadata` carries the key of the
+ * host's current `invite`, at `now` (ms), on or before its expiry. Anything
+ * else (no metadata, no key, another key, an expired invite) is refused.
+ */
+export function inviteKeyAdmits(metadata: unknown, invite: HostInvite, now: number): boolean {
+  if (typeof metadata !== "object" || metadata === null) return false;
+  const key = (metadata as { inv?: unknown }).inv;
+  return typeof key === "string" && key === invite.key && now <= invite.exp;
+}
 
 // The token is base64url of ASCII JSON (peer ids + our fields are ASCII).
 function base64UrlEncode(ascii: string): string {
@@ -26,14 +53,22 @@ function base64UrlDecode(token: string): string {
   return atob(b64);
 }
 
-/** Build an invite token for `peerId` valid for `ttlMinutes` from `now` (ms). */
-export function mintInvite(peerId: string, ttlMinutes: number, now: number): string {
-  const payload: InvitePayload = { v: INVITE_VERSION, p: peerId, exp: now + ttlMinutes * 60_000 };
+/** Build an invite token for `peerId` valid for `ttlMinutes` from `now`
+ * (ms), carrying the invite's `key`. */
+export function mintInvite(peerId: string, ttlMinutes: number, now: number, key: string): string {
+  return inviteToken(peerId, { key, exp: now + ttlMinutes * 60_000 });
+}
+
+/** The token for the host's `invite` on `peerId`: the same link again for an
+ * invite kept across a relaunch (TASK-R11). */
+export function inviteToken(peerId: string, invite: HostInvite): string {
+  const payload: InvitePayload = { v: INVITE_VERSION, p: peerId, exp: invite.exp, k: invite.key };
   return base64UrlEncode(JSON.stringify(payload));
 }
 
 export type InviteResult =
-  { ok: true; peerId: string; exp: number } | { ok: false; reason: "expired" | "malformed" };
+  | { ok: true; peerId: string; exp: number; key: string }
+  | { ok: false; reason: "expired" | "malformed" };
 
 /** Decode + validate a token against `now` (ms). */
 export function resolveInvite(token: string, now: number): InviteResult {
@@ -43,21 +78,29 @@ export function resolveInvite(token: string, now: number): InviteResult {
   } catch {
     return { ok: false, reason: "malformed" };
   }
+  if (typeof payload !== "object" || payload === null) {
+    return { ok: false, reason: "malformed" };
+  }
+  // A version-1 invite carried no key, and no host admits it now: it is no
+  // longer valid, in the same words as an expired one (S-28).
+  if ((payload as InvitePayload).v === 1) {
+    return { ok: false, reason: "expired" };
+  }
   if (
-    typeof payload !== "object" ||
-    payload === null ||
     (payload as InvitePayload).v !== INVITE_VERSION ||
     typeof (payload as InvitePayload).p !== "string" ||
     !(payload as InvitePayload).p ||
-    typeof (payload as InvitePayload).exp !== "number"
+    typeof (payload as InvitePayload).exp !== "number" ||
+    typeof (payload as InvitePayload).k !== "string" ||
+    !KEY_SHAPE.test((payload as InvitePayload).k)
   ) {
     return { ok: false, reason: "malformed" };
   }
-  const { p: peerId, exp } = payload as InvitePayload;
+  const { p: peerId, exp, k: key } = payload as InvitePayload;
   if (now > exp) {
     return { ok: false, reason: "expired" };
   }
-  return { ok: true, peerId, exp };
+  return { ok: true, peerId, exp, key };
 }
 
 /** The deep-link form of an invite. */
@@ -106,25 +149,26 @@ export function parseInviteInput(input: string): string | null {
   return /^[A-Za-z0-9_-]+$/.test(trimmed) && trimmed.length >= 8 ? trimmed : null;
 }
 
-export type JoinTarget = { peerId: string } | { error: string };
+export type JoinTarget = { peerId: string; key: string } | { error: string };
 
 /**
- * Resolve whatever the guest pasted to a peer id to call: a valid invite
- * (link or token) → its peer; an *expired* invite → an honest error; anything
- * else non-empty is treated as a raw session id (back-compat / direct join).
+ * Resolve whatever the guest pasted to the peer to call and the key to call
+ * it with: a valid invite (link or token) → its peer and key; an *expired*
+ * invite → an honest error; anything else → an error.
+ *
+ * ⛔ A raw session id is no longer a join target (S-28): it carries no key,
+ * and the host admits no caller without one.
  */
 export function joinTargetFromInput(input: string, now: number): JoinTarget {
   const token = parseInviteInput(input);
   if (token) {
     const result = resolveInvite(token, now);
     if (result.ok) {
-      return { peerId: result.peerId };
+      return { peerId: result.peerId, key: result.key };
     }
     if (result.reason === "expired") {
       return { error: "This invite has expired — ask the host for a new one." };
     }
-    // Malformed as an invite: fall through — it may be a raw session id.
   }
-  const raw = input.trim();
-  return raw ? { peerId: raw } : { error: "Paste an invite link or a session id." };
+  return { error: "Paste the invite link the host shared." };
 }
