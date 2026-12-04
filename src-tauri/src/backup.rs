@@ -541,7 +541,11 @@ pub fn backup_restore<R: Runtime>(
 
     for i in 0..archive.len() {
         let entry = archive.by_index(i).map_err(|err| format!("zip: {err}"))?;
-        let name = entry.name().to_string();
+        // zip 9: an entry whose name can't be read is not a backup's.
+        let name = entry
+            .name()
+            .map_err(|err| format!("zip: {err}"))?
+            .into_owned();
         if name == MANIFEST_ENTRY {
             continue;
         }

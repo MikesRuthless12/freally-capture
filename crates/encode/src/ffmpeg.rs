@@ -374,7 +374,13 @@ fn extract_from_zip(archive: &Path, target: &Path) -> Result<(), FfmpegError> {
         let mut member = zip
             .by_index(index)
             .map_err(|err| FfmpegError::Archive(err.to_string()))?;
-        if member.is_file() && is_ffmpeg_member(Path::new(member.name())) {
+        // zip 9: a name that can't be read fails the (pinned, hash-checked)
+        // archive rather than being guessed at.
+        let name = member
+            .name()
+            .map_err(|err| FfmpegError::Archive(err.to_string()))?
+            .into_owned();
+        if member.is_file() && is_ffmpeg_member(Path::new(&name)) {
             let mut out = File::create(target)?;
             std::io::copy(&mut member, &mut out)?;
             out.sync_all()?;

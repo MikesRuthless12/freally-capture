@@ -37,6 +37,11 @@ ignore = [
   "RUSTSEC-2026-0206", # rustybuzz — unmaintained (same archived shaping stack as 2026-0192; the
                        # advisory reports "no safe upgrade available"). No vulnerability. Goes away
                        # together with the ttf-parser one when the shaping stack moves.
+  "RUSTSEC-2026-0543", # chrono — unmaintained, no safe upgrade and no vulnerability (2026-12-04);
+                       # Capture's own timestamps (fcap-sources, the app). Revisit: move to jiff/time.
+  "RUSTSEC-2026-0370", # zvariant — unmaintained (2026-12-04): Tauri's Linux D-Bus stack (zbus),
+  "RUSTSEC-2026-0371", # zbus_names — same stack; no vulnerability, no safe upgrade. Revisit on
+  "RUSTSEC-2026-0372", # zvariant_derive — Tauri upgrades.
 ]
 
 [licenses]

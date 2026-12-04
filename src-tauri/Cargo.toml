@@ -54,7 +54,7 @@ tauri-plugin-process = "2"
 sysinfo = { version = "0.33", default-features = false, features = ["system", "disk"] }
 # The CAP-M24 diagnostics bundle (already in the tree transitively). Deflate
 # only — the bundle is a handful of small text files.
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # The post-crash "stopped unexpectedly" message box, shown by the `--crash-notice`
 # helper process *after* the studio has died — so it cannot use Tauri's dialog
 # plugin (there is no app left to host it). Already in the tree via
@@ -66,7 +66,7 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # with "You can't enable both `gtk3` and `xdg-portal` features at once" on Linux,
 # and drags in a parallel ashpd/wayland stack whose `quick-xml 0.39` carries an
 # unpatched advisory. Matching the plugin's choice adds zero new dependencies.
-rfd = { version = "0.16", default-features = false, features = ["gtk3"] }
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 
 # Windows, macOS and Linux: the main window's handle, borrowed of the live
 # window, is what the native-preview overlay is created on (Gemini's review,

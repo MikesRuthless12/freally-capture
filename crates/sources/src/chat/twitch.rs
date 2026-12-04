@@ -117,6 +117,11 @@ fn tls_config() -> Arc<rustls::ClientConfig> {
         let roots = rustls::RootCertStore {
             roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
         };
+        // rustls 0.23.48 deprecates ring's provider because ring has no
+        // post-quantum key exchange. Kept on purpose: this connection only
+        // reads a channel's public chat (no secret to protect from future
+        // decryption), and ring keeps the build free of C toolchains (aws-lc).
+        #[allow(deprecated)]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         Arc::new(
             rustls::ClientConfig::builder_with_provider(provider)
