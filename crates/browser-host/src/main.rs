@@ -48,6 +48,25 @@ pub fn is_allowed_url(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
 
+/// Whether a page may load a **subresource** (an image, a script, a fetch, a
+/// socket) from `url`, or be redirected there (Gemini's review, S-3). Only the
+/// top-level navigation was gated before, so a page could load or redirect to
+/// `file://` — on Windows a UNC path sends the user's NTLM hash to its host.
+///
+/// The web's own schemes only: http(s), ws(s), inline `data:`, and `blob:`
+/// URLs of an http(s) origin. Anything else (`file:`, a bare UNC path,
+/// `javascript:`, `ftp:`, `chrome:`, a `blob:` of no web origin) is refused.
+pub fn is_allowed_subresource_url(url: &str) -> bool {
+    let url = url.trim().to_ascii_lowercase();
+    if let Some(inner) = url.strip_prefix("blob:") {
+        return is_allowed_url(inner);
+    }
+    is_allowed_url(&url)
+        || url.starts_with("ws://")
+        || url.starts_with("wss://")
+        || url.starts_with("data:")
+}
+
 /// Hand-rolled parsing — the protocol is tiny and the host takes no deps.
 fn parse_args(argv: &[String]) -> Result<Args, String> {
     let mut url = None;
@@ -159,6 +178,37 @@ mod tests {
 
     fn argv(parts: &[&str]) -> Vec<String> {
         parts.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// S-3 (Gemini, 2026-12-01): only the top-level navigation was gated, so
+    /// a page could load `file://` subresources or redirect to them (on
+    /// Windows a UNC path sends the user's NTLM hash to that host). Every
+    /// resource load and redirect is now gated by this rule.
+    #[test]
+    fn a_subresource_may_load_from_the_web_and_nowhere_else() {
+        for ok in [
+            "http://example.com/a.png",
+            "HTTPS://example.com/app.js",
+            "ws://127.0.0.1:4455/",
+            "wss://example.com/socket",
+            "data:image/png;base64,AAAA",
+            "blob:https://example.com/0f8e2a11-9c4d",
+        ] {
+            assert!(is_allowed_subresource_url(ok), "{ok}");
+        }
+        for refused in [
+            "file:///C:/Users/me/secrets.txt",
+            "file://attacker.example/share/x.png",
+            r"\\attacker.example\share\x.png",
+            "javascript:alert(1)",
+            "ftp://example.com/x",
+            "chrome://settings",
+            "blob:file:///x",
+            "blob:null/0f8e",
+            "",
+        ] {
+            assert!(!is_allowed_subresource_url(refused), "{refused}");
+        }
     }
 
     /// B-7 (Gemini, 2026-12-01): CEF paints BGRA and the protocol (and the
