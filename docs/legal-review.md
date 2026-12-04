@@ -55,12 +55,23 @@ work, others' only under a licence that already allows GPL-3.0, everything discl
     Software), an IP address or an error number;
   - commit authors: the owner's own address (which he has said may be public) and GitHub's and Anthropic's
     no-reply addresses.
-- ⚠ **Open, for the owner's decision before going public:**
-  - the owner's **personal Gmail address** appears in older commits (164 times in `README.md`, `LICENSE`,
-    `Cargo.toml`, `EULA.md`, `PRIVACY.md`, `SECURITY.md`, two source files and a test mock) and as the author of
-    two commits; it was replaced by freallyproducts@gmail.com and is not at the tip;
-  - the English and Polish autocomplete word lists contain two ordinary dictionary words that are also the names
-    of two scrubbed sample packs.
+- **Settled by the owner on 2026-12-01 (his answers that night), checked again 2026-12-04:**
+  - the owner's **personal Gmail address**, which older commits carried (164 times in `README.md`, `LICENSE`,
+    `Cargo.toml`, `EULA.md`, `PRIVACY.md`, `SECURITY.md`, two source files and a test mock, and as the author of
+    two commits): rewritten out of every pushed branch and tag, replaced by freallyproducts@gmail.com, a bundle
+    kept first. On 2026-12-04 no pushed commit adds or removes it and no commit identity carries it; only the
+    local backup refs, never pushed, still hold the old commits;
+  - the English and Polish autocomplete word lists held two ordinary dictionary words that are also the names of
+    two scrubbed sample packs: taken out of the lists on his word (`8d6b825`), and kept out of every rebuild. The
+    lists' earlier versions in the history are the credited third-party word lists as published, the same as
+    Freally Teleprompt's public history.
+- **Checked again on 2026-12-04, before going public** (the pushed branches and tags): no secret, key or key file;
+  none of the old report backend's keys, tokens or passwords (its hosting username and the report inbox are in the history, both public by design: the username was part of the retired backend's address); no media; no pack word at the tip; no real name (the roster
+  matches are ordinary words, as above); commit identities the owner's own address, freallyproducts@gmail.com and
+  no-reply addresses. Every critical and high security finding of Gemini's review is fixed. The 28 GitHub
+  releases stay drafts.
+- **Release signing, the free way only (2026-12-04):** Windows unsigned; macOS ad-hoc. The release workflow's
+  dormant path to Apple's paid Developer ID signing, behind the `APPLE_*` secrets, is removed.
 
 ## The licence
 

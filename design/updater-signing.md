@@ -52,16 +52,15 @@ key means you can no longer sign updates for the installed base — keep a backu
 
 ## Code signing (installers) — dormant until certs exist
 
-Installer code signing is **paid-cert territory** and stays off by default:
+Installer code signing is done the free way only (the owner, 2026-11-30: nothing paid,
+ever; never a paid certificate or Apple's paid programme):
 
 - **Windows** — MSI/NSIS ship unsigned; SmartScreen reputation clears with downloads.
-  Wire an Authenticode cert via the standard Tauri `bundle.windows` signing config
-  when one is purchased.
-- **macOS** — ad-hoc signed (`APPLE_SIGNING_IDENTITY: "-"`); first launch is
-  right-click → Open. The workflow already reads `APPLE_SIGNING_IDENTITY`,
-  `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD`,
-  `APPLE_TEAM_ID` from secrets — set them (a paid Developer ID cert) and the build
-  switches to full Developer-ID signing + notarization with no workflow change.
+  The one free route to look at is the SignPath Foundation's free signing for open-source
+  projects (to be verified); never a purchased Authenticode certificate.
+- **macOS** — ad-hoc signed (`APPLE_SIGNING_IDENTITY: "-"`), not notarized (notarization
+  needs Apple's paid programme); first launch is right-click → Open. The workflow sets the
+  ad-hoc identity and reads no Apple secret.
 
 ## First-release checklist (proves the updater end to end)
 
