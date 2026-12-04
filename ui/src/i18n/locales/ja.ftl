@@ -1488,6 +1488,7 @@ workspace-pack-importing = インポート中…
 workspace-pack-hint = .fcappack は、アクティブなコレクションとそのローカルアセットを 1 つのポータブルファイルにまとめます — レイアウト全体をサーバーなしで共有できます。インポートすると新しいコレクションとして取り込み、そこへ切り替えます。
 workspace-pack-exported = 「{ $name }」をエクスポートしました — アセット { $bundled } 個をバンドル、{ $external } 個は外部。
 workspace-pack-imported = 「{ $name }」をインポートしました — シーン { $scenes } 個、アセット { $relinked } 個を再リンク、{ $external } 個は外部。
+workspace-pack-held = ネットワークソース { $held } 個は保留のまま届きました。それぞれの ↻ 再試行 を押したときにだけ開始します。
 workspace-compare = 比較してマージ…
 compare-title = 比較してマージ
 compare-intro = アクティブなコレクションを別のものと比較し、選んだ変更だけを取り込みます。何もこのマシンから出ません。

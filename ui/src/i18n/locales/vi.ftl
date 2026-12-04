@@ -1465,6 +1465,7 @@ workspace-pack-importing = Đang nhập…
 workspace-pack-hint = Một .fcappack gói bộ sưu tập đang hoạt động cùng các tài nguyên cục bộ của nó vào một tệp di động duy nhất — chia sẻ toàn bộ bố cục, không cần máy chủ. Nhập sẽ đưa nó vào như một bộ sưu tập mới và chuyển sang đó.
 workspace-pack-exported = Đã xuất "{ $name }" — { $bundled } tài nguyên đã gói, { $external } bên ngoài.
 workspace-pack-imported = Đã nhập "{ $name }" — { $scenes } cảnh, { $relinked } tài nguyên đã liên kết lại, { $external } bên ngoài.
+workspace-pack-held = { $held } nguồn mạng được giữ lại khi nhập: mỗi nguồn chỉ bắt đầu khi bạn nhấn ↻ Thử lại của nó.
 workspace-compare = So sánh & hợp nhất…
 compare-title = So sánh & hợp nhất
 compare-intro = So sánh bộ sưu tập đang hoạt động với một bộ khác và chỉ lấy về những thay đổi bạn chọn. Không có gì rời khỏi máy này.

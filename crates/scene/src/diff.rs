@@ -197,7 +197,13 @@ pub fn diff_collections(base: &Collection, other: &Collection) -> CollectionDiff
                 renamed_from: None,
                 aspects: Vec::new(),
             }),
-            Some(base_source) if base_source != source => {
+            // A hold alone (S-27) is no difference: a pack's network sources
+            // arrive held, and the same source unheld here is the same source.
+            Some(base_source)
+                if base_source.name != source.name
+                    || base_source.settings != source.settings
+                    || base_source.audio != source.audio =>
+            {
                 let renamed_from =
                     (base_source.name != source.name).then(|| base_source.name.clone());
                 let mut aspects = Vec::new();

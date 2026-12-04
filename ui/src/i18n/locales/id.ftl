@@ -1488,6 +1488,7 @@ workspace-pack-importing = Mengimpor…
 workspace-pack-hint = Sebuah .fcappack membundel koleksi aktif beserta aset lokalnya menjadi satu berkas portabel — bagikan seluruh tata letak, tanpa server. Impor menempatkannya sebagai koleksi baru dan beralih ke sana.
 workspace-pack-exported = "{ $name }" diekspor — { $bundled } aset dibundel, { $external } eksternal.
 workspace-pack-imported = "{ $name }" diimpor — { $scenes } scene, { $relinked } aset ditautkan ulang, { $external } eksternal.
+workspace-pack-held = { $held } sumber jaringan tiba dalam keadaan ditahan: masing-masing baru mulai saat Anda menekan ↻ Coba lagi-nya.
 workspace-compare = Bandingkan & gabungkan…
 compare-title = Bandingkan & gabungkan
 compare-intro = Bandingkan koleksi aktif dengan koleksi lain dan tarik hanya perubahan yang Anda pilih. Tidak ada yang keluar dari mesin ini.

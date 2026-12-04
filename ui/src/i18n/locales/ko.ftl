@@ -1465,6 +1465,7 @@ workspace-pack-importing = 가져오는 중…
 workspace-pack-hint = .fcappack은 활성 모음과 로컬 에셋을 하나의 이동 가능한 파일로 묶습니다 — 서버 없이 전체 레이아웃을 공유하세요. 가져오기는 이를 새 모음으로 불러와 전환합니다.
 workspace-pack-exported = "{ $name }" 내보냄 — 에셋 { $bundled }개 묶음, { $external }개 외부.
 workspace-pack-imported = "{ $name }" 가져옴 — 장면 { $scenes }개, 에셋 { $relinked }개 재연결, { $external }개 외부.
+workspace-pack-held = 네트워크 소스 { $held }개가 보류된 상태로 도착했습니다. 각 소스는 ↻ 다시 시도을(를) 눌러야만 시작됩니다.
 workspace-compare = 비교 및 병합…
 compare-title = 비교 및 병합
 compare-intro = 활성 모음을 다른 모음과 비교하고 선택한 변경 사항만 가져옵니다. 아무것도 이 컴퓨터를 떠나지 않습니다.

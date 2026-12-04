@@ -271,6 +271,8 @@ export type PackImportReport = {
   relinked: number;
   external: number;
   attribution: number;
+  /** Network sources that arrived held, each waiting for its Retry (S-27). */
+  held: number;
 };
 
 /** Export the active scene collection to `dest` as a portable `.fcappack`

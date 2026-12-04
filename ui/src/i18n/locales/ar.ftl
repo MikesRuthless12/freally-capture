@@ -1452,6 +1452,7 @@ workspace-pack-importing = جارٍ الاستيراد…
 workspace-pack-hint = يجمع ملف ‎.fcappack المجموعة النشطة مع أصولها المحلية في ملف واحد قابل للنقل — شارك تخطيطًا كاملاً بلا خادم. الاستيراد يضعه كمجموعة جديدة ويبدّل إليها.
 workspace-pack-exported = تم تصدير «{ $name }» — { $bundled } أصل مُضمَّن، { $external } خارجي.
 workspace-pack-imported = تم استيراد «{ $name }» — { $scenes } مشهد، { $relinked } أصل مُعاد ربطه، { $external } خارجي.
+workspace-pack-held = وصل { $held } من مصادر الشبكة موقوفًا: لا يبدأ كلٌّ منها إلا حين تضغط ↻ إعادة المحاولة الخاص به.
 workspace-compare = مقارنة ودمج…
 compare-title = مقارنة ودمج
 compare-intro = قارن المجموعة النشطة بأخرى واستورد فقط التغييرات التي تختارها. لا شيء يغادر هذا الجهاز.

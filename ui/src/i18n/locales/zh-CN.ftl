@@ -1471,6 +1471,7 @@ workspace-pack-importing = 正在导入…
 workspace-pack-hint = 一个 .fcappack 文件将活动集合及其本地素材打包为单个便携文件 — 分享整套布局，无需服务器。导入会将其作为新集合载入并切换过去。
 workspace-pack-exported = 已导出"{ $name }" — { $bundled } 个素材已打包，{ $external } 个为外部。
 workspace-pack-imported = 已导入"{ $name }" — { $scenes } 个场景、{ $relinked } 个素材已重新链接、{ $external } 个为外部。
+workspace-pack-held = { $held } 个网络源以暂停状态导入：每个源只有在你按下它的 ↻ 重试 后才会启动。
 workspace-compare = 比较并合并…
 compare-title = 比较并合并
 compare-intro = 将当前集合与另一个集合比较，只引入你选择的更改。任何内容都不会离开本机。

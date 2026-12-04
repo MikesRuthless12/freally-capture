@@ -504,13 +504,16 @@ impl StudioState {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Force one source to restart on the engine's next tick. No model
-    /// change and nothing persisted — just a reconcile nudge (the recovery
-    /// path for errored captures).
+    /// Force one source to restart on the engine's next tick: the recovery
+    /// path for errored captures. For a held source (S-27) this is also the
+    /// person's go-ahead: the hold is released and saved.
     pub fn retry_source(&self, source: SourceId) -> Result<(), String> {
         let mut core = self.lock();
         if core.collection.source(source).is_none() {
             return Err("source not found".to_string());
+        }
+        if core.collection.release_source(source) {
+            core.dirty_since.get_or_insert_with(Instant::now);
         }
         *core.retry_nonces.entry(source).or_insert(0) += 1;
         core.revision += 1;
@@ -2408,6 +2411,14 @@ fn run_studio<R: Runtime>(app: AppHandle<R>, core: Arc<Mutex<StudioCore>>) {
                         static_specs.remove(&source.id);
                         compositor.remove_source(source.id);
                         capture_specs.insert(source.id, spec);
+                        // ⛔ A held source (from a pack, reaching the network)
+                        // never starts: it waits for the person's Retry (S-27).
+                        if let Some(status) = held_status(source) {
+                            statuses.insert(source.id, status);
+                            statuses_changed = true;
+                            keep_ids.push(source.id);
+                            continue;
+                        }
                         // CAP-N74: seed the display's tone-map registry from
                         // settings and remember whether its output is HDR
                         // (the badge that suggests enabling an operator).
@@ -4524,7 +4535,9 @@ fn run_studio<R: Runtime>(app: AppHandle<R>, core: Arc<Mutex<StudioCore>>) {
             });
             let mut due: Vec<SourceId> = Vec::new();
             for source in &scene_sources {
-                let errored = auto_recoverable(&source.settings)
+                // A held source waits for the person, never for a timer (S-27).
+                let errored = !source.held
+                    && auto_recoverable(&source.settings)
                     && statuses
                         .get(&source.id)
                         .is_some_and(|status| status.state == "error");
@@ -4704,6 +4717,20 @@ fn start_game_capture(
     _acknowledged: bool,
 ) -> Result<CaptureSession, CaptureError> {
     fcap_capture::start_capture(capture_id)
+}
+
+/// What a held source shows instead of starting (Gemini's review, S-27): an
+/// error whose Retry is the person's go-ahead. `None` for a source that may
+/// start.
+fn held_status(source: &fcap_scene::Source) -> Option<SourceRuntime> {
+    source.held.then(|| {
+        SourceRuntime::error(
+            "held",
+            "this source came in an imported pack and reaches the network, so it waits \
+             for you: press Retry to start it"
+                .to_string(),
+        )
+    })
 }
 
 fn is_capture_backed(settings: &SourceSettings) -> bool {
@@ -5865,6 +5892,29 @@ pub(crate) fn encode_program_jpeg(
 
 #[cfg(test)]
 mod tests {
+    /// S-27 (Gemini, 2026-12-01): a held source (from a pack) does not start;
+    /// it shows as an error whose Retry is the person's go-ahead.
+    #[test]
+    fn a_held_source_waits_for_retry_and_a_released_one_starts() {
+        use fcap_scene::{Source, SourceSettings};
+        let mut source = Source::new(
+            "Page",
+            SourceSettings::Browser {
+                url: "http://127.0.0.1:9000/".into(),
+                width: 640,
+                height: 360,
+                fps: 30,
+                transparent: true,
+            },
+        );
+        source.held = true;
+        let status = super::held_status(&source).expect("held");
+        assert_eq!(status.error_code, Some("held"));
+        assert!(status.error_message.unwrap().contains("Retry"));
+        source.held = false;
+        assert!(super::held_status(&source).is_none());
+    }
+
     /// S-12 (Gemini, 2026-12-01): the active collection's name from
     /// `workspace.json` (which a restored backup writes) is a file name, never
     /// a path: the autosave writes to it.

@@ -193,6 +193,8 @@ export function PropertiesDialog({
     delete settings.id;
     delete settings.name;
     delete settings.audio;
+    // A hold (S-27) is not a setting: saving the properties releases it.
+    delete settings.held;
     return settings as SourceSettings;
   });
   const [error, setError] = useState<string | null>(null);

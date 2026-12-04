@@ -1488,6 +1488,7 @@ workspace-pack-importing = İçe aktarılıyor…
 workspace-pack-hint = Bir .fcappack, etkin koleksiyonu ve yerel varlıklarını tek bir taşınabilir dosyada bir araya getirir — sunucu olmadan tüm bir düzeni paylaşın. İçe aktarma, bunu yeni bir koleksiyon olarak yerleştirir ve ona geçer.
 workspace-pack-exported = "{ $name }" dışa aktarıldı — { $bundled } varlık paketlendi, { $external } harici.
 workspace-pack-imported = "{ $name }" içe aktarıldı — { $scenes } sahne, { $relinked } varlık yeniden bağlandı, { $external } harici.
+workspace-pack-held = { $held } ağ kaynağı beklemede geldi: her biri ancak ↻ Yeniden dene düğmesine bastığınızda başlar.
 workspace-compare = Karşılaştır ve birleştir…
 compare-title = Karşılaştır ve birleştir
 compare-intro = Etkin koleksiyonu bir başkasıyla karşılaştırın ve yalnızca seçtiğiniz değişiklikleri alın. Hiçbir şey bu makineden çıkmaz.

@@ -1488,6 +1488,7 @@ workspace-pack-importing = Importeren…
 workspace-pack-hint = Een .fcappack bundelt de actieve collectie plus de lokale assets in één draagbaar bestand — deel een hele lay-out, zonder server. Importeren zet het neer als een nieuwe collectie en schakelt ernaartoe.
 workspace-pack-exported = "{ $name }" geëxporteerd — { $bundled } asset(s) gebundeld, { $external } extern.
 workspace-pack-imported = "{ $name }" geïmporteerd — { $scenes } scène(s), { $relinked } asset(s) opnieuw gekoppeld, { $external } extern.
+workspace-pack-held = { $held } netwerkbron(nen) kwamen in de wacht binnen: elke bron start pas als je op zijn ↻ Opnieuw drukt.
 workspace-compare = Vergelijken & samenvoegen…
 compare-title = Vergelijken & samenvoegen
 compare-intro = Vergelijk de actieve verzameling met een andere en neem alleen de wijzigingen over die je kiest. Niets verlaat deze machine.

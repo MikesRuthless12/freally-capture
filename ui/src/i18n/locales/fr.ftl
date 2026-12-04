@@ -1488,6 +1488,7 @@ workspace-pack-importing = Importation…
 workspace-pack-hint = Un .fcappack regroupe la collection active et ses ressources locales dans un seul fichier portable — partagez une mise en page entière, sans serveur. L'import le pose comme une nouvelle collection et bascule dessus.
 workspace-pack-exported = « { $name } » exportée — { $bundled } ressource(s) incluse(s), { $external } externe(s).
 workspace-pack-imported = « { $name } » importée — { $scenes } scène(s), { $relinked } ressource(s) reliée(s) à nouveau, { $external } externe(s).
+workspace-pack-held = { $held } source(s) réseau arrivée(s) en attente : chacune ne démarre que lorsque vous appuyez sur son ↻ Réessayer.
 workspace-compare = Comparer et fusionner…
 compare-title = Comparer et fusionner
 compare-intro = Comparez la collection active à une autre et n'importez que les changements que vous choisissez. Rien ne quitte cette machine.

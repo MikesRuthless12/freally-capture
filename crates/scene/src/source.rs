@@ -1164,6 +1164,19 @@ impl Rgba {
 }
 
 impl SourceSettings {
+    /// Whether this source reaches the network as it starts: a Browser page
+    /// (any URL it names), a Freally Link (it dials the host it names), a LAN
+    /// ingest (it listens on every interface). A shared document's sources
+    /// of these kinds arrive held (S-27).
+    pub fn reaches_network(&self) -> bool {
+        matches!(
+            self,
+            SourceSettings::Browser { .. }
+                | SourceSettings::FreallyLink { .. }
+                | SourceSettings::LanIngest { .. }
+        )
+    }
+
     /// Machine name of the kind (stable; used for labels + telemetry-free logs).
     pub fn kind_name(&self) -> &'static str {
         match self {
@@ -1298,6 +1311,12 @@ pub struct Source {
     /// [`crate::Collection::sanitize`] on load.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio: Option<AudioSettings>,
+    /// ⛔ Held: this source came in a shared document (a `.fcappack`) and
+    /// reaches the network, so it does not start until the person releases
+    /// it, by its Retry or by its properties (Gemini's review, S-27). Never
+    /// written while false, so an ordinary document is unchanged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
     #[serde(flatten)]
     pub settings: SourceSettings,
 }
@@ -1316,6 +1335,7 @@ impl Source {
             id: SourceId::new(),
             name,
             audio: settings.has_audio().then(AudioSettings::default),
+            held: false,
             settings,
         }
     }

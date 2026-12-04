@@ -1531,6 +1531,9 @@ export type Source = {
   id: SourceId;
   name: string;
   audio?: AudioSettings | null;
+  /** Came in an imported pack and reaches the network: it starts only on its
+   * Retry or a save of its properties (Gemini's review, S-27). */
+  held?: boolean;
 } & SourceSettings;
 
 // ---------------------------------------------------------------------------
@@ -1991,7 +1994,14 @@ export type AddedItem = {
 export type SourceRuntimeState = "waiting" | "live" | "error";
 
 export type SourceRuntimeErrorCode =
-  "permission" | "cancelled" | "notFound" | "unsupported" | "stopped" | "backend";
+  | "permission"
+  | "cancelled"
+  | "notFound"
+  | "unsupported"
+  | "stopped"
+  | "backend"
+  /** Came in an imported pack and reaches the network: waits for its Retry (S-27). */
+  | "held";
 
 /** Live status of one source (keyed by source id). */
 export type SourceRuntime = {

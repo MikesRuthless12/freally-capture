@@ -25,6 +25,7 @@ import { CompareMergeDialog } from "./CompareMergeDialog";
 import { SnapshotsDialog } from "./SnapshotsDialog";
 import { BackupDialog } from "./BackupDialog";
 import { useT } from "../i18n/t";
+import { packImportSummary } from "../lib/packImportSummary";
 
 const inputClass =
   "min-w-0 flex-1 rounded-md border border-white/10 bg-havoc-panel px-2 py-1 text-xs text-havoc-text outline-none focus:border-havoc-accent/60";
@@ -345,14 +346,7 @@ export function WorkspaceDialog({
       setPackBusy("import");
       packImport(path)
         .then((r) => {
-          setPackMsg(
-            t("workspace-pack-imported", {
-              name: r.collectionName,
-              scenes: r.sceneCount,
-              relinked: r.relinked,
-              external: r.external,
-            }),
-          );
+          setPackMsg(packImportSummary(t, r));
           refresh();
         })
         .catch((err) => setError(String(err)))

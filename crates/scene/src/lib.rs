@@ -677,6 +677,28 @@ impl Collection {
         self.sources.iter().find(|source| source.id == id)
     }
 
+    /// Hold every source that reaches the network (S-27): the collection came
+    /// in a shared document, and none of them may start until the person
+    /// releases it. Returns how many are held.
+    pub fn hold_network_sources(&mut self) -> usize {
+        let mut held = 0;
+        for source in &mut self.sources {
+            if source.settings.reaches_network() {
+                source.held = true;
+                held += 1;
+            }
+        }
+        held
+    }
+
+    /// Release a held source: the person's go-ahead (its Retry). Returns
+    /// whether it was held.
+    pub fn release_source(&mut self, id: SourceId) -> bool {
+        self.source_mut(id)
+            .map(|source| std::mem::take(&mut source.held))
+            .unwrap_or(false)
+    }
+
     pub fn source_mut(&mut self, id: SourceId) -> Option<&mut Source> {
         self.sources.iter_mut().find(|source| source.id == id)
     }
@@ -908,6 +930,8 @@ impl Collection {
         }
         let source = self.source_mut(id).ok_or(SceneError::SourceNotFound)?;
         source.settings = settings;
+        // Saving a source's properties is the person's go-ahead for it (S-27).
+        source.held = false;
         Ok(())
     }
 
@@ -5315,5 +5339,132 @@ mod tests {
             .set_scene_audio_override(scene, mic, None)
             .expect("clears");
         assert!(collection.scene(scene).unwrap().audio_overrides.is_empty());
+    }
+}
+
+/// Gemini's review, S-27: a `.fcappack` is a shared document, and opening one
+/// started its network sources at once: a Browser page aimed at this machine
+/// or the cloud metadata address, a Freally Link dialling a host the pack
+/// names, a LAN ingest listening on every interface. A pack's network sources
+/// now arrive **held**: they do not start until the person releases each one.
+#[cfg(test)]
+mod network_hold_tests {
+    use super::*;
+
+    fn browser(url: &str) -> Source {
+        Source::new(
+            "Overlay",
+            SourceSettings::Browser {
+                url: url.into(),
+                width: 640,
+                height: 360,
+                fps: 30,
+                transparent: true,
+            },
+        )
+    }
+
+    fn collection_with(sources: Vec<Source>) -> (Collection, Vec<SourceId>) {
+        let mut collection = Collection::new();
+        let scene = collection.active_scene;
+        let ids = sources
+            .into_iter()
+            .map(|source| {
+                collection
+                    .add_item_with_new_source(scene, source)
+                    .expect("added")
+                    .0
+            })
+            .collect();
+        (collection, ids)
+    }
+
+    #[test]
+    fn a_packs_network_sources_are_held_and_nothing_else() {
+        let (mut collection, ids) = collection_with(vec![
+            browser("http://169.254.169.254/latest/meta-data/"),
+            Source::new(
+                "Link",
+                SourceSettings::FreallyLink {
+                    host: "203.0.113.7".into(),
+                    port: 9720,
+                    label: String::new(),
+                    key: String::new(),
+                },
+            ),
+            Source::new(
+                "Phone",
+                SourceSettings::LanIngest {
+                    protocol: IngestProtocol::default(),
+                    port: 9710,
+                    passphrase: String::new(),
+                },
+            ),
+            Source::new(
+                "Backdrop",
+                SourceSettings::Color {
+                    color: Rgba::new(1, 2, 3, 255),
+                    width: 64,
+                    height: 64,
+                },
+            ),
+        ]);
+        assert_eq!(collection.hold_network_sources(), 3);
+        let held: Vec<bool> = ids
+            .iter()
+            .map(|id| collection.source(*id).unwrap().held)
+            .collect();
+        assert_eq!(held, [true, true, true, false]);
+    }
+
+    #[test]
+    fn a_hold_survives_a_save_and_a_load_and_is_not_written_when_off() {
+        let (mut collection, ids) = collection_with(vec![browser("https://example.com/")]);
+        let unheld = serde_json::to_string(&collection).unwrap();
+        assert!(
+            !unheld.contains("\"held\""),
+            "nothing new in an ordinary document"
+        );
+        collection.hold_network_sources();
+        let json = serde_json::to_string(&collection).unwrap();
+        let mut back: Collection = serde_json::from_str(&json).unwrap();
+        back.sanitize();
+        assert!(
+            back.source(ids[0]).unwrap().held,
+            "a load does not release it"
+        );
+    }
+
+    #[test]
+    fn the_person_releases_a_held_source_by_retry_or_by_its_properties() {
+        let (mut collection, ids) = collection_with(vec![
+            browser("http://127.0.0.1:8080/"),
+            browser("http://127.0.0.1:8081/"),
+        ]);
+        collection.hold_network_sources();
+        assert!(collection.release_source(ids[0]));
+        assert!(!collection.source(ids[0]).unwrap().held);
+        assert!(!collection.release_source(ids[0]), "already released");
+        collection
+            .update_source_settings(
+                ids[1],
+                SourceSettings::Browser {
+                    url: "http://127.0.0.1:8081/".into(),
+                    width: 640,
+                    height: 360,
+                    fps: 30,
+                    transparent: true,
+                },
+            )
+            .unwrap();
+        assert!(!collection.source(ids[1]).unwrap().held);
+    }
+
+    #[test]
+    fn a_hold_alone_is_no_difference_between_two_collections() {
+        let (base, _) = collection_with(vec![browser("https://example.com/")]);
+        let mut other = base.clone();
+        other.hold_network_sources();
+        assert!(diff_collections(&base, &other).sources.is_empty());
     }
 }

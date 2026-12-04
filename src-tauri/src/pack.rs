@@ -111,6 +111,8 @@ pub struct PackImportReport {
     pub source_count: usize,
     /// Assets extracted and relinked into the new collection.
     pub relinked: usize,
+    /// Network sources that arrived held, each waiting for its Retry (S-27).
+    pub held: usize,
     /// Assets the pack recorded as external — now (likely) missing on this
     /// machine; the missing-files doctor will surface them.
     pub external: usize,
@@ -339,8 +341,13 @@ fn read_pack_within<R: Read + Seek>(reader: R, caps: Caps) -> Result<ParsedPack,
             filter.insert("enabled".into(), serde_json::Value::Bool(false));
         }
     });
-    let collection: Collection = serde_json::from_value(collection_value)
+    let mut collection: Collection = serde_json::from_value(collection_value)
         .map_err(|err| format!("bad collection in pack: {err}"))?;
+    // ⛔ Nor does it reach the network on import (Gemini's review, S-27): a
+    // Browser page aimed at this machine or the cloud metadata address, a
+    // Link dialling a host the pack names, a LAN ingest listening on every
+    // interface. Each arrives held, for the person to start by its Retry.
+    collection.hold_network_sources();
 
     // Pull the bytes for every asset the manifest says is bundled.
     let mut assets: HashMap<String, Vec<u8>> = HashMap::new();
@@ -502,6 +509,12 @@ pub async fn pack_import<R: Runtime>(
         relinked,
         external,
         attribution,
+        held: pack
+            .collection
+            .sources
+            .iter()
+            .filter(|source| source.held)
+            .count(),
     };
 
     // Write the new collection to its own file, then switch to it (which saves
@@ -644,6 +657,46 @@ mod tests {
             matches!(&filters[0].kind, fcap_scene::FilterKind::UserShader { source, .. } if source == "loop {}")
         );
         assert!(filters[1].enabled, "every other filter as it was");
+    }
+
+    /// S-27 (Gemini, 2026-12-01): a pack's network sources (a Browser page, a
+    /// Freally Link, a LAN ingest) arrive held, for the person to start each
+    /// one; nothing in it reaches the network on import.
+    #[test]
+    fn a_packs_network_sources_arrive_held() {
+        let mut collection = Collection::new();
+        let scene = collection.active_scene().id;
+        let page = Source::new(
+            "Page",
+            SourceSettings::Browser {
+                url: "http://127.0.0.1:9000/admin".into(),
+                width: 640,
+                height: 360,
+                fps: 30,
+                transparent: true,
+            },
+        );
+        let (page_id, _) = collection
+            .add_item_with_new_source(scene, page)
+            .expect("seed");
+        let backdrop = Source::new(
+            "Backdrop",
+            SourceSettings::Color {
+                color: Rgba::new(1, 2, 3, 255),
+                width: 64,
+                height: 64,
+            },
+        );
+        let (backdrop_id, _) = collection
+            .add_item_with_new_source(scene, backdrop)
+            .expect("seed");
+
+        let mut buf = Cursor::new(Vec::new());
+        write_pack(&mut buf, &collection, "Show", "t", |_| unreachable!()).expect("export");
+        buf.set_position(0);
+        let parsed = read_pack(buf).expect("import");
+        assert!(parsed.collection.source(page_id).unwrap().held);
+        assert!(!parsed.collection.source(backdrop_id).unwrap().held);
     }
 
     /// S-16 (Gemini, 2026-12-01): what a pack inflates to is bounded, its
