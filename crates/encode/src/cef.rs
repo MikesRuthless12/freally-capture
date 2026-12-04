@@ -16,6 +16,15 @@
 //! extraction — the same trusted source vouches for both the file and its
 //! hash. A mismatch refuses the install.
 //!
+//! Hardened after Gemini's review (S-17): HTTPS only and no redirect followed
+//! ([`agent`]); the index, the download and the unpacked archive each capped;
+//! the index's file name taken only as one plain `cef_binary_…_minimal.tar.bz2`
+//! name; the archive unpacked entry by entry ([`extract_entries`]). Not done:
+//! pinning a SHA-256. The index publishes SHA-1 only, and pinning one build's
+//! digest would freeze the runtime at that build, giving up the in-line
+//! Chromium security updates the pin to a major exists for; TLS to the CDN is
+//! the trust root either way.
+//!
 //! This module ships the **download + verify + extract** half. The browser
 //! source that *renders* through the extracted runtime is the named follow-on
 //! milestone (it needs the CEF host process + the compositor tap); the runtime
@@ -34,6 +43,42 @@ use thiserror::Error;
 
 const INDEX_URL: &str = "https://cef-builds.spotifycdn.com/index.json";
 const FILE_BASE: &str = "https://cef-builds.spotifycdn.com/";
+
+/// The most the build index may be read (about 11 MB today). Gemini's review,
+/// S-17: it was read with no limit.
+const MAX_INDEX_BYTES: u64 = 64 * 1024 * 1024;
+/// The most one runtime download may be, whatever the index declares (a
+/// `minimal` archive is about 170 MB).
+const MAX_DOWNLOAD_BYTES: u64 = 1024 * 1024 * 1024;
+/// The most a runtime archive may unpack to, every entry together.
+const MAX_UNPACKED_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+
+/// The HTTP agent for the index and the archive (S-17): HTTPS only, and no
+/// redirect followed at all: the CDN serves both directly (checked
+/// 2026-12-04), so a redirect is never the CDN's own answer.
+fn agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(30))
+        .timeout_read(Duration::from_secs(60))
+        .https_only(true)
+        .redirects(0)
+        .build()
+}
+
+/// GET `url` with [`agent`], refusing anything but a 200.
+fn get(url: &str) -> Result<ureq::Response, CefError> {
+    let response = agent()
+        .get(url)
+        .call()
+        .map_err(|err| CefError::Http(err.to_string()))?;
+    if response.status() != 200 {
+        return Err(CefError::Http(format!(
+            "the CEF CDN answered {} for {url}",
+            response.status()
+        )));
+    }
+    Ok(response)
+}
 
 /// The CEF line the **browser host** is built against.
 ///
@@ -161,15 +206,7 @@ pub struct CefBuild {
 /// Blocking — run off the UI thread.
 pub fn resolve_build() -> Result<CefBuild, CefError> {
     let key = platform_key().ok_or(CefError::Unsupported)?;
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(30))
-        .timeout_read(Duration::from_secs(60))
-        .build();
-    let reader = agent
-        .get(INDEX_URL)
-        .call()
-        .map_err(|err| CefError::Http(err.to_string()))?
-        .into_reader();
+    let reader = get(INDEX_URL)?.into_reader().take(MAX_INDEX_BYTES);
     let index: Index = serde_json::from_reader(BufReader::new(reader))
         .map_err(|err| CefError::Http(format!("could not parse the CEF index: {err}")))?;
     pick_build(&index, key, PINNED_CEF_MAJOR).ok_or(CefError::PinnedUnavailable(PINNED_CEF_MAJOR))
@@ -211,7 +248,20 @@ fn cef_major(cef_version: &str) -> Option<u32> {
 }
 
 fn is_usable_minimal(f: &FileEntry) -> bool {
-    f.kind.eq_ignore_ascii_case("minimal") && f.sha1.len() == 40 && !f.name.is_empty()
+    f.kind.eq_ignore_ascii_case("minimal") && f.sha1.len() == 40 && plain_archive_name(&f.name)
+}
+
+/// One plain CEF `minimal` archive name, as the CDN names them (S-17: the
+/// index's `name` went into the download URL unchecked): `cef_binary_…`
+/// ending `_minimal.tar.bz2`, of letters, digits and `. _ + -` only, so it
+/// can be no path, no query and no other file.
+fn plain_archive_name(name: &str) -> bool {
+    name.starts_with("cef_binary_")
+        && name.ends_with("_minimal.tar.bz2")
+        && !name.contains("..")
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'+' | b'-'))
 }
 
 /// Order key from the embedded `chromium-X.Y.Z.W` in a `cef_version` string.
@@ -375,51 +425,41 @@ fn download_and_verify(
     progress: &mut impl FnMut(FetchProgress),
     cancel: &AtomicBool,
 ) -> Result<(), CefError> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(30))
-        .timeout_read(Duration::from_secs(60))
-        .build();
-    let response = agent
-        .get(&build.url)
-        .call()
-        .map_err(|err| CefError::Http(err.to_string()))?;
+    let response = get(&build.url)?;
     let total = response
         .header("Content-Length")
         .and_then(|value| value.parse::<u64>().ok())
         .or(Some(build.size_bytes));
     let mut reader = response.into_reader();
+    // No more than the index declared (S-17: there was no cap at all).
+    let limit = match build.size_bytes {
+        0 => MAX_DOWNLOAD_BYTES,
+        declared => declared.min(MAX_DOWNLOAD_BYTES),
+    };
 
     let mut out = File::create(partial)?;
     let mut hasher = Sha1::new();
-    let mut received = 0u64;
-    let mut buffer = vec![0u8; 256 * 1024];
     let started = Instant::now();
     let mut last_emit = Instant::now() - Duration::from_secs(1);
-
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(CefError::Cancelled);
-        }
-        let read = reader
-            .read(&mut buffer)
-            .map_err(|err| CefError::Http(err.to_string()))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-        out.write_all(&buffer[..read])?;
-        received += read as u64;
-        if last_emit.elapsed() >= Duration::from_millis(100) {
-            let elapsed = started.elapsed().as_secs_f64().max(0.001);
-            progress(FetchProgress {
-                phase: FetchPhase::Downloading,
-                received,
-                total,
-                bytes_per_sec: (received as f64 / elapsed) as u64,
-            });
-            last_emit = Instant::now();
-        }
-    }
+    let received = copy_capped(
+        &mut reader,
+        &mut out,
+        &mut hasher,
+        limit,
+        cancel,
+        &mut |received| {
+            if last_emit.elapsed() >= Duration::from_millis(100) {
+                let elapsed = started.elapsed().as_secs_f64().max(0.001);
+                progress(FetchProgress {
+                    phase: FetchPhase::Downloading,
+                    received,
+                    total,
+                    bytes_per_sec: (received as f64 / elapsed) as u64,
+                });
+                last_emit = Instant::now();
+            }
+        },
+    )?;
     out.sync_all()?;
     drop(out);
 
@@ -439,6 +479,41 @@ fn download_and_verify(
     Ok(())
 }
 
+/// Copy `reader` into `out`, hashing it, until it ends or `cancel` is set;
+/// past `limit` bytes it stops with an error. Reports the bytes so far to
+/// `received`. Returns how many it copied.
+fn copy_capped(
+    reader: &mut impl Read,
+    out: &mut impl Write,
+    hasher: &mut Sha1,
+    limit: u64,
+    cancel: &AtomicBool,
+    received_so_far: &mut dyn FnMut(u64),
+) -> Result<u64, CefError> {
+    let mut received = 0u64;
+    let mut buffer = vec![0u8; 256 * 1024];
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(CefError::Cancelled);
+        }
+        let read = reader
+            .read(&mut buffer)
+            .map_err(|err| CefError::Http(err.to_string()))?;
+        if read == 0 {
+            return Ok(received);
+        }
+        received += read as u64;
+        if received > limit {
+            return Err(CefError::Http(format!(
+                "the CEF download is larger than the {limit} bytes the index declared"
+            )));
+        }
+        hasher.update(&buffer[..read]);
+        out.write_all(&buffer[..read])?;
+        received_so_far(received);
+    }
+}
+
 fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
@@ -449,15 +524,121 @@ fn hex(bytes: &[u8]) -> String {
 
 /// Extract a `.tar.bz2` into `target_dir`. `MultiBzDecoder` handles CEF's
 /// multi-stream bzip2 (concatenated streams — a single-stream decoder would stop
-/// after the first and truncate the tar). `tar`'s `unpack` sanitizes member
-/// paths (traversal entries are refused), and the archive was SHA-1-verified.
+/// after the first and truncate the tar). The archive was SHA-1-verified, and
+/// [`extract_entries`] checks every entry besides.
 fn extract_tar_bz2(archive: &Path, target_dir: &Path) -> Result<(), CefError> {
     let file = File::open(archive)?;
     let decoder = bzip2::read::MultiBzDecoder::new(BufReader::new(file));
-    let mut tar = tar::Archive::new(decoder);
-    tar.unpack(target_dir)
-        .map_err(|err| CefError::Archive(err.to_string()))?;
+    extract_entries(tar::Archive::new(decoder), target_dir, MAX_UNPACKED_BYTES)
+}
+
+/// Unpack `archive` into `target_dir` entry by entry (Gemini's review, S-17:
+/// `tar::unpack` took the whole archive as it came). Every entry must sit
+/// under one top-level `cef_binary*` folder with plain path parts; only
+/// files, folders and symlinks that stay inside that folder are taken (no
+/// hard links, devices or pipes); and all of it together stays under `cap`
+/// bytes.
+fn extract_entries<R: Read>(
+    mut archive: tar::Archive<R>,
+    target_dir: &Path,
+    cap: u64,
+) -> Result<(), CefError> {
+    use std::path::Component;
+    let refuse = |why: String| CefError::Archive(why);
+    let mut top: Option<std::ffi::OsString> = None;
+    let mut unpacked = 0u64;
+    for entry in archive.entries().map_err(|err| refuse(err.to_string()))? {
+        let mut entry = entry.map_err(|err| refuse(err.to_string()))?;
+        let path = entry
+            .path()
+            .map_err(|err| refuse(err.to_string()))?
+            .into_owned();
+        if !path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+        {
+            return Err(refuse(format!(
+                "an entry with an unsafe path: {}",
+                path.display()
+            )));
+        }
+        let first = path
+            .components()
+            .next()
+            .map(|part| part.as_os_str().to_owned())
+            .ok_or_else(|| refuse("an entry with an empty path".into()))?;
+        if !first.to_string_lossy().starts_with("cef_binary") {
+            return Err(refuse(format!(
+                "an entry outside the runtime: {}",
+                path.display()
+            )));
+        }
+        if top.get_or_insert_with(|| first.clone()) != &first {
+            return Err(refuse("more than one top-level folder".into()));
+        }
+        match entry.header().entry_type() {
+            tar::EntryType::Regular | tar::EntryType::Directory => {}
+            tar::EntryType::Symlink => {
+                let target = entry
+                    .link_name()
+                    .map_err(|err| refuse(err.to_string()))?
+                    .ok_or_else(|| refuse("a symlink with no target".into()))?;
+                if !link_stays_inside(&path, &target) {
+                    return Err(refuse(format!(
+                        "a symlink leaving the runtime: {} -> {}",
+                        path.display(),
+                        target.display()
+                    )));
+                }
+            }
+            other => {
+                return Err(refuse(format!(
+                    "an entry of a kind not taken ({other:?}): {}",
+                    path.display()
+                )))
+            }
+        }
+        unpacked = unpacked.saturating_add(entry.header().size().unwrap_or(u64::MAX));
+        if unpacked > cap {
+            return Err(refuse(format!(
+                "the archive unpacks to more than {cap} bytes"
+            )));
+        }
+        if !entry
+            .unpack_in(target_dir)
+            .map_err(|err| refuse(err.to_string()))?
+        {
+            return Err(refuse(format!(
+                "an entry outside the folder: {}",
+                path.display()
+            )));
+        }
+    }
     Ok(())
+}
+
+/// Whether a symlink at `entry` pointing at `target` stays inside the top-level
+/// folder `entry` starts with: a relative target whose `..`s never climb out.
+fn link_stays_inside(entry: &Path, target: &Path) -> bool {
+    use std::path::Component;
+    let mut stack: Vec<&std::ffi::OsStr> = match entry.parent() {
+        Some(parent) => parent.iter().collect(),
+        None => return false,
+    };
+    for part in target.components() {
+        match part {
+            Component::Normal(name) => stack.push(name),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                stack.pop();
+                if stack.is_empty() {
+                    return false;
+                }
+            }
+            Component::RootDir | Component::Prefix(_) => return false,
+        }
+    }
+    !stack.is_empty()
 }
 
 /// The single top-level directory the CEF archive unpacked into.
@@ -475,6 +656,153 @@ fn top_level_dir(dir: &Path) -> Result<String, CefError> {
     Err(CefError::Archive(
         "the CEF archive had no cef_binary_* directory".into(),
     ))
+}
+
+#[cfg(test)]
+mod s17_tests {
+    use super::*;
+
+    const GOOD: &str =
+        "cef_binary_151.3.24+g2384915+chromium-151.0.7922.174_windows64_minimal.tar.bz2";
+
+    /// S-17 (Gemini, 2026-12-01): the index's `name` went into the download
+    /// URL unchecked. Only one plain `cef_binary_…_minimal.tar.bz2` name is taken.
+    #[test]
+    fn a_file_name_from_the_index_is_one_plain_minimal_archive_name() {
+        assert!(plain_archive_name(GOOD));
+        for bad in [
+            "",
+            "../cef_binary_x_minimal.tar.bz2",
+            "cef_binary_x/../../y_minimal.tar.bz2",
+            "cef_binary_x\\y_minimal.tar.bz2",
+            "evil_minimal.tar.bz2",
+            "cef_binary_x_minimal.tar.bz2?x=1",
+            "cef_binary_x_minimal.tar.xz",
+        ] {
+            assert!(!plain_archive_name(bad), "{bad:?}");
+        }
+    }
+
+    fn archive(build: impl FnOnce(&mut tar::Builder<Vec<u8>>)) -> Vec<u8> {
+        let mut builder = tar::Builder::new(Vec::new());
+        build(&mut builder);
+        builder.into_inner().unwrap()
+    }
+
+    fn file(builder: &mut tar::Builder<Vec<u8>>, path: &str, bytes: &[u8]) {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(bytes.len() as u64);
+        header.set_entry_type(tar::EntryType::Regular);
+        header.set_mode(0o644);
+        builder.append_data(&mut header, path, bytes).unwrap();
+    }
+
+    fn link(builder: &mut tar::Builder<Vec<u8>>, kind: tar::EntryType, path: &str, target: &str) {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(0);
+        header.set_entry_type(kind);
+        header.set_mode(0o777);
+        builder.append_link(&mut header, path, target).unwrap();
+    }
+
+    fn unpack(bytes: Vec<u8>, cap: u64) -> Result<(), CefError> {
+        let dir = std::env::temp_dir().join(format!(
+            "fcap-cef-s17-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let result = extract_entries(tar::Archive::new(std::io::Cursor::new(bytes)), &dir, cap);
+        let _ = std::fs::remove_dir_all(&dir);
+        result
+    }
+
+    /// S-17: the archive was unpacked whole by `tar::unpack`, which takes
+    /// links, devices and any top-level path. Each entry is now checked.
+    #[test]
+    fn a_runtime_archive_is_unpacked_entry_by_entry_and_unsafe_ones_refused() {
+        let good = archive(|b| {
+            file(b, "cef_binary_x/Release/libcef.dll", b"dll");
+            file(b, "cef_binary_x/Resources/icudtl.dat", b"icu");
+        });
+        assert!(unpack(good, 1 << 20).is_ok());
+        // A link inside the runtime (macOS's framework has them) is taken;
+        // checked here rather than unpacked, as Windows needs a privilege to
+        // make one.
+        let inside = Path::new("cef_binary_x/Frameworks/Versions/Current");
+        assert!(link_stays_inside(inside, Path::new("A")));
+        assert!(link_stays_inside(inside, Path::new("../Versions/A")));
+        assert!(!link_stays_inside(inside, Path::new("../../../../outside")));
+        assert!(!link_stays_inside(inside, Path::new("/etc/passwd")));
+
+        let outside = archive(|b| file(b, "other_dir/x", b"x"));
+        assert!(
+            unpack(outside, 1 << 20).is_err(),
+            "outside the cef_binary dir"
+        );
+
+        let escaping = archive(|b| {
+            link(
+                b,
+                tar::EntryType::Symlink,
+                "cef_binary_x/out",
+                "../../../etc",
+            );
+        });
+        assert!(
+            unpack(escaping, 1 << 20).is_err(),
+            "a symlink leaving the runtime"
+        );
+
+        let absolute = archive(|b| {
+            link(
+                b,
+                tar::EntryType::Symlink,
+                "cef_binary_x/abs",
+                "/etc/passwd",
+            );
+        });
+        assert!(unpack(absolute, 1 << 20).is_err(), "an absolute symlink");
+
+        let hard = archive(|b| {
+            file(b, "cef_binary_x/a", b"a");
+            link(b, tar::EntryType::Link, "cef_binary_x/b", "cef_binary_x/a");
+        });
+        assert!(unpack(hard, 1 << 20).is_err(), "a hard link");
+
+        let big = archive(|b| file(b, "cef_binary_x/big", &[0u8; 4096]));
+        assert!(unpack(big, 1024).is_err(), "past the size cap");
+    }
+
+    /// S-17: the download had no byte cap. It stops past the size the index
+    /// declared.
+    #[test]
+    fn a_download_stops_past_its_declared_size() {
+        let mut out = Vec::new();
+        let mut hasher = Sha1::new();
+        let ok = copy_capped(
+            &mut &[7u8; 100][..],
+            &mut out,
+            &mut hasher,
+            100,
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+        assert_eq!(ok.unwrap(), 100);
+        let mut out = Vec::new();
+        let over = copy_capped(
+            &mut &[7u8; 101][..],
+            &mut out,
+            &mut hasher,
+            100,
+            &AtomicBool::new(false),
+            &mut |_| {},
+        );
+        assert!(over.is_err());
+    }
 }
 
 #[cfg(test)]
@@ -543,14 +871,14 @@ mod tests {
         let json = r#"{
           "windows64": { "versions": [
             { "cef_version": "118.0.0+gaaaa+chromium-118.0.5993.88", "channel": "stable",
-              "files": [ {"name":"old_minimal.tar.bz2","sha1":"1111111111111111111111111111111111111111","size":100,"type":"minimal"} ] },
+              "files": [ {"name":"cef_binary_118_old_minimal.tar.bz2","sha1":"1111111111111111111111111111111111111111","size":100,"type":"minimal"} ] },
             { "cef_version": "120.0.0+gbbbb+chromium-120.0.6099.109", "channel": "stable",
               "files": [
-                {"name":"new_standard.tar.bz2","sha1":"2222222222222222222222222222222222222222","size":200,"type":"standard"},
-                {"name":"new+minimal.tar.bz2","sha1":"3333333333333333333333333333333333333333","size":150,"type":"minimal"}
+                {"name":"cef_binary_120_new_standard.tar.bz2","sha1":"2222222222222222222222222222222222222222","size":200,"type":"standard"},
+                {"name":"cef_binary_120+new_minimal.tar.bz2","sha1":"3333333333333333333333333333333333333333","size":150,"type":"minimal"}
               ] },
             { "cef_version": "121.0.0+gcccc+chromium-121.0.6167.85", "channel": "beta",
-              "files": [ {"name":"beta_minimal.tar.bz2","sha1":"4444444444444444444444444444444444444444","size":150,"type":"minimal"} ] }
+              "files": [ {"name":"cef_binary_121_beta_minimal.tar.bz2","sha1":"4444444444444444444444444444444444444444","size":150,"type":"minimal"} ] }
           ] }
         }"#;
         let index: Index = serde_json::from_str(json).unwrap();
@@ -560,7 +888,10 @@ mod tests {
         assert_eq!(build.cef_version, "120.0.0+gbbbb+chromium-120.0.6099.109");
         assert_eq!(build.sha1, "3333333333333333333333333333333333333333");
         assert_eq!(build.size_bytes, 150);
-        assert_eq!(build.url, format!("{FILE_BASE}new%2Bminimal.tar.bz2"));
+        assert_eq!(
+            build.url,
+            format!("{FILE_BASE}cef_binary_120%2Bnew_minimal.tar.bz2")
+        );
 
         // The pin is the ABI gate: the OLDER line still resolves to its own
         // newest build, and a line the index has no stable build for resolves
