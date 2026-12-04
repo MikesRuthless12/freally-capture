@@ -8,9 +8,195 @@ Gathered from the history by Freally Bugs' `fixes/harvest.py` (the owner, 2026-1
 cause and everything as a part of my changelogs"*). It is run again after each fix;
 a fix's commit says what broke, why, and how it was fixed.
 
-76 fixes, the newest on 2026-12-03.
+85 fixes, the newest on 2026-12-04.
 
 ## 2026-12
+
+### Browser source host: the Chromium renderer never runs without its sandbox: CEF's bootstrap on Windows, a checked sandbox on Linux, a refusal on macOS (Gemini's review, S-18)
+
+`115900e`, 2026-12-04
+
+What broke: build.rs linked cef_sandbox.lib only when the SDK had it and
+otherwise built the host unsandboxed with a warning; CEF 138+ ships no
+cef_sandbox.lib, so against the pinned CEF 151 every Windows build was
+unsandboxed. On Linux and macOS the backend set no_sandbox = 1 always.
+The host renders arbitrary web pages (one can arrive in an imported
+pack), so a renderer exploit was code execution as the user. Nothing has
+shipped it: no workflow builds the host component and no installer puts
+it on a PC, so no user was exposed.
+
+Why: CEF moved the Windows sandbox to a bootstrap executable that loads
+the client as a DLL, and the host was still a plain executable.
+
+(the rest: `git show 115900e`)
+
+### Browser source host: every subresource load and redirect is gated, and no popup opens (Gemini's review, S-3)
+
+`57af9a7`, 2026-12-04
+
+What broke: the CEF host gated only top-level navigation
+(on_before_browse). It had no resource-request handler and no life-span
+handler, so a page it rendered could load subresources or follow
+redirects to non-web schemes (file:// and UNC paths: on Windows, the
+user's NTLM hash to the named host), and window.open could create a real
+browser window on the desktop.
+
+Why: the request handler implemented one callback, and the client handed
+CEF no life-span handler.
+
+The fix: is_allowed_subresource_url (main.rs, with is_allowed_url beside
+it): http(s), ws(s), data: and blob: of an http(s) origin only. A
+process-lived resource-request handler cancels any load it refuses
+(on_before_resource_load: RV_CANCEL) and rewrites a refused redirect to
+about:blank (on_resource_redirect). A life-span handler refuses every
+popup (on_before_popup returns 1). Each refusal is logged on stderr.
+
+(the rest: `git show 57af9a7`)
+
+### CEF runtime download: HTTPS only with no redirects, capped index, download and unpack, plain file names, and the archive checked entry by entry (Gemini's review, S-17)
+
+`3fac02a`, 2026-12-04
+
+What broke: the Browser source's CEF runtime downloader read the CDN's
+index.json with no size limit, put the index's `name` into the download
+URL unchecked, followed any redirect (cross-host, HTTPS to HTTP: ureq's
+default), downloaded with no byte cap, and unpacked the archive with
+tar::unpack, which takes hard links, devices and symlinks pointing
+anywhere.
+
+Why: it trusted the index and the archive whole because the archive's
+SHA-1 comes from the same index.
+
+The fix: one agent() for both requests, https_only and redirects(0)
+(the CDN serves both directly, checked today), and anything but a 200
+refused. The index is read through take(64 MiB). A file name must be one
+plain cef_binary_..._minimal.tar.bz2 of letters, digits and . _ + -. The
+download stops past the size the index declared (1 GiB at most),
+copy_capped. extract_entries unpacks entry by entry: plain path parts
+under one top-level cef_binary* folder; files, folders and symlinks that
+stay inside it (link_stays_inside) only; no hard links, devices or pipes;
+4 GiB unpacked at most; and unpack_in refusing to write outside.
+
+(the rest: `git show 3fac02a`)
+
+### Native preview: the render thread's handle owns its target, the overlay takes a borrowed window handle, and Linux's Xlib calls are serialized (Gemini's review, S-5)
+
+`8dc6b51`, 2026-12-04
+
+What broke (unsound safe APIs in fcap-preview):
+- CompositionHandle held raw pointers (the DComp visual, the
+  CAMetalLayer, the X11 display) and was Copy, so a handle that outlived
+  its CompositionOverlay built a wgpu surface on freed memory.
+- CompositionOverlay::create(parent: isize) cast any number to an HWND,
+  an NSWindow* or an X11 window; on macOS the overlay then kept that
+  window as a raw, non-owning pointer.
+- Both types claimed Sync; neither needs it.
+- On Linux the overlay's own Xlib connection is not XInitThreads-locked
+  (calling it after GTK started deadlocks), yet the UI thread moved the
+  child window while the render thread presented on that connection.
+
+(the rest: `git show 8dc6b51`)
+
+### App audio and cursor: the activation event is shared and closed by its last holder, samples are read aligned or copied, the capture wait is bounded, and bitmap sizes are checked (Gemini's review, S-21)
+
+`fd7b972`, 2026-12-04
+
+What broke:
+- Per-app audio capture activates asynchronously; the completion handler
+  and the waiting thread shared a raw event HANDLE. On a timeout it was
+  left open for good (a leak per failed start), because closing it could
+  let a late signal hit whatever reused the value.
+- WASAPI's buffer was taken as `&[f32]` with no alignment check:
+  undefined behaviour on an odd address.
+- The capture thread waited on its event with INFINITE.
+- The cursor and key-badge bitmaps sized their buffers as
+  `width * height * 4` in u32, unchecked: a huge or negative (cast) size
+  wrapped to a short buffer that drawing then overran.
+
+The fix: SharedEvent (an Arc around an owned event) is held by the
+handler and the waiter, and closed by the last to let go. samples_at
+reads in place when the pointer is aligned for f32 and copies out with
+read_unaligned when not. The capture loop waits 250 ms at a time and
+looks at `stop` again on every timeout. bgra_len() checks each side is
+1..=4096 and multiplies with checked_mul before any buffer is sized
+(cursor colour and monochrome paths, the DIB fill, the key badge).
+
+(the rest: `git show fd7b972`)
+
+### Game capture hook: the vtable slot is swapped atomically on a page never made newly executable, an unload waits for presents in flight, and a squatted control block is refused (Gemini's review, S-20)
+
+`9f7d92e`, 2026-12-04
+
+What broke, three ways:
+- To patch `Present` the hook made the vtable's page
+  PAGE_EXECUTE_READWRITE, turning DXGI's read-only data into writable code
+  for that moment, and wrote the slot with a plain store while the game's
+  render threads read it.
+- An unload of the DLL alone (an anti-cheat sweep, an eject) restored the
+  slots and returned at once, while a game thread could still be inside a
+  hook, or inside the original present it calls, and come back into freed
+  code.
+- The control block's name is the game's pid, and CreateFileMapping hands
+  back an existing object, so a process that made the name first received
+  the game's frames.
+
+Why: the protection was hard-coded; the slot was a raw pointer write; the
+detach path had nothing to wait on; ERROR_ALREADY_EXISTS was not checked.
+
+(the rest: `git show 9f7d92e`)
+
+### Virtual camera: the shared frame buffer is reached only through pointers, its sequence atomically, and a buffer someone else made first is refused (Gemini's review, S-19)
+
+`165810b`, 2026-12-04
+
+What broke: the app and the frame server (another process) share the
+camera's frames through a named mapping, and both sides took it as a Rust
+slice: `&mut [u8]` in the app's writer, `&[u8]` in the source's reader,
+over memory the other process changes at any moment. Over a `&[u8]` the
+compiler may assume the bytes cannot change, so the seqlock's second read
+of the sequence could be taken for its first and a torn frame pass as
+whole. And the mapping's name is predictable (our pid): CreateFileMapping
+hands back an existing object, so a process that made the name first
+would have fed its frames to the camera.
+
+Why: the transport was written generic over `AsMut<[u8]>` so it could be
+tested over a Vec, and the OS halves handed it slices of the mapping.
+ERROR_ALREADY_EXISTS was never checked.
+
+(the rest: `git show 165810b`)
+
+### Packs: an imported pack's network sources arrive held until the person presses Retry (Gemini's review, S-27)
+
+`9b03594`, 2026-12-04
+
+What broke: opening a .fcappack started its network sources at once. A
+Browser source could load http://127.0.0.1:<port> or the cloud metadata
+address (169.254.169.254) from this machine, a Freally Link dialled a
+host the pack named, and a LAN ingest listened on every interface. The
+pack's author chose all of it; the person importing it was never asked.
+(c54077e had already stopped packs carrying passphrases and Link keys.)
+
+Why: a pack is a shared document, but its sources were trusted like the
+person's own: every source in a collection starts as soon as it loads.
+
+(the rest: `git show 9b03594`)
+
+### Remote guests: the host admits only a caller with the invite's key, and a ban retires the invite (Gemini's review, S-28)
+
+`ce97d94`, 2026-12-04
+
+What broke: the host let in any PeerJS caller that knew its session id.
+An invite carried only that id and an expiry the guest checked; the host
+checked nothing, kept its id across relaunches, and took a raw session id
+as a join target. Anyone who had ever held an invite could call in after
+it expired, and a banned guest came back with a fresh peer id from the
+web join page, which mints a new id on every visit.
+
+Why: the invite codec was written as a proof of concept with no secret
+("nothing here is a security boundary on its own"), and the host's
+connection and call handlers only checked the ban list.
+
+(the rest: `git show ce97d94`)
 
 ### Report a bug: issues go where anyone can file them, and a picture of the window waits on the clipboard (the owner, 2026-12-03)
 
