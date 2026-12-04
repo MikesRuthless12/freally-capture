@@ -18,6 +18,7 @@
 
 #![allow(unsafe_code)]
 
+use std::borrow::Cow;
 use std::mem::size_of;
 use std::slice;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -43,7 +44,7 @@ use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, BLOB, CLSCTX_ALL, COINIT_MULTITHREADED,
 };
 use windows::Win32::System::Threading::{
-    CreateEventW, OpenProcess, QueryFullProcessImageNameW, SetEvent, WaitForSingleObject, INFINITE,
+    CreateEventW, OpenProcess, QueryFullProcessImageNameW, SetEvent, WaitForSingleObject,
     PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::System::Variant::VT_BLOB;
@@ -188,11 +189,74 @@ pub fn list_audio_apps() -> Result<Vec<AudioApp>, AppAudioError> {
     }
 }
 
+/// An event shared by the activation's completion handler and the thread
+/// waiting on it (Gemini's review, S-21), closed when the last of them lets go.
+/// The handle was raw in both: on a timeout it was left open for good, since
+/// closing it could let a late signal reach whatever reused the value.
+#[derive(Clone)]
+struct SharedEvent(Arc<OwnedEvent>);
+
+struct OwnedEvent(HANDLE);
+
+// SAFETY: an event handle may be signalled and waited on from any thread.
+unsafe impl Send for OwnedEvent {}
+// SAFETY: as above; the handle is only ever read.
+unsafe impl Sync for OwnedEvent {}
+
+impl Drop for OwnedEvent {
+    fn drop(&mut self) {
+        // SAFETY: created by `SharedEvent::new`, closed once, by the last holder.
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+impl SharedEvent {
+    fn new() -> Result<Self, AppAudioError> {
+        // SAFETY: an auto-reset, unsignalled, unnamed event.
+        let handle =
+            unsafe { CreateEventW(None, false, false, PCWSTR::null()) }.map_err(backend)?;
+        Ok(Self(Arc::new(OwnedEvent(handle))))
+    }
+
+    fn handle(&self) -> HANDLE {
+        self.0 .0
+    }
+}
+
+/// `count` f32 samples at `data`, as WASAPI handed them (S-21): read in place
+/// when the pointer is aligned for an f32, copied out unaligned when not. It
+/// was taken as `&[f32]` unchecked, undefined behaviour on an odd address.
+///
+/// # Safety
+///
+/// `data` must point at `count * 4` readable bytes, unchanged for the borrow.
+unsafe fn samples_at<'a>(data: *const u8, count: usize) -> Cow<'a, [f32]> {
+    let floats = data.cast::<f32>();
+    if floats.is_aligned() {
+        // SAFETY: aligned (checked), `count` floats readable (the caller's).
+        Cow::Borrowed(unsafe { slice::from_raw_parts(floats, count) })
+    } else {
+        // SAFETY: each read is inside the caller's `count * 4` bytes.
+        Cow::Owned(
+            (0..count)
+                .map(|i| unsafe { floats.add(i).read_unaligned() })
+                .collect(),
+        )
+    }
+}
+
+/// How long the capture thread sleeps on its event before it looks at `stop`
+/// again, whatever WASAPI or the target process does (S-21: it waited for
+/// ever).
+const WAKE_POLL_MS: u32 = 250;
+
 /// The completion handler `ActivateAudioInterfaceAsync` calls back on. It only
 /// signals an event; the caller then reads the result synchronously.
 #[implement(IActivateAudioInterfaceCompletionHandler)]
 struct ActivateHandler {
-    done: HANDLE,
+    done: SharedEvent,
 }
 
 impl IActivateAudioInterfaceCompletionHandler_Impl for ActivateHandler_Impl {
@@ -200,10 +264,9 @@ impl IActivateAudioInterfaceCompletionHandler_Impl for ActivateHandler_Impl {
         &self,
         _op: Option<&IActivateAudioInterfaceAsyncOperation>,
     ) -> windows::core::Result<()> {
-        // SAFETY: `done` is a valid event handle owned by the caller for the
-        // duration of the async activation.
+        // SAFETY: the handler holds its share of the event, so it is open.
         unsafe {
-            let _ = SetEvent(self.done);
+            let _ = SetEvent(self.done.handle());
         }
         Ok(())
     }
@@ -334,9 +397,10 @@ fn capture_loop(
         },
     };
 
-    // SAFETY: the event is valid for the whole activation; the handler holds it.
-    let done = unsafe { CreateEventW(None, false, false, PCWSTR::null()).map_err(backend)? };
-    let handler: IActivateAudioInterfaceCompletionHandler = ActivateHandler { done }.into();
+    // The handler and this thread each hold the event; it closes with the last.
+    let done = SharedEvent::new()?;
+    let handler: IActivateAudioInterfaceCompletionHandler =
+        ActivateHandler { done: done.clone() }.into();
 
     // SAFETY: ActivateAudioInterfaceAsync with the process-loopback virtual
     // device id; we wait on `done`, then read the result. The `pv` pointer is a
@@ -349,21 +413,15 @@ fn capture_loop(
             &handler,
         ) {
             Ok(op) => op,
-            // Close `done` on the early-error path (it isn't waited on here).
-            Err(err) => {
-                let _ = CloseHandle(done);
-                return Err(backend(err));
-            }
+            Err(err) => return Err(backend(err)),
         };
-        // Bounded, so start() is never stuck behind it. On a timeout `done`
-        // is left open: the handler may still signal it later, and a closed
-        // handle's value could by then name another object.
-        if WaitForSingleObject(done, ACTIVATION_TIMEOUT_MS) == WAIT_TIMEOUT {
+        // Bounded, so start() is never stuck behind it. On a timeout the
+        // handler still holds the event, open, until it lets go.
+        if WaitForSingleObject(done.handle(), ACTIVATION_TIMEOUT_MS) == WAIT_TIMEOUT {
             return Err(AppAudioError::Backend(
                 "process loopback activation timed out".into(),
             ));
         }
-        let _ = CloseHandle(done);
 
         let mut hr = windows::core::HRESULT(0);
         let mut activated: Option<windows::core::IUnknown> = None;
@@ -406,7 +464,11 @@ fn capture_loop(
 
         let frame_floats = CHANNELS as usize;
         while !stop.load(Ordering::SeqCst) {
-            if WaitForSingleObject(wake, INFINITE) != WAIT_OBJECT_0 {
+            let woke = WaitForSingleObject(wake, WAKE_POLL_MS);
+            if woke == WAIT_TIMEOUT {
+                continue;
+            }
+            if woke != WAIT_OBJECT_0 {
                 break;
             }
             if stop.load(Ordering::SeqCst) {
@@ -424,9 +486,8 @@ fn capture_loop(
                     break;
                 }
                 if flags & (AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) == 0 && !data.is_null() {
-                    let samples =
-                        slice::from_raw_parts(data as *const f32, frames as usize * frame_floats);
-                    on_frames(samples, SAMPLE_RATE, CHANNELS);
+                    let samples = samples_at(data, frames as usize * frame_floats);
+                    on_frames(&samples, SAMPLE_RATE, CHANNELS);
                 }
                 let _ = capture.ReleaseBuffer(frames);
             }
@@ -456,6 +517,42 @@ mod tests {
         })
         .join()
         .unwrap();
+    }
+
+    /// S-21 (Gemini, 2026-12-01): WASAPI's buffer was taken as `&[f32]` with
+    /// no check that it is 4-byte aligned (undefined behaviour if not). An
+    /// aligned buffer is read in place; any other is copied out byte-wise.
+    #[test]
+    fn samples_are_read_right_whether_the_buffer_is_aligned_or_not() {
+        let values = [0.5f32, -0.25, 1.0, -1.0];
+        let mut bytes = vec![0u8; 4 * values.len() + 1];
+        for (i, v) in values.iter().enumerate() {
+            bytes[1 + i * 4..1 + i * 4 + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        // SAFETY: 16 readable bytes from offset 1, this test's own.
+        let odd = unsafe { samples_at(bytes.as_ptr().add(1), values.len()) };
+        assert_eq!(&*odd, &values);
+        let aligned: Vec<f32> = values.to_vec();
+        // SAFETY: the Vec's own floats.
+        let even = unsafe { samples_at(aligned.as_ptr().cast::<u8>(), values.len()) };
+        assert!(
+            matches!(even, std::borrow::Cow::Borrowed(_)),
+            "read in place"
+        );
+        assert_eq!(&*even, &values);
+    }
+
+    /// S-21: the activation's event belongs to the handler and the waiter
+    /// together, and is closed when the last of them lets go: never left
+    /// open on a timeout, never closed under a late signal.
+    #[test]
+    fn the_activation_event_lives_until_its_last_holder_lets_go() {
+        let event = SharedEvent::new().expect("an event");
+        let other = event.clone();
+        assert_eq!(Arc::strong_count(&event.0), 2);
+        drop(event);
+        // SAFETY: the event is still open: `other` holds it.
+        assert!(unsafe { SetEvent(other.handle()) }.is_ok());
     }
 
     /// B-30: start() returned Ok before the capture was even activated, so a

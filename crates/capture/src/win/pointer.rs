@@ -357,23 +357,26 @@ fn shape_from_hcursor(hcursor_raw: isize) -> Option<PointerShape> {
         let width = bm.bmWidth as u32;
         let full_height = bm.bmHeight as u32; // both halves
         let pitch = width.div_ceil(16) * 2;
-        let mut data = vec![0u8; (pitch * full_height) as usize];
-        // SAFETY: buffer sized to the bitmap's WORD-aligned 1-bpp rows.
-        let copied = unsafe {
-            GetBitmapBits(
-                mask_bmp,
-                data.len() as i32,
-                data.as_mut_ptr() as *mut core::ffi::c_void,
-            )
-        };
-        (copied > 0).then_some(PointerShape {
-            kind: SHAPE_MONOCHROME,
-            width,
-            height: full_height,
-            pitch,
-            hotspot_x: info.xHotspot as i32,
-            hotspot_y: info.yHotspot as i32,
-            data,
+        // A size no cursor has is refused before it sizes a buffer (S-21).
+        bgra_len(width, full_height).and_then(|_| {
+            let mut data = vec![0u8; pitch as usize * full_height as usize];
+            // SAFETY: buffer sized to the bitmap's WORD-aligned 1-bpp rows.
+            let copied = unsafe {
+                GetBitmapBits(
+                    mask_bmp,
+                    data.len() as i32,
+                    data.as_mut_ptr() as *mut core::ffi::c_void,
+                )
+            };
+            (copied > 0).then_some(PointerShape {
+                kind: SHAPE_MONOCHROME,
+                width,
+                height: full_height,
+                pitch,
+                hotspot_x: info.xHotspot as i32,
+                hotspot_y: info.yHotspot as i32,
+                data,
+            })
         })
     } else {
         // Color: draw on black and on white, recover straight alpha per
@@ -382,9 +385,9 @@ fn shape_from_hcursor(hcursor_raw: isize) -> Option<PointerShape> {
         let height = bm.bmHeight as u32;
         let black = draw_cursor_on(hicon, width, height, 0x00);
         let white = draw_cursor_on(hicon, width, height, 0xFF);
-        match (black, white) {
-            (Some(black), Some(white)) => {
-                let mut data = vec![0u8; (width * height * 4) as usize];
+        match (bgra_len(width, height), black, white) {
+            (Some(len), Some(black), Some(white)) => {
+                let mut data = vec![0u8; len];
                 for i in (0..data.len()).step_by(4) {
                     let alpha =
                         (255 - (i32::from(white[i + 1]) - i32::from(black[i + 1]))).clamp(0, 255);
@@ -414,8 +417,25 @@ fn shape_from_hcursor(hcursor_raw: isize) -> Option<PointerShape> {
     shape
 }
 
+/// The largest cursor or badge side believed.
+const MAX_BITMAP_SIDE: u32 = 4096;
+
+/// The bytes in a `width`×`height` 32-bpp bitmap, or `None` for a size no
+/// cursor or badge has (Gemini's review, S-21): it was `width * height * 4`
+/// in u32, unchecked, and a huge or negative (cast) size wrapped to a short
+/// buffer that drawing then overran.
+pub(crate) fn bgra_len(width: u32, height: u32) -> Option<usize> {
+    if !(1..=MAX_BITMAP_SIDE).contains(&width) || !(1..=MAX_BITMAP_SIDE).contains(&height) {
+        return None;
+    }
+    (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(4)
+}
+
 /// Draw the cursor onto a `bg`-filled 32-bpp DIB and return its BGRA bytes.
 fn draw_cursor_on(hicon: HICON, width: u32, height: u32, bg: u8) -> Option<Vec<u8>> {
+    let len = bgra_len(width, height)?;
     // SAFETY: a private memory DC + DIB section, fully released before return;
     // DrawIconEx only touches that DC.
     unsafe {
@@ -446,7 +466,6 @@ fn draw_cursor_on(hicon: HICON, width: u32, height: u32, bg: u8) -> Option<Vec<u
             return None;
         }
         let old = SelectObject(hdc, dib);
-        let len = (width * height * 4) as usize;
         let px = std::slice::from_raw_parts_mut(bits as *mut u8, len);
         px.fill(bg);
         let drawn = DrawIconEx(
@@ -637,6 +656,10 @@ fn render_label(label: &str) -> Option<KeyBadge> {
             return None;
         }
         let (width, height) = (size.cx as u32, size.cy as u32);
+        let Some(len) = bgra_len(width, height) else {
+            release_font_dc();
+            return None;
+        };
 
         let bmi = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
@@ -661,7 +684,6 @@ fn render_label(label: &str) -> Option<KeyBadge> {
             return None;
         }
         let old_bmp = SelectObject(hdc, dib);
-        let len = (width * height * 4) as usize;
         let px = std::slice::from_raw_parts_mut(bits as *mut u8, len);
         px.fill(0);
         let _ = SetBkMode(hdc, TRANSPARENT);
@@ -669,7 +691,7 @@ fn render_label(label: &str) -> Option<KeyBadge> {
         let drawn = TextOutW(hdc, 0, 0, &text).as_bool();
         let _ = GdiFlush();
         let out = drawn.then(|| {
-            let mut alpha = vec![0u8; (width * height) as usize];
+            let mut alpha = vec![0u8; len / 4];
             for (i, slot) in alpha.iter_mut().enumerate() {
                 *slot = px[i * 4 + 1]; // green channel of white-on-black
             }
@@ -727,6 +749,23 @@ pub(crate) fn fx_draw(
     fx.draw(frame, config, x, y, over, now);
     if config.keystrokes && over {
         ghost.draw(frame, fx.held_keys(), x, y);
+    }
+}
+
+#[cfg(test)]
+mod s21_tests {
+    use super::bgra_len;
+
+    /// S-21 (Gemini, 2026-12-01): a cursor's or a badge's size became a buffer
+    /// length as `width * height * 4` in u32, unchecked: a huge or negative
+    /// (cast) size wrapped to a short buffer that the drawing then overran.
+    #[test]
+    fn a_bitmap_size_is_checked_before_it_sizes_a_buffer() {
+        assert_eq!(bgra_len(32, 32), Some(32 * 32 * 4));
+        assert_eq!(bgra_len(0, 32), None);
+        assert_eq!(bgra_len(u32::MAX, 2), None);
+        assert_eq!(bgra_len(-1i32 as u32, 64), None);
+        assert_eq!(bgra_len(40_000, 40_000), None);
     }
 }
 
