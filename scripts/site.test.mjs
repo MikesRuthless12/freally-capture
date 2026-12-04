@@ -302,11 +302,11 @@ describe("the docs site: the owner's words", () => {
 
   /** ⛔ Owner (2026-11-30): free, forever — never "free today" or "may be sold". */
   const ONLY_TODAY = /free today|price today|free to use today|may be sold|might not be free/i;
-  /** GPL-3.0-only since 2026-12-01: never proprietary or "not open source" about Capture itself. */
+  /** AGPL-3.0-only since 2026-12-04 (GPL-3.0-only from 2026-12-01): never proprietary or "not open source" about Capture itself. */
   const CLOSED = /all rights reserved|not open source|source-available/i;
-  const FOOTER = 'Free software under the GNU GPL, version 3. © Mike Weaver. Free to use, forever.';
+  const FOOTER = 'Free software under the GNU AGPL, version 3. © Mike Weaver. Free to use, forever.';
 
-  it('says free, forever and GPL-3.0, and never that it is free only today', () => {
+  it('says free, forever and AGPL-3.0, and never that it is free only today', () => {
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
       assert.doesNotMatch(text, ONLY_TODAY, file);
@@ -316,7 +316,7 @@ describe("the docs site: the owner's words", () => {
       assert.ok(html[page].includes(`<p class="fineprint" data-i18n="kit.price">${price}</p>`), page);
     }
     for (const page of PAGES) {
-      assert.ok(textOf(html[page]).includes(FOOTER), `${page}: the GPL footer`);
+      assert.ok(textOf(html[page]).includes(FOOTER), `${page}: the AGPL footer`);
       assert.doesNotMatch(textOf(html[page]), CLOSED, page);
     }
     assert.equal(SITE_JSON.strings['footer.licence'], FOOTER);
@@ -324,7 +324,7 @@ describe("the docs site: the owner's words", () => {
     for (const code of OTHERS) {
       for (const catalogue of [readJson('i18n', `${code}.json`), readJson('i18n', 'join', `${code}.json`)]) {
         const footer = catalogue['footer.licence'];
-        assert.ok(footer.includes('GNU GPL') && footer.includes('Mike Weaver'), `${code} footer.licence`);
+        assert.ok(footer.includes('GNU AGPL') && footer.includes('Mike Weaver'), `${code} footer.licence`);
       }
     }
   });

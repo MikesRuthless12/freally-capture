@@ -432,5 +432,9 @@
   "changelog.26a3256fb4c7": "WebSocket リモート操作 API（Stream Deck / Companion 方式）＋ブラウザードック。Lua/JS のスクリプト＋プラグイン SDK。",
   "changelog.bde34ffd89b3": "ゲームキャプチャ（DX/GL/Vulkan の GPU API フック。正直にフラグ付きで提供）。オプションの NDI＋VST。",
   "changelog.fdf05cb85cbf": "署名/公証済みのインストーラー（Win の MSI/NSIS、macOS の .app/.dmg＋仮想カメラのプラグイン、Linux の AppImage/.deb/.rpm/Flatpak）＋自己ホスト型の自動アップデート。",
-  "changelog.28cee61c3ca1": "アクセシビリティ（キーボード優先、スクリーンリーダー用のラベル、ハイコントラスト）と、18 言語への UI のローカライズ（`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`、英語が基準、アラビア語は RTL）。オンボーディング＋テンプレート。"
+  "changelog.28cee61c3ca1": "アクセシビリティ（キーボード優先、スクリーンリーダー用のラベル、ハイコントラスト）と、18 言語への UI のローカライズ（`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`、英語が基準、アラビア語は RTL）。オンボーディング＋テンプレート。",
+  "changelog.69c6a54708de": "[未リリース]",
+  "changelog.f3ec8e880a46": "ライセンス",
+  "changelog.aa782337ef3c": "**2026-12-04 から AGPL-3.0-only。クローズドソースの商用ライセンスはご要望に応じて提供** (freallyproducts@gmail.com)。誰でも永久に無料のままです。これより前に公開されたバージョンは、公開時のライセンスのままです。",
+  "changelog.e11730432e3f": "文面が変わったため、次回の起動時に使用許諾契約がもう一度表示されます。"
 }

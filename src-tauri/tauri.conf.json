@@ -51,7 +51,7 @@
     "longDescription": "Freally Capture is a local-first, cross-platform live-streaming and recording studio: scenes and sources composed on an owned GPU compositor, multi-track recording, and direct-to-platform broadcasting — no accounts, no telemetry, no cloud.",
     "homepage": "https://mikesruthless12.github.io/freally-capture/",
     "publisher": "Havoc Software",
-    "copyright": "© 2026 Mike Weaver. Free software under the GPL-3.0.",
+    "copyright": "© 2026 Mike Weaver. Free software under the AGPL-3.0.",
     "licenseFile": "../LICENSE",
     "icon": [
       "icons/32x32.png",

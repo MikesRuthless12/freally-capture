@@ -432,5 +432,9 @@
   "changelog.26a3256fb4c7": "WebSocket 远程控制 API（Stream Deck / Companion 风格）+ 浏览器停靠窗；Lua/JS 脚本 + 插件 SDK。",
   "changelog.bde34ffd89b3": "游戏采集（DX/GL/Vulkan GPU API 钩子，如实标明风险）；可选的 NDI + VST。",
   "changelog.fdf05cb85cbf": "经过签名/公证的安装程序（Win MSI/NSIS、macOS .app/.dmg + 虚拟摄像头插件、Linux AppImage/.deb/.rpm/Flatpak）+ 自托管的自动更新。",
-  "changelog.28cee61c3ca1": "辅助功能（键盘优先、为屏幕阅读器提供标签、高对比度）以及界面本地化为 18 种语言（`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`，英语优先，阿拉伯语从右到左显示）；新手引导 + 模板。"
+  "changelog.28cee61c3ca1": "辅助功能（键盘优先、为屏幕阅读器提供标签、高对比度）以及界面本地化为 18 种语言（`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`，英语优先，阿拉伯语从右到左显示）；新手引导 + 模板。",
+  "changelog.69c6a54708de": "[未发布]",
+  "changelog.f3ec8e880a46": "许可证",
+  "changelog.aa782337ef3c": "**自 2026-12-04 起采用 AGPL-3.0-only，并可应要求提供闭源商业许可证**（freallyproducts@gmail.com）。它对所有人永久免费。此前发布的版本保留其发布时的许可证。",
+  "changelog.e11730432e3f": "由于措辞有变，下次启动时会再显示一次许可协议。"
 }

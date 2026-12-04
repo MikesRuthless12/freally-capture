@@ -50,7 +50,10 @@ pub fn build_info() -> BuildInfo {
         authors: env!("CARGO_PKG_AUTHORS").to_string(),
         project_started: PROJECT_STARTED.to_string(),
         first_stable_released: FIRST_STABLE_RELEASED.map(str::to_string),
-        copyright: format!("© 2026 {}. Free software under the GPL-3.0.", author_name()),
+        copyright: format!(
+            "© 2026 {}. Free software under the AGPL-3.0.",
+            author_name()
+        ),
         homepage: HOMEPAGE.to_string(),
         issues: crate::bugreport::ISSUES.to_string(),
         repository,
@@ -132,8 +135,8 @@ mod tests {
             !info.copyright.contains('<'),
             "no email in the copyright line"
         );
-        // Free software since 2026-12-01 (owner, 2026-11-30): the About line says so.
-        assert!(info.copyright.contains("GPL-3.0"), "{}", info.copyright);
+        // Free software since 2026-12-01, AGPL-3.0 since 2026-12-04: the About line says so.
+        assert!(info.copyright.contains("AGPL-3.0"), "{}", info.copyright);
         assert!(
             !info.copyright.contains("All Rights Reserved"),
             "{}",

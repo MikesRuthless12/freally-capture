@@ -16,7 +16,7 @@ pub const EULA_TEXT: &str = include_str!("../../EULA.md");
 
 /// The current EULA version. Bump on any material `EULA.md` change so users are
 /// asked to accept the new terms. (Date-stamped for a human-readable audit.)
-pub const EULA_VERSION: &str = "2026-12-01";
+pub const EULA_VERSION: &str = "2026-12-04";
 
 /// What the UI needs to render + gate on the EULA.
 #[derive(Debug, Clone, Serialize)]
@@ -67,10 +67,13 @@ mod tests {
     }
 
     #[test]
-    fn eula_is_the_gpl_notice() {
-        // GPL-3.0-only since 2026-12-01 (owner, 2026-11-30): the agreement grants
+    fn eula_is_the_agpl_notice() {
+        // AGPL-3.0-only since 2026-12-04 (GPL-3.0-only from 2026-12-01; owner,
+        // 2026-11-30 and 2026-12-04): the agreement grants
         // nothing narrower than the licence and adds no restriction to it (§ 10).
-        assert!(EULA_TEXT.contains("GNU General Public License, version 3 only"));
+        assert!(EULA_TEXT.contains("GNU Affero General Public License, version 3 only"));
+        // The commercial licence is offered, never required (owner, 2026-12-04).
+        assert!(EULA_TEXT.contains("commercial licence"));
         for gone in [
             "All Rights Reserved",
             "proprietary",
@@ -84,14 +87,14 @@ mod tests {
             );
         }
         assert!(
-            EULA_VERSION >= "2026-12-01",
+            EULA_VERSION >= "2026-12-04",
             "re-asked after the licence change"
         );
-        // The licence beside it is the GPL's own text.
+        // The licence beside it is the AGPL's own text.
         let licence = include_str!("../../LICENSE");
         assert!(
-            licence.contains("GNU GENERAL PUBLIC LICENSE")
-                && licence.contains("Version 3, 29 June 2007")
+            licence.contains("GNU AFFERO GENERAL PUBLIC LICENSE")
+                && licence.contains("Version 3, 19 November 2007")
         );
     }
 }

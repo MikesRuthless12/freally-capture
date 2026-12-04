@@ -115,4 +115,4 @@ collects no information from anyone.
 Any change to this policy will be reflected in this document, both in the
 application's About panel and in the project repository.
 
-© 2026 Mike Weaver. Freally Capture is free software under the GNU GPL, version 3 only.
+© 2026 Mike Weaver. Freally Capture is free software under the GNU AGPL, version 3 only.

@@ -432,5 +432,9 @@
   "changelog.26a3256fb4c7": "A API de controle remoto por WebSocket (no estilo Stream Deck / Companion) + docks de navegador; scripts em Lua/JS + um SDK de plugins.",
   "changelog.bde34ffd89b3": "Captura de jogos (hooks nas APIs de GPU DX/GL/Vulkan, sinalizada com honestidade); NDI + VST opcionais.",
   "changelog.fdf05cb85cbf": "Instaladores assinados/notarizados (Win MSI/NSIS, macOS .app/.dmg + o plugin da câmera virtual, Linux AppImage/.deb/.rpm/Flatpak) + atualização automática auto-hospedada.",
-  "changelog.28cee61c3ca1": "Acessibilidade (teclado em primeiro lugar, rótulos para leitores de tela, alto contraste) e localização da interface em 18 idiomas (`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, inglês primeiro, árabe RTL); configuração inicial + modelos."
+  "changelog.28cee61c3ca1": "Acessibilidade (teclado em primeiro lugar, rótulos para leitores de tela, alto contraste) e localização da interface em 18 idiomas (`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, inglês primeiro, árabe RTL); configuração inicial + modelos.",
+  "changelog.69c6a54708de": "[Não lançado]",
+  "changelog.f3ec8e880a46": "Licença",
+  "changelog.aa782337ef3c": "**AGPL-3.0-only desde 2026-12-04, com uma licença comercial de código fechado sob pedido** (freallyproducts@gmail.com). Continua gratuito para todos, para sempre. As versões publicadas antes mantêm a licença com que foram publicadas.",
+  "changelog.e11730432e3f": "O contrato de licença é mostrado mais uma vez na próxima inicialização, porque seu texto mudou."
 }

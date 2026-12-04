@@ -15,6 +15,15 @@ and this project aims to adhere to [Semantic Versioning](https://semver.org/spec
 > actually reachable and working. The ladder below records how it got here, from the 0.70.0
 > studio MVP up.
 
+## [Unreleased]
+
+### Licence
+
+- **AGPL-3.0-only from 2026-12-04, with a closed-source commercial licence on request**
+  (freallyproducts@gmail.com). It stays free for everyone, forever. Versions published before
+  this keep the licence they were published with.
+- The licence agreement is shown once more at the next start, since its wording changed.
+
 ## [1.2.1] — 2026-08-20 (Operation_Optimization — audit, hardening & reachability)
 
 > **A full-codebase audit, and the fixes it turned up.** Every section of the app — all ~147k

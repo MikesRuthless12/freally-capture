@@ -1,4 +1,8 @@
 {
+  "changelog.69c6a54708de": "[Unreleased]",
+  "changelog.f3ec8e880a46": "Licence",
+  "changelog.aa782337ef3c": "**AGPL-3.0-only from 2026-12-04, with a closed-source commercial licence on request** (freallyproducts@gmail.com). It stays free for everyone, forever. Versions published before this keep the licence they were published with.",
+  "changelog.e11730432e3f": "The licence agreement is shown once more at the next start, since its wording changed.",
   "changelog.bd0bded7ecb3": "[1.2.1] — 2026-08-20 (Operation_Optimization — audit, hardening & reachability)",
   "changelog.52c9ccef246a": "**A full-codebase audit, and the fixes it turned up.** Every section of the app — all ~147k lines across 13 sections — went through `/simplify`, `/security-review` and `/code-review`. Nothing new was added. What changed is that several things which were *shipped* in 1.2.0 now actually **work**: game capture reached no modern title, the virtual camera could not be started at all, and the browser source was hidden from the menu. Alongside those, a path guard that every other guard in the app depends on was bypassable by one character.",
   "changelog.b16452720739": "Fixed — security",

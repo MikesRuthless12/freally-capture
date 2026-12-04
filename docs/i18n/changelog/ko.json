@@ -432,5 +432,9 @@
   "changelog.26a3256fb4c7": "WebSocket 원격 제어 API(Stream Deck / Companion 방식) + 브라우저 독, Lua/JS 스크립팅 + 플러그인 SDK.",
   "changelog.bde34ffd89b3": "게임 캡처(DX/GL/Vulkan GPU API 후킹, 위험을 정직하게 표시), 선택적 NDI + VST.",
   "changelog.fdf05cb85cbf": "서명/공증된 설치 프로그램(Win MSI/NSIS, macOS .app/.dmg + 가상 카메라 플러그인, Linux AppImage/.deb/.rpm/Flatpak) + 자체 호스팅 자동 업데이트.",
-  "changelog.28cee61c3ca1": "접근성(키보드 우선, 화면 낭독기용 레이블, 고대비)과 18개 언어로의 UI 현지화(`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, 영어 우선, 아랍어 RTL), 온보딩 + 템플릿."
+  "changelog.28cee61c3ca1": "접근성(키보드 우선, 화면 낭독기용 레이블, 고대비)과 18개 언어로의 UI 현지화(`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, 영어 우선, 아랍어 RTL), 온보딩 + 템플릿.",
+  "changelog.69c6a54708de": "[미출시]",
+  "changelog.f3ec8e880a46": "라이선스",
+  "changelog.aa782337ef3c": "**2026-12-04부터 AGPL-3.0-only, 요청 시 비공개 소스 상용 라이선스 제공** (freallyproducts@gmail.com). 누구에게나 영원히 무료입니다. 이전에 공개된 버전은 공개 당시의 라이선스를 유지합니다.",
+  "changelog.e11730432e3f": "문구가 바뀌었으므로 다음 실행 때 사용권 계약이 한 번 더 표시됩니다."
 }

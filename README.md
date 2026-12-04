@@ -1,5 +1,8 @@
 # Freally Capture
 
+**Licence: [AGPL-3.0-only](LICENSE), dual-licensed.** Free for everyone, forever. A closed-source
+commercial licence is available on request: freallyproducts@gmail.com ([License](#license-important)).
+
 A **local-first**, **cross-platform** live-streaming & recording **studio** (OBS-class) for **Windows,
 macOS, and Linux** — by [Havoc Software](https://github.com/mikesruthless12). Build a scene from sources,
 compose it on the **GPU**, **record** multi-track, and **go live** — to **several platforms at once** —
@@ -50,7 +53,7 @@ leaves your machine is the stream you chose to send.
 > the **virtual camera**, a true **browser source**, and **game capture** via GPU hooking — all
 > three Windows-first, with the macOS/Linux gaps and the not-yet-signed components stated plainly
 > in [the docs](https://mikesruthless12.github.io/freally-capture/documentation.html). The planning notes kept today (the
-> build-prompts guide and the handoff) are in this repository with the code, under the GPL-3.0.
+> build-prompts guide and the handoff) are in this repository with the code, under the AGPL-3.0.
 > **There are no downloads yet:** every release is a draft until its installers' third-party
 > notices are checked.
 
@@ -97,14 +100,25 @@ live production.
 
 ## License (important)
 
-Freally Capture is **free software** under the **GNU General Public License, version 3 only**
-(`GPL-3.0-only`) — © 2026 Mike Weaver. You may run it for any purpose, study and change its source, and
-share it, changed or not, as long as you pass on the same freedoms with the source. See
-[`LICENSE`](LICENSE). Every version from 2026-12-01 on is GPL-3.0-only; the versions released before that
-were proprietary.
+Freally Capture is **free software** under the **GNU Affero General Public License, version 3 only**
+(`AGPL-3.0-only`) — © 2026 Mike Weaver. You may run it for any purpose, study and change its source, and
+share it, changed or not, as long as you pass on the same freedoms with the source; whoever lets people
+use a changed version over a network offers them its source too. See [`LICENSE`](LICENSE).
+
+**Dual licensing.** For anyone who wants to build the code into a closed-source product without the AGPL's
+obligations, a commercial licence is available on request from freallyproducts@gmail.com. It covers the
+author's own code only (third-party parts keep their own terms) and never the Freally name or icons. The
+application itself stays free for everyone, forever.
+
+**Earlier versions.** Every version from 2026-12-04 on is AGPL-3.0-only. Those published from 2026-12-01
+until then are GPL-3.0-only and stay so; the versions released before 2026-12-01 were proprietary.
+
+**Contributions.** Issues and ideas are welcome. Code from others can't be merged yet: the dual licence
+needs the author to hold the copyright of all of it, so a contribution would first need a contributor
+licence agreement ([`CONTRIBUTING.md`](CONTRIBUTING.md)).
 Bundled third-party components keep their own licenses — see
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) and [`THIRD-PARTY.md`](THIRD-PARTY.md). The name
-**Freally** and the icons are not covered by the GPL: a fork uses its own (see
+**Freally** and the icons are not covered by the licence: a fork uses its own (see
 [`TRADEMARKS.md`](TRADEMARKS.md)). The application is **free, forever — every feature, for everyone. No
 paid tier, no payments, no license keys, no ads.**
 
@@ -226,8 +240,8 @@ other Freally sites at `https://freallyproducts.com/freally-capture/`.
 ├── EULA.md                  # first-run agreement: the GPL notice + warranty disclaimer
 ├── THIRD-PARTY-NOTICES.md   # bundled / downloaded / driven components
 ├── THIRD-PARTY.md           # data + platform components (dictionaries, OS speech)
-├── TRADEMARKS.md            # the Freally name and icons (not covered by the GPL)
-├── LICENSE                  # GNU General Public License, version 3 (GPL-3.0-only)
+├── TRADEMARKS.md            # the Freally name and icons (not covered by the licence)
+├── LICENSE                  # GNU Affero General Public License, version 3 (AGPL-3.0-only)
 ├── Cargo.toml               # Rust workspace (src-tauri + crates/*)
 ├── src-tauri/               # `freally-capture` app crate (Tauri v2)
 ├── crates/                  # owned: capture, compositor (wgpu), encode, stream, audio, sources, scene
@@ -251,4 +265,4 @@ Progress is published on the [project site](https://mikesruthless12.github.io/fr
 
 ---
 
-© 2026 Havoc Software · Mike Weaver &lt;freallyproducts@gmail.com&gt; · Free software under the GPL-3.0 · _Project started: June 30th, 2026 · No downloads yet; studio MVP at 0.70.0._
+© 2026 Havoc Software · Mike Weaver &lt;freallyproducts@gmail.com&gt; · Free software under the AGPL-3.0 (commercial licence on request) · _Project started: June 30th, 2026 · No downloads yet; studio MVP at 0.70.0._

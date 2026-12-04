@@ -432,5 +432,9 @@
   "changelog.26a3256fb4c7": "API kendali jarak jauh WebSocket (bergaya Stream Deck / Companion) + dok peramban; skrip Lua/JS + SDK plugin.",
   "changelog.bde34ffd89b3": "Tangkapan game (hooking GPU-API DX/GL/Vulkan, ditandai dengan jujur); NDI + VST opsional.",
   "changelog.fdf05cb85cbf": "Penginstal yang ditandatangani/dinotarisasi (Win MSI/NSIS, macOS .app/.dmg + plugin kamera virtual, Linux AppImage/.deb/.rpm/Flatpak) + pembaruan otomatis swa-hosting.",
-  "changelog.28cee61c3ca1": "Aksesibilitas (mengutamakan papan ketik, berlabel untuk pembaca layar, kontras tinggi) dan lokalisasi UI ke 18 bahasa (`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, bahasa Inggris lebih dulu, bahasa Arab RTL); orientasi awal + templat."
+  "changelog.28cee61c3ca1": "Aksesibilitas (mengutamakan papan ketik, berlabel untuk pembaca layar, kontras tinggi) dan lokalisasi UI ke 18 bahasa (`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, bahasa Inggris lebih dulu, bahasa Arab RTL); orientasi awal + templat.",
+  "changelog.69c6a54708de": "[Belum dirilis]",
+  "changelog.f3ec8e880a46": "Lisensi",
+  "changelog.aa782337ef3c": "**AGPL-3.0-only sejak 2026-12-04, dengan lisensi komersial sumber tertutup atas permintaan** (freallyproducts@gmail.com). Tetap gratis untuk semua orang, selamanya. Versi yang diterbitkan sebelumnya tetap memakai lisensi saat diterbitkan.",
+  "changelog.e11730432e3f": "Perjanjian lisensi ditampilkan sekali lagi saat aplikasi dimulai berikutnya, karena kata-katanya berubah."
 }

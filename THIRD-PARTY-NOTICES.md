@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Freally Capture is free software (© 2026 Mike Weaver, under the GNU GPL, version 3 only; see
+Freally Capture is free software (© 2026 Mike Weaver, under the GNU AGPL, version 3 only; see
 [`LICENSE`](LICENSE)). It incorporates, drives, or downloads the third-party components listed below,
 each of which remains licensed under its own terms. This file provides the attribution those licenses
 require. Trademarks belong to their respective owners; listing here does not imply endorsement.

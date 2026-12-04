@@ -432,5 +432,9 @@
   "changelog.26a3256fb4c7": "API điều khiển từ xa qua WebSocket (kiểu Stream Deck / Companion) + dock trình duyệt; script Lua/JS + SDK plugin.",
   "changelog.bde34ffd89b3": "Ghi trò chơi (hook API GPU DX/GL/Vulkan, được gắn cờ trung thực); NDI + VST tùy chọn.",
   "changelog.fdf05cb85cbf": "Trình cài đặt có chữ ký/được công chứng (Win MSI/NSIS, macOS .app/.dmg + plugin camera ảo, Linux AppImage/.deb/.rpm/Flatpak) + tự động cập nhật tự lưu trữ.",
-  "changelog.28cee61c3ca1": "Trợ năng (ưu tiên bàn phím, có nhãn cho trình đọc màn hình, độ tương phản cao) và bản địa hóa giao diện sang 18 ngôn ngữ (`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, tiếng Anh trước tiên, tiếng Ả Rập RTL); hướng dẫn ban đầu + mẫu."
+  "changelog.28cee61c3ca1": "Trợ năng (ưu tiên bàn phím, có nhãn cho trình đọc màn hình, độ tương phản cao) và bản địa hóa giao diện sang 18 ngôn ngữ (`ar de en es fr hi id it ja ko nl pl pt-BR ru tr uk vi zh-CN`, tiếng Anh trước tiên, tiếng Ả Rập RTL); hướng dẫn ban đầu + mẫu.",
+  "changelog.69c6a54708de": "[Chưa phát hành]",
+  "changelog.f3ec8e880a46": "Giấy phép",
+  "changelog.aa782337ef3c": "**AGPL-3.0-only từ 2026-12-04, kèm giấy phép thương mại mã nguồn đóng theo yêu cầu** (freallyproducts@gmail.com). Vẫn miễn phí cho mọi người, mãi mãi. Các phiên bản phát hành trước đó giữ nguyên giấy phép khi được phát hành.",
+  "changelog.e11730432e3f": "Thỏa thuận cấp phép sẽ hiện thêm một lần ở lần khởi động tới, vì nội dung của nó đã thay đổi."
 }
