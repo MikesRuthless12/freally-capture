@@ -49,12 +49,10 @@ leaves your machine is the stream you chose to send.
 > **1.0.0 shipped the complete product**, not just the must-haves. **1.2.0** adds the last three:
 > the **virtual camera**, a true **browser source**, and **game capture** via GPU hooking — all
 > three Windows-first, with the macOS/Linux gaps and the not-yet-signed components stated plainly
-> in [the docs](https://mikesruthless12.github.io/freally-capture/documentation.html). The detailed planning + design set
-> (product vision, PRD, roadmap, build-prompts guide, and go-to-market plan) is **maintained
-> privately** and is not published here.
-> **Installers for every release are on the
-> [releases page](https://github.com/MikesRuthless12/freally-capture/releases) — 1.0.0 is the
-> latest.**
+> in [the docs](https://mikesruthless12.github.io/freally-capture/documentation.html). The planning notes kept today (the
+> build-prompts guide and the handoff) are in this repository with the code, under the GPL-3.0.
+> **There are no downloads yet:** every release is a draft until its installers' third-party
+> notices are checked.
 
 > **🔒 Local-first, no account, no cloud.** Composition, recording, and streaming all run **on your
 > machine**. There is **no account** (a streaming tool should never become "connect your channel"), **no
@@ -253,4 +251,4 @@ Progress is published on the [project site](https://mikesruthless12.github.io/fr
 
 ---
 
-© 2026 Havoc Software · Mike Weaver &lt;freallyproducts@gmail.com&gt; · Free software under the GPL-3.0 · _Project started: June 30th, 2026 · Early development builds on the [releases page](https://github.com/MikesRuthless12/freally-capture/releases); studio MVP at 0.70.0._
+© 2026 Havoc Software · Mike Weaver &lt;freallyproducts@gmail.com&gt; · Free software under the GPL-3.0 · _Project started: June 30th, 2026 · No downloads yet; studio MVP at 0.70.0._
