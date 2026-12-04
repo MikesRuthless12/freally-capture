@@ -11,7 +11,7 @@
 //! reads or writes game memory beyond the DXGI vtable slot it owns.
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use windows::core::Interface;
@@ -74,12 +74,52 @@ unsafe impl Sync for HookState {}
 static STATE: OnceLock<HookState> = OnceLock::new();
 static INSTALLED: AtomicBool = AtomicBool::new(false);
 
+/// How many game threads are inside a hook now, the original present it calls
+/// included (Gemini's review, S-20): an unload of this DLL waits for them, or
+/// they would return into freed code.
+static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
+
+/// One hook call under way, counted in [`IN_FLIGHT`] until it returns.
+struct InFlight;
+
+impl InFlight {
+    fn enter() -> Self {
+        IN_FLIGHT.fetch_add(1, Ordering::SeqCst);
+        InFlight
+    }
+}
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// How long an unload waits for the hooks to empty: a present waiting on
+/// vsync takes a frame or two.
+const UNLOAD_WAIT: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Wait, at most `limit`, for every hook call under way to return. Whether
+/// they all did. It spins without taking a lock, so it is safe under the
+/// loader lock.
+fn wait_for_hooks_to_leave(limit: std::time::Duration) -> bool {
+    let start = std::time::Instant::now();
+    while IN_FLIGHT.load(Ordering::SeqCst) != 0 {
+        if start.elapsed() >= limit {
+            return false;
+        }
+        std::thread::yield_now();
+    }
+    true
+}
+
 /// The `Present` replacement installed in the game's swap-chain vtable.
 ///
 /// # Safety
 /// Matches the `IDXGISwapChain::Present` ABI; DXGI calls it with a live
 /// swap-chain `this`.
 unsafe extern "system" fn present_hook(this: *mut c_void, sync: u32, flags: u32) -> i32 {
+    let _inside = InFlight::enter();
     match STATE.get() {
         Some(state) => {
             if flags & DXGI_PRESENT_TEST != 0 {
@@ -110,6 +150,7 @@ unsafe extern "system" fn present1_hook(
     flags: u32,
     params: *const DXGI_PRESENT_PARAMETERS,
 ) -> i32 {
+    let _inside = InFlight::enter();
     match STATE.get() {
         Some(state) => {
             let chain_through = |state: &HookState| match state.original_present1.get() {
@@ -355,10 +396,14 @@ pub unsafe fn arm(swapchain: &IDXGISwapChain) -> Result<(), String> {
 /// the game keeps running (an anti-cheat sweep, a future eject): the slot would
 /// point into freed pages and the next present would jump into them.
 ///
+/// With the slots back, no new present enters the hooks; when only this DLL
+/// is being unloaded (`process_ending` false), the threads already inside one
+/// are waited for, a bounded time, so none returns into freed code (S-20).
+/// When the whole process is ending, its other threads are already gone.
+///
 /// # Safety
-/// Call only when no other thread can be inside the hooks — i.e. from
-/// `DLL_PROCESS_DETACH`.
-pub unsafe fn restore() {
+/// Call from `DLL_PROCESS_DETACH` only.
+pub unsafe fn restore(process_ending: bool) {
     let Some(state) = STATE.get() else { return };
     if let Some(hook) = state._present1_hook.get() {
         hook.restore_if_ours(present1_hook as *mut c_void);
@@ -367,6 +412,9 @@ pub unsafe fn restore() {
         hook.restore_if_ours(present_hook as *mut c_void);
     }
     INSTALLED.store(false, Ordering::SeqCst);
+    if !process_ending {
+        let _ = wait_for_hooks_to_leave(UNLOAD_WAIT);
+    }
 }
 
 /// Whether the hook is currently armed in this process.
@@ -385,6 +433,22 @@ mod tests {
         // IDXGISwapChain::Present ever changed shape, this stops compiling
         // instead of corrupting the stack at runtime.
         let _f: PresentFn = present_hook;
+    }
+
+    /// S-20 (Gemini, 2026-12-01): unloading the DLL while a game thread is
+    /// inside a hook (or inside the original present it calls) frees the code
+    /// that thread returns to. The unload now waits for the hooks to empty,
+    /// for a bounded time.
+    #[test]
+    fn the_unload_waits_for_hooks_in_flight_and_only_so_long() {
+        let inside = InFlight::enter();
+        assert!(!wait_for_hooks_to_leave(std::time::Duration::from_millis(
+            20
+        )));
+        drop(inside);
+        assert!(wait_for_hooks_to_leave(std::time::Duration::from_millis(
+            20
+        )));
     }
 
     #[test]

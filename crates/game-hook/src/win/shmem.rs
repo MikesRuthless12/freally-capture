@@ -7,7 +7,7 @@
 use std::ffi::c_void;
 
 use windows::core::HSTRING;
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
 use windows::Win32::System::Memory::{
     CreateFileMappingW, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP_ALL_ACCESS,
     FILE_MAP_READ, MEMORY_MAPPED_VIEW_ADDRESS, PAGE_READWRITE,
@@ -33,7 +33,10 @@ pub struct ControlMapping {
 unsafe impl Send for ControlMapping {}
 
 impl ControlMapping {
-    /// Create (or replace) the control block for `name` — the producer side.
+    /// Create the control block for `name` — the producer side. A block
+    /// under that name that another process made first is refused (Gemini's
+    /// review, S-20): the name is predictable, and CreateFileMapping would
+    /// hand back that process's object to write the game's frames into.
     pub fn create(name: &str) -> Result<Self, String> {
         let wide = HSTRING::from(name);
         // SAFETY: a fixed-size, page-backed mapping under a session-local name.
@@ -48,6 +51,14 @@ impl ControlMapping {
             )
         }
         .map_err(|err| format!("could not create the control block: {err}"))?;
+        // SAFETY: read straight after the call that set it.
+        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+            // SAFETY: closing the handle we were just given and never used.
+            unsafe {
+                let _ = CloseHandle(mapping);
+            }
+            return Err("the control block already exists: another process made it".into());
+        }
         Self::map(mapping, FILE_MAP_ALL_ACCESS, true)
     }
 
@@ -161,6 +172,26 @@ mod tests {
         other.frame_index = 99;
         assert!(!consumer.write(&other), "a read-only view does not write");
         assert_eq!(consumer.read().frame_index, 3);
+    }
+
+    /// S-20 (Gemini, 2026-12-01): the block's name is predictable (the game's
+    /// pid), and CreateFileMapping hands back an existing object. A block
+    /// another process made first is refused, never written into.
+    #[test]
+    fn a_control_block_someone_else_made_first_is_refused() {
+        let name = control_name(std::process::id().wrapping_add(29));
+        let wide = HSTRING::from(name.as_str());
+        // SAFETY: the test's own mapping, closed below.
+        let squatter =
+            unsafe { CreateFileMappingW(HANDLE::default(), None, PAGE_READWRITE, 0, 4096, &wide) }
+                .expect("the squatter's mapping");
+        let refused = ControlMapping::create(&name);
+        assert!(refused.is_err(), "a squatted block is refused");
+        // SAFETY: the handle made above.
+        unsafe {
+            let _ = CloseHandle(squatter);
+        }
+        assert!(ControlMapping::create(&name).is_ok(), "free again");
     }
 
     #[test]

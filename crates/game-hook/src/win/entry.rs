@@ -44,7 +44,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 pub unsafe extern "system" fn DllMain(
     module: HINSTANCE,
     reason: u32,
-    _reserved: *mut c_void,
+    reserved: *mut c_void,
 ) -> i32 {
     match reason {
         DLL_PROCESS_ATTACH => {
@@ -67,7 +67,11 @@ pub unsafe extern "system" fn DllMain(
             // under the loader lock, and it is a compare-and-swap — an overlay
             // that hooked the slot after us is left alone rather than silently
             // unhooked.
-            super::hook::restore();
+            //
+            // `reserved` is non-null when the whole process is ending (its
+            // other threads are already gone); null for an unload of this DLL
+            // alone, when the threads inside a hook are waited for (S-20).
+            super::hook::restore(!reserved.is_null());
         }
         _ => {}
     }

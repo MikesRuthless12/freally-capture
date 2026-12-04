@@ -6,8 +6,8 @@
 //! array, saving the original so every call still reaches the game's real
 //! present and so unload can restore it byte-for-byte.
 //!
-//! Why vtable patching and not an inline trampoline: it is one aligned pointer
-//! write inside DXGI's own read/write vtable memory, it needs no
+//! Why vtable patching and not an inline trampoline: it is one aligned, atomic
+//! pointer swap inside DXGI's own vtable memory, it needs no
 //! executable-page allocation, and it is trivially and completely reversible —
 //! the pattern least likely to read as evasion to an anti-cheat or an AV, and
 //! the one OBS-lineage hooks have used for a decade.
@@ -16,10 +16,69 @@
 //! write. Nothing here calls into the game; it only redirects a slot.
 
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicPtr, Ordering};
 
 use windows::Win32::System::Memory::{
-    VirtualProtect, PAGE_EXECUTE_READWRITE, PAGE_PROTECTION_FLAGS,
+    VirtualProtect, VirtualQuery, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE, PAGE_EXECUTE_READ,
+    PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY, PAGE_PROTECTION_FLAGS, PAGE_READWRITE,
 };
+
+/// The protection a slot's page gets for the one store (Gemini's review,
+/// S-20): writable, and executable only if it already was. It was always
+/// PAGE_EXECUTE_READWRITE, which made DXGI's read-only vtable page writable
+/// code for that moment. Modifiers (guard, no-cache) are dropped.
+pub(crate) fn writable_variant(current: PAGE_PROTECTION_FLAGS) -> PAGE_PROTECTION_FLAGS {
+    let executable =
+        PAGE_EXECUTE.0 | PAGE_EXECUTE_READ.0 | PAGE_EXECUTE_READWRITE.0 | PAGE_EXECUTE_WRITECOPY.0;
+    if current.0 & 0xFF & executable != 0 {
+        PAGE_EXECUTE_READWRITE
+    } else {
+        PAGE_READWRITE
+    }
+}
+
+/// Make `slot`'s page writable (never newly executable), run `change` on the
+/// slot as an atomic pointer (game threads load it while we write: S-20), and
+/// put the page's protection back.
+///
+/// # Safety
+/// `slot` must address a live, pointer-aligned vtable entry.
+unsafe fn with_slot_writable<T>(
+    slot: *mut *mut c_void,
+    change: impl FnOnce(&AtomicPtr<c_void>) -> T,
+) -> Result<T, String> {
+    let size = std::mem::size_of::<*mut c_void>();
+    let mut info = MEMORY_BASIC_INFORMATION::default();
+    // SAFETY: `info` is ours, sized as declared.
+    if unsafe {
+        VirtualQuery(
+            Some(slot as *const c_void),
+            &mut info,
+            std::mem::size_of::<MEMORY_BASIC_INFORMATION>(),
+        )
+    } == 0
+    {
+        return Err("could not read the vtable slot's protection".into());
+    }
+    let mut old = PAGE_PROTECTION_FLAGS(0);
+    // SAFETY: one pointer-sized range inside the live vtable (the caller's).
+    unsafe {
+        VirtualProtect(
+            slot as *const c_void,
+            size,
+            writable_variant(info.Protect),
+            &mut old,
+        )
+    }
+    .map_err(|err| format!("could not unprotect the vtable slot: {err}"))?;
+    // SAFETY: the slot is live and pointer-aligned (the caller's contract),
+    // and from here on it is only ever changed atomically.
+    let value = change(unsafe { AtomicPtr::from_ptr(slot) });
+    let mut discard = PAGE_PROTECTION_FLAGS(0);
+    // SAFETY: as above; the protection the page had.
+    let _ = unsafe { VirtualProtect(slot as *const c_void, size, old, &mut discard) };
+    Ok(value)
+}
 
 /// The `IDXGISwapChain::Present` vtable index (IUnknown 0-2, IDXGIObject 3-6,
 /// IDXGIDeviceSubObject 7, then Present at 8).
@@ -56,23 +115,10 @@ impl VtableHook {
         // *interface_ptr is the vtable pointer; *that is the function array.
         let vtable = *(interface_ptr as *mut *mut *mut c_void);
         let slot = vtable.add(index);
-        let original = *slot;
-
-        let size = std::mem::size_of::<*mut c_void>();
-        let mut old = PAGE_PROTECTION_FLAGS(0);
-        VirtualProtect(
-            slot as *const c_void,
-            size,
-            PAGE_EXECUTE_READWRITE,
-            &mut old,
-        )
-        .map_err(|err| format!("could not unprotect the vtable slot: {err}"))?;
-        std::ptr::write(slot, replacement);
-        // Restore the original page protection immediately — the slot is only
-        // writable for the single store above.
-        let mut discard = PAGE_PROTECTION_FLAGS(0);
-        let _ = VirtualProtect(slot as *const c_void, size, old, &mut discard);
-
+        // One atomic swap: a render thread reading the slot meanwhile sees the
+        // old function or ours, never half of one (S-20). The page is writable
+        // only for the swap.
+        let original = with_slot_writable(slot, |word| word.swap(replacement, Ordering::SeqCst))?;
         Ok(Self { slot, original })
     }
 
@@ -96,27 +142,14 @@ impl VtableHook {
     /// `slot` must still address a live vtable — true while the swap chain
     /// whose vtable this is exists, i.e. for the process lifetime in practice.
     pub unsafe fn restore_if_ours(&self, ours: *mut c_void) -> bool {
-        let size = std::mem::size_of::<*mut c_void>();
-        let mut old = PAGE_PROTECTION_FLAGS(0);
-        if VirtualProtect(
-            self.slot as *const c_void,
-            size,
-            PAGE_EXECUTE_READWRITE,
-            &mut old,
-        )
-        .is_err()
-        {
-            return false;
+        // SAFETY: the slot is live (the caller's contract).
+        unsafe {
+            with_slot_writable(self.slot, |word| {
+                word.compare_exchange(ours, self.original, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
+            })
         }
-        let restored = if std::ptr::read(self.slot) == ours {
-            std::ptr::write(self.slot, self.original);
-            true
-        } else {
-            false
-        };
-        let mut discard = PAGE_PROTECTION_FLAGS(0);
-        let _ = VirtualProtect(self.slot as *const c_void, size, old, &mut discard);
-        restored
+        .unwrap_or(false)
     }
 }
 
@@ -125,22 +158,11 @@ impl Drop for VtableHook {
         // Put the original pointer back so unload leaves DXGI byte-for-byte as
         // it was — no lingering redirect after the capture app detaches.
         // SAFETY: `slot` and `original` came from `install`; same lifetime.
-        unsafe {
-            let size = std::mem::size_of::<*mut c_void>();
-            let mut old = PAGE_PROTECTION_FLAGS(0);
-            if VirtualProtect(
-                self.slot as *const c_void,
-                size,
-                PAGE_EXECUTE_READWRITE,
-                &mut old,
-            )
-            .is_ok()
-            {
-                std::ptr::write(self.slot, self.original);
-                let mut discard = PAGE_PROTECTION_FLAGS(0);
-                let _ = VirtualProtect(self.slot as *const c_void, size, old, &mut discard);
-            }
-        }
+        let _ = unsafe {
+            with_slot_writable(self.slot, |word| {
+                word.store(self.original, Ordering::SeqCst)
+            })
+        };
     }
 }
 
@@ -186,5 +208,49 @@ mod tests {
             vtable[PRESENT_INDEX], saved,
             "unload restores DXGI byte-for-byte"
         );
+    }
+
+    /// S-20 (Gemini, 2026-12-01): the slot's page was made
+    /// PAGE_EXECUTE_READWRITE for the write, turning DXGI's read-only vtable
+    /// into writable code. It is made writable only: executable only if it
+    /// already was.
+    #[test]
+    fn the_slot_is_made_writable_but_never_executable_if_it_was_not() {
+        use windows::Win32::System::Memory::{
+            PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_GUARD, PAGE_READONLY, PAGE_READWRITE,
+            PAGE_WRITECOPY,
+        };
+        assert_eq!(writable_variant(PAGE_READONLY), PAGE_READWRITE);
+        assert_eq!(writable_variant(PAGE_READWRITE), PAGE_READWRITE);
+        assert_eq!(writable_variant(PAGE_WRITECOPY), PAGE_READWRITE);
+        assert_eq!(writable_variant(PAGE_READONLY | PAGE_GUARD), PAGE_READWRITE);
+        assert_eq!(writable_variant(PAGE_EXECUTE_READ), PAGE_EXECUTE_READWRITE);
+    }
+
+    /// S-20: the restore is a compare-and-swap: a slot another overlay hooked
+    /// after us is left alone.
+    #[test]
+    fn a_slot_another_overlay_took_after_us_is_left_alone() {
+        extern "system" fn overlay_fn() -> u32 {
+            3
+        }
+        let mut vtable: Vec<*mut c_void> = (0..=PRESENT_INDEX)
+            .map(|_| original_fn as *mut c_void)
+            .collect();
+        let mut holder = vtable.as_mut_ptr();
+        let interface_ptr = &mut holder as *mut _ as *mut c_void;
+        // SAFETY: as above.
+        let hook = unsafe {
+            VtableHook::install(interface_ptr, PRESENT_INDEX, replacement_fn as *mut c_void)
+        }
+        .expect("install");
+        vtable[PRESENT_INDEX] = overlay_fn as *mut c_void;
+        // SAFETY: the fake vtable is alive.
+        assert!(!unsafe { hook.restore_if_ours(replacement_fn as *mut c_void) });
+        assert_eq!(vtable[PRESENT_INDEX], overlay_fn as *mut c_void);
+        vtable[PRESENT_INDEX] = replacement_fn as *mut c_void;
+        // SAFETY: as above.
+        assert!(unsafe { hook.restore_if_ours(replacement_fn as *mut c_void) });
+        assert_eq!(vtable[PRESENT_INDEX], original_fn as *mut c_void);
     }
 }

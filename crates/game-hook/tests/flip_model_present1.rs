@@ -155,7 +155,7 @@ fn a_flip_model_present1_produces_a_captured_frame() {
 
         // Restoring must put the real functions back, so an unload leaves DXGI
         // exactly as it was.
-        hook::restore();
+        hook::restore(false);
         assert!(!hook::is_armed(), "restore() clears the armed flag");
 
         // And the chain must still present normally afterwards.
