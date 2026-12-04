@@ -22,9 +22,22 @@
 //! ## Threading
 //!
 //! The overlay is created + repositioned on the **UI (main) thread**. A Send
-//! [`CompositionHandle`] (raw native ids) is handed to the **render thread** to
-//! build + present the wgpu surface there. Geometry changes flow UI → render via
-//! the app.
+//! [`CompositionHandle`] is handed to the **render thread** to build + present
+//! the wgpu surface there. Geometry changes flow UI → render via the app.
+//!
+//! ## Soundness (Gemini's review, S-5)
+//!
+//! - [`CompositionOverlay::create`] takes a borrowed
+//!   [`raw_window_handle::WindowHandle`], which safe code can only get from a
+//!   live window. It took a bare `isize` and cast it to a window pointer.
+//! - [`CompositionHandle`] **owns** what the surface is built on: a COM
+//!   reference to the visual (Windows), a retained layer (macOS), a share of
+//!   the X11 connection and child window (Linux). It held raw pointers, so a
+//!   handle outliving its overlay built a surface on freed memory.
+//! - Neither type claims `Sync` any more; both are `Send`, behind the app's
+//!   mutexes. On Linux every Xlib call on the overlay's own connection (the UI
+//!   thread's moves, the render thread's resize and present) runs under the
+//!   app's overlay lock (`NativePreviewState::xlib_serialized`).
 
 #![cfg_attr(
     not(any(target_os = "windows", target_os = "macos", target_os = "linux")),
@@ -63,35 +76,35 @@ pub enum PreviewError {
 /// A Send handle to the native compositor surface, for building the wgpu preview
 /// surface on the render thread — a DComp visual (Windows), a `CAMetalLayer`
 /// (macOS), or an X11 child window + its display (Linux). Off those it is never
-/// produced.
-#[derive(Debug, Clone, Copy)]
+/// produced. It **owns** its target (S-5): the surface it builds stays valid
+/// however long the handle outlives the overlay.
+#[derive(Clone)]
 pub struct CompositionHandle {
     #[cfg(target_os = "windows")]
-    visual: *mut core::ffi::c_void,
+    visual: windows::Win32::Graphics::DirectComposition::IDCompositionVisual2,
     #[cfg(target_os = "macos")]
-    layer: *mut core::ffi::c_void,
+    layer: objc2::rc::Retained<objc2::runtime::AnyObject>,
     #[cfg(target_os = "linux")]
-    window: u64,
-    #[cfg(target_os = "linux")]
-    display: *mut core::ffi::c_void,
-    #[cfg(target_os = "linux")]
-    screen: i32,
-    #[cfg(target_os = "linux")]
-    visual_id: u64,
+    x11: std::sync::Arc<linux_x11::X11Child>,
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
     _unsupported: (),
 }
 
-// SAFETY: the handle holds native ids owned by the `CompositionOverlay` — a COM
-// `IDCompositionVisual` on Windows, a `CAMetalLayer` on macOS, an X11 child
-// window + its own Xlib display on Linux — which the app guarantees outlives
-// every surface built from it. The render thread only reads them to construct
-// the surface (the documented wgpu `CompositionVisual` / `CoreAnimationLayer` /
-// `RawHandle` pattern); the overlay's own methods stay on the UI thread. On
-// Linux wgpu presents on the overlay's own Xlib connection (separate from GTK's)
-// from the render thread.
+impl std::fmt::Debug for CompositionHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CompositionHandle").finish_non_exhaustive()
+    }
+}
+
+// SAFETY: the handle owns a reference to its native target (a COM visual, a
+// retained CAMetalLayer, a share of the X11 connection), so moving it to the
+// render thread moves nothing that can dangle. That thread only builds the
+// surface from it (wgpu's documented `CompositionVisual` / `CoreAnimationLayer`
+// / `RawHandle` targets); DirectComposition objects are not tied to an
+// apartment, and on Linux every Xlib call on the connection is serialized by
+// the app (`NativePreviewState::xlib_serialized`). Not `Sync`: nothing shares
+// one handle across threads.
 unsafe impl Send for CompositionHandle {}
-unsafe impl Sync for CompositionHandle {}
 
 impl CompositionHandle {
     /// Build the wgpu preview surface on the native surface, using the
@@ -104,38 +117,41 @@ impl CompositionHandle {
     ) -> Result<wgpu::Surface<'static>, PreviewError> {
         #[cfg(target_os = "windows")]
         {
-            let target = wgpu::SurfaceTargetUnsafe::CompositionVisual(self.visual);
-            // SAFETY: the visual is owned by the `CompositionOverlay`, which the
-            // app guarantees outlives the surface; wgpu increments its refcount.
+            use windows::core::Interface;
+            let target = wgpu::SurfaceTargetUnsafe::CompositionVisual(self.visual.as_raw());
+            // SAFETY: the handle holds its own COM reference to the visual, so
+            // it is live for the call; wgpu takes its own reference.
             unsafe { instance.create_surface_unsafe(target) }
                 .map_err(|err| PreviewError::Os(format!("composition surface: {err}")))
         }
         #[cfg(target_os = "macos")]
         {
-            let target = wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(self.layer);
-            // SAFETY: the CAMetalLayer is owned by the `CompositionOverlay`,
-            // which the app guarantees outlives the surface; wgpu retains it.
+            let target = wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(
+                objc2::rc::Retained::as_ptr(&self.layer) as *mut core::ffi::c_void,
+            );
+            // SAFETY: the handle retains the CAMetalLayer, so it is live for the
+            // call; wgpu retains it too.
             unsafe { instance.create_surface_unsafe(target) }
                 .map_err(|err| PreviewError::Os(format!("core animation surface: {err}")))
         }
         #[cfg(target_os = "linux")]
         {
             let mut window =
-                raw_window_handle::XlibWindowHandle::new(self.window as core::ffi::c_ulong);
-            window.visual_id = self.visual_id as core::ffi::c_ulong;
+                raw_window_handle::XlibWindowHandle::new(self.x11.child() as core::ffi::c_ulong);
+            window.visual_id = self.x11.visual_id() as core::ffi::c_ulong;
             let raw_window_handle = raw_window_handle::RawWindowHandle::Xlib(window);
             let raw_display_handle = raw_window_handle::RawDisplayHandle::Xlib(
                 raw_window_handle::XlibDisplayHandle::new(
-                    core::ptr::NonNull::new(self.display),
-                    self.screen,
+                    core::ptr::NonNull::new(self.x11.display_ptr()),
+                    self.x11.screen(),
                 ),
             );
             let target = wgpu::SurfaceTargetUnsafe::RawHandle {
                 raw_display_handle,
                 raw_window_handle,
             };
-            // SAFETY: the child window + its Xlib display are owned by the
-            // `CompositionOverlay`, which the app guarantees outlives the surface.
+            // SAFETY: the handle shares ownership of the connection and child
+            // window, so both are live for the call and every surface built.
             unsafe { instance.create_surface_unsafe(target) }
                 .map_err(|err| PreviewError::Os(format!("x11 surface: {err}")))
         }
@@ -163,37 +179,48 @@ pub struct CompositionOverlay {
     _unsupported: (),
 }
 
-// SAFETY: the overlay owns native compositor objects created on the UI thread
-// (DirectComposition COM on Windows; a retained CAMetalLayer + a non-owning
-// NSWindow pointer on macOS; an X11 child window on its own Xlib connection,
-// separate from GTK's, on Linux); the app routes creation + geometry through the main
-// thread and only hands the render thread a `CompositionHandle`. Holding it in
-// shared state is sound under that discipline.
+// SAFETY: the overlay owns its native objects (DirectComposition COM, not tied
+// to an apartment; a retained CAMetalLayer and NSWindow; a share of its own X11
+// connection). The app keeps it in a Mutex, so one thread at a time calls it:
+// the UI thread's moves, or the render thread's post-build commit. Not `Sync`.
 unsafe impl Send for CompositionOverlay {}
-unsafe impl Sync for CompositionOverlay {}
 
 impl CompositionOverlay {
-    /// Bring up the overlay on `parent` — the Tauri main window's native handle
-    /// (an `HWND` on Windows, an `NSWindow*` on macOS, an X11 window id on
-    /// Linux) — with the surface positioned at `bounds`. Errors with
-    /// [`PreviewError::Unsupported`] on Wayland / unsupported platforms.
-    pub fn create(parent: isize, bounds: Bounds) -> Result<Self, PreviewError> {
+    /// Bring up the overlay on `parent` — the Tauri main window's handle, borrowed
+    /// from the live window (a Win32 `HWND`, an AppKit `NSView`, an X11 window)
+    /// — with the surface positioned at `bounds`. Errors with
+    /// [`PreviewError::Unsupported`] for any other kind of window (Wayland) or
+    /// platform.
+    pub fn create(
+        parent: raw_window_handle::WindowHandle<'_>,
+        bounds: Bounds,
+    ) -> Result<Self, PreviewError> {
+        use raw_window_handle::RawWindowHandle;
         #[cfg(target_os = "windows")]
         {
+            let RawWindowHandle::Win32(win32) = parent.as_raw() else {
+                return Err(PreviewError::Unsupported);
+            };
             Ok(Self {
-                inner: win_dcomp::WinDCompOverlay::create(parent, bounds)?,
+                inner: win_dcomp::WinDCompOverlay::create(win32.hwnd.get(), bounds)?,
             })
         }
         #[cfg(target_os = "macos")]
         {
+            let RawWindowHandle::AppKit(appkit) = parent.as_raw() else {
+                return Err(PreviewError::Unsupported);
+            };
             Ok(Self {
-                inner: mac_metal::MacMetalOverlay::create(parent, bounds)?,
+                inner: mac_metal::MacMetalOverlay::create(appkit.ns_view, bounds)?,
             })
         }
         #[cfg(target_os = "linux")]
         {
+            let RawWindowHandle::Xlib(xlib) = parent.as_raw() else {
+                return Err(PreviewError::Unsupported);
+            };
             Ok(Self {
-                inner: linux_x11::LinuxX11Overlay::create(parent as u64, bounds)?,
+                inner: linux_x11::LinuxX11Overlay::create(xlib.window, bounds)?,
             })
         }
         #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
@@ -208,22 +235,19 @@ impl CompositionOverlay {
         #[cfg(target_os = "windows")]
         {
             CompositionHandle {
-                visual: self.inner.visual_ptr(),
+                visual: self.inner.visual(),
             }
         }
         #[cfg(target_os = "macos")]
         {
             CompositionHandle {
-                layer: self.inner.layer_ptr(),
+                layer: self.inner.layer(),
             }
         }
         #[cfg(target_os = "linux")]
         {
             CompositionHandle {
-                window: self.inner.child_window(),
-                display: self.inner.display_ptr(),
-                screen: self.inner.screen(),
-                visual_id: self.inner.visual_id(),
+                x11: self.inner.x11(),
             }
         }
         #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
@@ -260,3 +284,82 @@ impl CompositionOverlay {
 
 /// This crate's version (inherited from the workspace).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+    use raw_window_handle::{RawWindowHandle, WindowHandle, XlibWindowHandle};
+
+    /// A hidden top-level window to host an overlay in a test, destroyed on drop.
+    struct TestWindow(windows::Win32::Foundation::HWND);
+
+    impl TestWindow {
+        fn new() -> Self {
+            use windows::Win32::UI::WindowsAndMessaging::{
+                CreateWindowExW, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+            };
+            // SAFETY: a plain hidden window of the system STATIC class.
+            let hwnd = unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    windows::core::w!("STATIC"),
+                    windows::core::w!("fcap-preview test"),
+                    WS_OVERLAPPEDWINDOW,
+                    0,
+                    0,
+                    64,
+                    64,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            }
+            .expect("a test window");
+            Self(hwnd)
+        }
+
+        fn handle(&self) -> WindowHandle<'_> {
+            let raw = raw_window_handle::Win32WindowHandle::new(
+                std::num::NonZeroIsize::new(self.0 .0 as isize).expect("a window"),
+            );
+            // SAFETY: the window lives as long as `self`, which the handle borrows.
+            unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(raw)) }
+        }
+    }
+
+    impl Drop for TestWindow {
+        fn drop(&mut self) {
+            // SAFETY: the window this test made.
+            unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::DestroyWindow(self.0);
+            }
+        }
+    }
+
+    /// S-5 (Gemini, 2026-12-01): the handle held the visual's raw pointer, so
+    /// once the overlay dropped, building a surface from it read freed memory.
+    /// It now owns a reference: the visual is still alive after the overlay.
+    #[test]
+    fn a_handle_keeps_its_visual_alive_after_the_overlay_drops() {
+        let window = TestWindow::new();
+        let overlay = CompositionOverlay::create(window.handle(), Bounds::default())
+            .expect("a DirectComposition overlay");
+        let handle = overlay.handle();
+        drop(overlay);
+        // SAFETY: a call on the handle's own reference to the visual.
+        assert!(unsafe { handle.visual.SetOffsetX2(0.0) }.is_ok());
+    }
+
+    /// S-5: only a window of this platform's kind is taken.
+    #[test]
+    fn a_window_of_another_kind_is_refused() {
+        let raw = XlibWindowHandle::new(42);
+        // SAFETY: never dereferenced: refused before any use.
+        let foreign = unsafe { WindowHandle::borrow_raw(RawWindowHandle::Xlib(raw)) };
+        assert!(matches!(
+            CompositionOverlay::create(foreign, Bounds::default()),
+            Err(PreviewError::Unsupported)
+        ));
+    }
+}

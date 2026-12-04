@@ -19,18 +19,20 @@
 //! app stay `#![forbid(unsafe_code)]`.
 
 use std::ffi::c_void;
+use std::sync::Arc;
 
 use x11_dl::xlib::{Display, Visual, Xlib};
 
 use crate::{Bounds, PreviewError};
 
-/// The X11 child-window overlay: a window raised over the WebKitGTK widget,
-/// showing the GPU preview. Owns its own Xlib connection. Lives on the UI thread
-/// (the render thread only reads the child id + display via the handle).
-pub struct LinuxX11Overlay {
+/// Our own Xlib connection and the child window on it, shared by the overlay
+/// and every [`CompositionHandle`](crate::CompositionHandle) (Gemini's review,
+/// S-5): the last of them to let go destroys the window and closes the
+/// connection, so no surface is ever built on a closed one.
+pub struct X11Child {
     /// Our loaded libX11 entry points.
     xlib: Xlib,
-    /// Our **own** display connection (not GTK's) — closed on drop.
+    /// Our **own** display connection (not GTK's).
     display: *mut Display,
     /// The child window we created over the preview region.
     child: u64,
@@ -38,10 +40,56 @@ pub struct LinuxX11Overlay {
     visual_id: u64,
 }
 
+// SAFETY: the connection is not XInitThreads-locked (see `create`), so every
+// Xlib call on it (the UI thread's moves through the overlay, the render
+// thread's resize and present through wgpu) runs under the app's overlay lock
+// (`NativePreviewState::xlib_serialized`); the pointer itself is only read.
+unsafe impl Send for X11Child {}
+// SAFETY: as above.
+unsafe impl Sync for X11Child {}
+
+impl X11Child {
+    /// The child window id, for wgpu's `RawWindowHandle::Xlib`.
+    pub fn child(&self) -> u64 {
+        self.child
+    }
+
+    /// Our Xlib `Display*`, for wgpu's `RawDisplayHandle::Xlib`.
+    pub fn display_ptr(&self) -> *mut c_void {
+        self.display.cast()
+    }
+
+    pub fn screen(&self) -> i32 {
+        self.screen
+    }
+
+    pub fn visual_id(&self) -> u64 {
+        self.visual_id
+    }
+}
+
+impl Drop for X11Child {
+    fn drop(&mut self) {
+        // SAFETY: the last holder: display + child are live; destroy the child
+        // then close our own connection (which also frees anything left on it).
+        unsafe {
+            (self.xlib.XDestroyWindow)(self.display, self.child);
+            (self.xlib.XFlush)(self.display);
+            (self.xlib.XCloseDisplay)(self.display);
+        }
+    }
+}
+
+/// The X11 child-window overlay: a window raised over the WebKitGTK widget,
+/// showing the GPU preview, on its own Xlib connection. Lives on the UI thread.
+pub struct LinuxX11Overlay {
+    x11: Arc<X11Child>,
+}
+
 impl LinuxX11Overlay {
     /// Bring up the child window under `parent` (the Tauri window's X11 id),
     /// positioned at `bounds` (physical px, parent-client top-left).
-    pub fn create(parent: u64, bounds: Bounds) -> Result<Self, PreviewError> {
+    pub fn create(parent: x11_dl::xlib::Window, bounds: Bounds) -> Result<Self, PreviewError> {
         if parent == 0 {
             return Err(PreviewError::Os("null X11 parent window".into()));
         }
@@ -52,9 +100,8 @@ impl LinuxX11Overlay {
         // NOTE: `XInitThreads` is intentionally NOT called — invoking it
         // mid-run, after GTK has already opened its own X connection, deadlocks
         // (it must be the very first Xlib call). Our connection is separate;
-        // the smoke changes bounds once before presenting, so nothing overlaps a
-        // present. Production region changes must serialize with the render
-        // thread's present (a follow-up) rather than rely on Xlib locking.
+        // every call on it, ours and wgpu's, is serialized by the app's overlay
+        // lock instead (`NativePreviewState::xlib_serialized`, S-5).
         unsafe {
             let display = (xlib.XOpenDisplay)(std::ptr::null());
             if display.is_null() {
@@ -89,84 +136,70 @@ impl LinuxX11Overlay {
             };
 
             Ok(Self {
-                xlib,
-                display,
-                child,
-                screen,
-                visual_id,
+                x11: Arc::new(X11Child {
+                    xlib,
+                    display,
+                    child,
+                    screen,
+                    visual_id,
+                }),
             })
         }
     }
 
-    /// The child window id, for wgpu's `RawWindowHandle::Xlib`.
-    pub fn child_window(&self) -> u64 {
-        self.child
-    }
-
-    /// Our Xlib `Display*`, for wgpu's `RawDisplayHandle::Xlib`.
-    pub fn display_ptr(&self) -> *mut c_void {
-        self.display.cast()
-    }
-
-    pub fn screen(&self) -> i32 {
-        self.screen
-    }
-
-    pub fn visual_id(&self) -> u64 {
-        self.visual_id
+    /// A share of the connection and child window, for the render thread.
+    pub fn x11(&self) -> Arc<X11Child> {
+        Arc::clone(&self.x11)
     }
 
     /// Reposition the child over the preview region (UI thread). No Y-flip — X11
     /// and the preview `Bounds` are both top-left.
     pub fn set_bounds(&self, bounds: Bounds) {
-        // SAFETY: display + child are live. This connection is not
-        // XInitThreads-locked (see `create`), so callers must not run this
-        // concurrently with the render thread's present — the smoke doesn't.
+        let x = &*self.x11;
+        // SAFETY: display + child are live (we hold a share); the app holds the
+        // overlay lock, so no present runs on the connection meanwhile.
         unsafe {
-            (self.xlib.XMoveResizeWindow)(
-                self.display,
-                self.child,
+            (x.xlib.XMoveResizeWindow)(
+                x.display,
+                x.child,
                 bounds.x,
                 bounds.y,
                 bounds.width.max(1),
                 bounds.height.max(1),
             );
-            (self.xlib.XRaiseWindow)(self.display, self.child);
-            (self.xlib.XFlush)(self.display);
+            (x.xlib.XRaiseWindow)(x.display, x.child);
+            (x.xlib.XFlush)(x.display);
         }
     }
 
     /// Show/hide by mapping/unmapping the child (UI thread).
     pub fn set_visible(&self, visible: bool) {
-        // SAFETY: display + child are live.
+        let x = &*self.x11;
+        // SAFETY: display + child are live; under the app's overlay lock.
         unsafe {
             if visible {
-                (self.xlib.XMapWindow)(self.display, self.child);
-                (self.xlib.XRaiseWindow)(self.display, self.child);
+                (x.xlib.XMapWindow)(x.display, x.child);
+                (x.xlib.XRaiseWindow)(x.display, x.child);
             } else {
-                (self.xlib.XUnmapWindow)(self.display, self.child);
+                (x.xlib.XUnmapWindow)(x.display, x.child);
             }
-            (self.xlib.XFlush)(self.display);
+            (x.xlib.XFlush)(x.display);
         }
     }
 
     /// Flush pending X requests so a geometry/visibility change is applied.
     pub fn commit(&self) {
-        // SAFETY: display is live.
+        // SAFETY: display is live; under the app's overlay lock.
         unsafe {
-            (self.xlib.XFlush)(self.display);
+            (self.x11.xlib.XFlush)(self.x11.display);
         }
     }
 }
 
 impl Drop for LinuxX11Overlay {
     fn drop(&mut self) {
-        // SAFETY: display + child are live; destroy the child then close our
-        // own connection (which also frees anything left on it).
-        unsafe {
-            (self.xlib.XDestroyWindow)(self.display, self.child);
-            (self.xlib.XFlush)(self.display);
-            (self.xlib.XCloseDisplay)(self.display);
-        }
+        // Hide the child now; the last share of `x11` destroys it and closes
+        // the connection (S-5).
+        self.set_visible(false);
     }
 }

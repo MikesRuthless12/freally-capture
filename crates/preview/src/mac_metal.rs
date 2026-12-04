@@ -9,17 +9,21 @@
 //! — no readback → JPEG round trip ("OBS feel").
 //!
 //! All AppKit / Core Animation objects are created + mutated on the **main
-//! thread** (Tauri `setup` + the app's UI-thread region updates). Only the
-//! layer's raw pointer crosses to the render thread (in a Send
+//! thread** (Tauri `setup` + the app's UI-thread region updates). A retained
+//! reference to the layer crosses to the render thread (in a Send
 //! [`CompositionHandle`](crate::CompositionHandle)) to build + present the wgpu
-//! surface. This is the crate's macOS `unsafe`, kept small and audited — the
+//! surface; the overlay retains the `NSWindow` it works on (Gemini's review,
+//! S-5: both were raw pointers, the window cast from a bare `isize`). This is the crate's macOS `unsafe`, kept small and audited — the
 //! compositor + app stay `#![forbid(unsafe_code)]`.
 //!
 //! Everything goes through raw `msg_send!` (the crate is the designated unsafe
 //! isolation layer, exactly like the Windows COM path): standard AppKit
 //! selectors on the `NSWindow`/`NSView`/`CALayer`, so there are no typed-binding
-//! feature flags to track. `NSWindow`/`NSView` are owned by Tauri and outlive
-//! the overlay; the `CAMetalLayer` is retained here and detached on drop.
+//! feature flags to track. The `NSWindow` and the `CAMetalLayer` are retained
+//! here; the layer is detached on drop.
+
+use std::ffi::c_void;
+use std::ptr::NonNull;
 
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -40,26 +44,26 @@ pub struct MacMetalOverlay {
     /// The metal layer wgpu draws into (a sublayer of the content view's layer).
     /// Retained here so it outlives the wgpu surface built from it.
     layer: Retained<AnyObject>,
-    /// The Tauri main window's `NSWindow` — **non-owning** (Tauri owns it and it
-    /// outlives this overlay). Re-queried each reposition for its content view's
-    /// current size + backing scale, so geometry stays correct across resizes /
-    /// monitor moves.
-    ns_window: *mut AnyObject,
+    /// The Tauri main window's `NSWindow`, retained (S-5: it was a raw
+    /// pointer cast from an `isize`). Re-queried each reposition for its
+    /// content view's current size + backing scale, so geometry stays correct
+    /// across resizes / monitor moves.
+    ns_window: Retained<AnyObject>,
 }
 
 impl MacMetalOverlay {
-    /// Bring up the overlay on `ns_window` (the Tauri main window's `NSWindow`
-    /// pointer), with the layer positioned at `bounds` (physical px, top-left).
-    pub fn create(ns_window: isize, bounds: Bounds) -> Result<Self, PreviewError> {
-        if ns_window == 0 {
-            return Err(PreviewError::Os("null NSWindow".into()));
-        }
-        let ns_window = ns_window as *mut AnyObject;
-        // SAFETY: `ns_window` is the live Tauri main window's NSWindow; every
-        // selector below is a standard AppKit / Core Animation message sent on
-        // the main thread.
+    /// Bring up the overlay on the window of `ns_view` (the Tauri main
+    /// window's view, from the `WindowHandle` the caller borrowed of it), with
+    /// the layer positioned at `bounds` (physical px, top-left).
+    pub fn create(ns_view: NonNull<c_void>, bounds: Bounds) -> Result<Self, PreviewError> {
+        // SAFETY: `ns_view` comes from a `WindowHandle` borrowed of the live
+        // Tauri window; every selector below is a standard AppKit / Core
+        // Animation message sent on the main thread.
         unsafe {
-            let content_view: *mut AnyObject = msg_send![ns_window, contentView];
+            let window: *mut AnyObject = msg_send![ns_view.as_ptr().cast::<AnyObject>(), window];
+            let ns_window = Retained::retain(window)
+                .ok_or_else(|| PreviewError::Os("the view is in no NSWindow".into()))?;
+            let content_view: *mut AnyObject = msg_send![&*ns_window, contentView];
             if content_view.is_null() {
                 return Err(PreviewError::Os("NSWindow has no contentView".into()));
             }
@@ -83,9 +87,10 @@ impl MacMetalOverlay {
         }
     }
 
-    /// The `CAMetalLayer`'s raw pointer, for wgpu's `CoreAnimationLayer` target.
-    pub fn layer_ptr(&self) -> *mut core::ffi::c_void {
-        Retained::as_ptr(&self.layer) as *mut core::ffi::c_void
+    /// A retained reference to the `CAMetalLayer`, for the render thread's
+    /// `CoreAnimationLayer` target.
+    pub fn layer(&self) -> Retained<AnyObject> {
+        self.layer.clone()
     }
 
     /// Position + scale the layer over the preview region. `Bounds` are physical
@@ -97,11 +102,11 @@ impl MacMetalOverlay {
         // SAFETY: `ns_window` is live; standard AppKit / Core Animation messages
         // on the main thread.
         unsafe {
-            let content_view: *mut AnyObject = msg_send![self.ns_window, contentView];
+            let content_view: *mut AnyObject = msg_send![&*self.ns_window, contentView];
             if content_view.is_null() {
                 return;
             }
-            let scale: f64 = msg_send![self.ns_window, backingScaleFactor];
+            let scale: f64 = msg_send![&*self.ns_window, backingScaleFactor];
             let scale = if scale > 0.0 { scale } else { 1.0 };
             let view_frame: CGRect = msg_send![content_view, frame];
 

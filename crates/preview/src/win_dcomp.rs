@@ -9,10 +9,11 @@
 //! swapchain and binds it to the visual; DComp then composites it above the
 //! window's children (WebView2 included).
 //!
-//! All COM objects are created + mutated on the **UI thread**. Only the
-//! visual's raw pointer crosses to the render thread (in a Send
+//! All COM objects are created + mutated on the **UI thread**. A COM reference
+//! to the visual crosses to the render thread (in a Send
 //! [`CompositionHandle`]) so the render thread can build + present the wgpu
-//! surface there. The device is `Commit`ted on the UI thread after each
+//! surface there; the handle owns it, so it outlives the overlay if it must
+//! (Gemini's review, S-5). The device is `Commit`ted on the UI thread after each
 //! geometry change. This is the crate's DirectComposition `unsafe`, kept small
 //! and audited.
 
@@ -42,8 +43,9 @@ pub struct WinDCompOverlay {
 }
 
 impl WinDCompOverlay {
-    /// Bring up the overlay on `parent_hwnd` (the Tauri main window), with the
-    /// visual positioned at `bounds`.
+    /// Bring up the overlay on `parent_hwnd` (the Tauri main window, from the
+    /// `WindowHandle` the caller borrowed of it), with the visual positioned
+    /// at `bounds`.
     pub fn create(parent_hwnd: isize, bounds: Bounds) -> Result<Self, PreviewError> {
         let parent = HWND(parent_hwnd as *mut core::ffi::c_void);
         // SAFETY: standard DirectComposition bring-up; every call is checked
@@ -84,10 +86,10 @@ impl WinDCompOverlay {
         }
     }
 
-    /// The composition visual's raw COM pointer, for wgpu's
-    /// `SurfaceTargetUnsafe::CompositionVisual`.
-    pub fn visual_ptr(&self) -> *mut core::ffi::c_void {
-        self.visual.as_raw()
+    /// A reference to the composition visual (a COM AddRef), for the render
+    /// thread's `SurfaceTargetUnsafe::CompositionVisual`.
+    pub fn visual(&self) -> IDCompositionVisual2 {
+        self.visual.clone()
     }
 
     /// Reposition the visual over the preview region (UI thread). The surface

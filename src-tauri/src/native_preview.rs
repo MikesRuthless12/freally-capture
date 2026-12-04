@@ -133,12 +133,26 @@ impl NativePreviewState {
         *self.lock_overlay() = Some(overlay);
     }
 
-    /// The composition handle, if the native path is available (Windows + created).
+    /// The composition handle, if the native path is available (created).
+    /// A clone: it owns its own reference to the native target (S-5).
     pub fn composition_handle(&self) -> Option<CompositionHandle> {
-        *self
-            .handle
+        self.handle
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Run `f` (the render thread's surface resize or present) with every
+    /// Xlib call on the overlay's own connection excluded (Gemini's review,
+    /// S-5). That connection is not XInitThreads-locked, and wgpu presents on
+    /// it while the UI thread moves the child window: on Linux both run under
+    /// the overlay lock. Elsewhere `f` runs as it is: DirectComposition and
+    /// Core Animation need no such lock, and a present must not hold back the
+    /// UI's repositioning.
+    pub fn xlib_serialized<T>(&self, f: impl FnOnce() -> T) -> T {
+        #[cfg(target_os = "linux")]
+        let _overlay = self.lock_overlay();
+        f()
     }
 
     /// Run the render thread's wgpu surface build serialized against the UI
@@ -254,7 +268,15 @@ impl NativePreviewState {
             self.rect_gen.fetch_add(1, Ordering::Release);
         }
         self.visible.store(visible, Ordering::Relaxed);
-        if let Ok(guard) = self.overlay.try_lock() {
+        // On Linux the move waits its turn behind a present (S-5: see
+        // `xlib_serialized`), which takes a frame at most, so no move is ever
+        // skipped there. Elsewhere it skips while the first build holds the
+        // lock, as above.
+        #[cfg(target_os = "linux")]
+        let guard = Ok::<_, ()>(self.lock_overlay());
+        #[cfg(not(target_os = "linux"))]
+        let guard = self.overlay.try_lock();
+        if let Ok(guard) = guard {
             if let Some(overlay) = guard.as_ref() {
                 overlay.set_bounds(bounds);
                 overlay.set_visible(visible);
@@ -275,83 +297,28 @@ impl Default for NativePreviewState {
 /// or Wayland — is logged honestly and leaves the state empty, so the app keeps
 /// the JPEG `preview://` path.
 pub fn try_create<R: Runtime>(app: &AppHandle<R>) {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
+        use raw_window_handle::HasWindowHandle;
         let Some(window) = app.get_webview_window("main") else {
             eprintln!("native preview: no main window — using the JPEG preview");
             return;
         };
-        let parent = match window.hwnd() {
-            Ok(hwnd) => hwnd.0 as isize,
-            Err(err) => {
-                eprintln!("native preview: no window handle ({err}) — using the JPEG preview");
-                return;
-            }
-        };
-        match CompositionOverlay::create(parent, Bounds::default()) {
-            Ok(overlay) => {
-                let handle = overlay.handle();
-                app.state::<NativePreviewState>().install(overlay, handle);
-                println!("native preview: DirectComposition overlay created (GPU surface path)");
-            }
-            Err(err) => {
-                eprintln!("native preview unavailable ({err}) — using the JPEG preview")
-            }
-        }
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let Some(window) = app.get_webview_window("main") else {
-            eprintln!("native preview: no main window — using the JPEG preview");
-            return;
-        };
-        let parent = match window.ns_window() {
-            Ok(ptr) => ptr as isize,
-            Err(err) => {
-                eprintln!("native preview: no NSWindow ({err}) — using the JPEG preview");
-                return;
-            }
-        };
-        match CompositionOverlay::create(parent, Bounds::default()) {
-            Ok(overlay) => {
-                let handle = overlay.handle();
-                app.state::<NativePreviewState>().install(overlay, handle);
-                println!("native preview: CAMetalLayer overlay created (GPU surface path)");
-            }
-            Err(err) => {
-                eprintln!("native preview unavailable ({err}) — using the JPEG preview")
-            }
-        }
-    }
-    #[cfg(target_os = "linux")]
-    {
-        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        let Some(window) = app.get_webview_window("main") else {
-            eprintln!("native preview: no main window — using the JPEG preview");
-            return;
-        };
-        println!("native preview: linux try_create — reading the X11 window handle");
-        // The Tauri window's X11 id (Xlib). On Wayland the handle is Wayland-
-        // shaped, so keep the JPEG path there (an X11 child window doesn't apply).
+        // Borrowed of the live window (Gemini's review, S-5: a bare `isize`
+        // was cast to a window pointer). On Wayland the handle is
+        // Wayland-shaped and `create` says Unsupported: the JPEG path stays.
         let parent = match window.window_handle() {
-            Ok(handle) => match handle.as_raw() {
-                RawWindowHandle::Xlib(xlib) => xlib.window as isize,
-                _ => {
-                    eprintln!("native preview: not X11 (Wayland?) — using the JPEG preview");
-                    return;
-                }
-            },
+            Ok(handle) => handle,
             Err(err) => {
                 eprintln!("native preview: no window handle ({err}) — using the JPEG preview");
                 return;
             }
         };
-        println!("native preview: X11 parent {parent:#x} — creating the child window");
         match CompositionOverlay::create(parent, Bounds::default()) {
             Ok(overlay) => {
                 let handle = overlay.handle();
                 app.state::<NativePreviewState>().install(overlay, handle);
-                println!("native preview: X11 child window created (GPU surface path)");
+                println!("native preview: overlay created (GPU surface path)");
             }
             Err(err) => {
                 eprintln!("native preview unavailable ({err}) — using the JPEG preview")

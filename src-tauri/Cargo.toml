@@ -68,9 +68,10 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # unpatched advisory. Matching the plugin's choice adds zero new dependencies.
 rfd = { version = "0.16", default-features = false, features = ["gtk3"] }
 
-# Linux only: read the Tauri window's X11 id (RawWindowHandle::Xlib) to parent
-# the native-preview child window. Matches Tauri's raw-window-handle 0.6.
-[target.'cfg(target_os = "linux")'.dependencies]
+# Windows, macOS and Linux: the main window's handle, borrowed of the live
+# window, is what the native-preview overlay is created on (Gemini's review,
+# S-5: it took a bare isize). Matches Tauri's raw-window-handle 0.6.
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
 raw-window-handle = { workspace = true }
 
 # CAP-N76: the Windows virtual camera (MFCreateVirtualCamera + shared transport).

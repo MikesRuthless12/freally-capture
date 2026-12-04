@@ -3867,7 +3867,9 @@ fn run_studio<R: Runtime>(app: AppHandle<R>, core: Arc<Mutex<StudioCore>>) {
                         },
                         Some((surface, seen_gen)) => {
                             if *seen_gen != gen {
-                                compositor.resize_native(surface, bounds.width, bounds.height);
+                                native.xlib_serialized(|| {
+                                    compositor.resize_native(surface, bounds.width, bounds.height)
+                                });
                                 *seen_gen = gen;
                             }
                         }
@@ -3884,7 +3886,9 @@ fn run_studio<R: Runtime>(app: AppHandle<R>, core: Arc<Mutex<StudioCore>>) {
                         canvas,
                     );
                     if let Some((surface, _)) = &mut native_surface {
-                        match compositor.present_native(surface, overlay.as_ref()) {
+                        match native.xlib_serialized(|| {
+                            compositor.present_native(surface, overlay.as_ref())
+                        }) {
                             Ok(_) => {}
                             Err(err) => {
                                 eprintln!("studio: native present failed ({err})");
