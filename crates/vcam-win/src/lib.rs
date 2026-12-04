@@ -25,7 +25,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use windows::core::{GUID, HSTRING};
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
 use windows::Win32::Media::MediaFoundation::{
     IMFVirtualCamera, MFCreateVirtualCamera, MFVirtualCameraAccess_CurrentUser,
     MFVirtualCameraLifetime_Session, MFVirtualCameraType_SoftwareCameraSource,
@@ -36,8 +36,11 @@ use windows::Win32::System::Memory::{
     MEMORY_MAPPED_VIEW_ADDRESS, PAGE_READWRITE,
 };
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use fcap_stream::vcam::transport::{
-    transport_name, FrameHeader, FrameWriter, PID_KEY, PID_VALUE, VCAM_SOURCE_CLSID_U128,
+    transport_name, FrameHeader, FrameWriter, WriteRegion, PID_KEY, PID_VALUE, SEQUENCE_OFFSET,
+    VCAM_SOURCE_CLSID_U128,
 };
 use fcap_stream::vcam::{VcamFeed, VcamOutput};
 
@@ -135,21 +138,52 @@ struct SharedFrames {
 // process-wide.
 unsafe impl Send for SharedFrames {}
 
+/// How often [`SharedFrames::create`] looks again for the name to come free
+/// (the frame server holds the last region for a few milliseconds per read),
+/// and how long it waits between looks.
+const CREATE_ATTEMPTS: u32 = 5;
+const CREATE_RETRY: std::time::Duration = std::time::Duration::from_millis(20);
+
 impl SharedFrames {
     fn create(name: &str, total_bytes: usize) -> Result<Self, String> {
         let wide = HSTRING::from(name);
-        // SAFETY: a fixed-size page-backed mapping under a session-local name.
-        let mapping = unsafe {
-            CreateFileMappingW(
-                HANDLE::default(),
-                None,
-                PAGE_READWRITE,
-                ((total_bytes as u64) >> 32) as u32,
-                (total_bytes as u64 & 0xFFFF_FFFF) as u32,
-                &wide,
-            )
-        }
-        .map_err(|err| format!("could not create the camera frame buffer: {err}"))?;
+        let mut attempt = 0;
+        let mapping = loop {
+            // SAFETY: a fixed-size page-backed mapping under a session-local name.
+            let mapping = unsafe {
+                CreateFileMappingW(
+                    HANDLE::default(),
+                    None,
+                    PAGE_READWRITE,
+                    ((total_bytes as u64) >> 32) as u32,
+                    (total_bytes as u64 & 0xFFFF_FFFF) as u32,
+                    &wide,
+                )
+            }
+            .map_err(|err| format!("could not create the camera frame buffer: {err}"))?;
+            // ⛔ A buffer under our name that we did not create is refused
+            // (Gemini's review, S-19): CreateFileMapping hands back an existing
+            // object, so a process that made the name first (it is
+            // predictable: our pid) would feed its frames to the camera, or
+            // read ours. Only the frame server's last read can hold it briefly.
+            // SAFETY: read straight after the call that set it.
+            if unsafe { GetLastError() } != ERROR_ALREADY_EXISTS {
+                break mapping;
+            }
+            // SAFETY: closing the handle we were just given and never used.
+            unsafe {
+                let _ = CloseHandle(mapping);
+            }
+            attempt += 1;
+            if attempt >= CREATE_ATTEMPTS {
+                return Err(
+                    "the camera's frame buffer is already held by another process — stop the \
+                     camera and start it again"
+                        .into(),
+                );
+            }
+            std::thread::sleep(CREATE_RETRY);
+        };
         // SAFETY: `mapping` is a live file mapping of `total_bytes`.
         let view = unsafe { MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, total_bytes) };
         if view.Value.is_null() {
@@ -167,12 +201,55 @@ impl SharedFrames {
     }
 }
 
-impl AsMut<[u8]> for SharedFrames {
-    /// The mapped bytes for the [`FrameWriter`] — the whole contract that lets
-    /// the safe, generic writer drive this shared mapping.
-    fn as_mut(&mut self) -> &mut [u8] {
-        // SAFETY: `view` maps exactly `len` bytes, written only here.
-        unsafe { std::slice::from_raw_parts_mut(self.view.Value as *mut u8, self.len) }
+impl SharedFrames {
+    /// The sequence word, loaded and stored atomically (S-19).
+    fn sequence_word(&self) -> &AtomicU32 {
+        // SAFETY: the view maps `len` >= 32 bytes (the writer refuses less),
+        // page-aligned, so byte 24 is aligned for a u32; it is only ever
+        // touched atomically, by both processes.
+        unsafe {
+            AtomicU32::from_ptr(
+                (self.view.Value as *mut u8)
+                    .add(SEQUENCE_OFFSET)
+                    .cast::<u32>(),
+            )
+        }
+    }
+}
+
+/// The mapping as the writer's region (Gemini's review, S-19): reached only
+/// through the raw view pointer, never as a `&mut [u8]`, since the frame
+/// server reads it at any moment; the sequence word only atomically.
+impl WriteRegion for SharedFrames {
+    fn len(&self) -> usize {
+        self.len
+    }
+
+    fn write_at(&mut self, offset: usize, bytes: &[u8]) {
+        let end = offset
+            .checked_add(bytes.len())
+            .expect("a range in the region");
+        assert!(end <= self.len, "a write past the camera frame buffer");
+        // SAFETY: `offset..end` is inside the `len` mapped bytes (asserted);
+        // `bytes` is this process's own memory, never the view.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr(),
+                (self.view.Value as *mut u8).add(offset),
+                bytes.len(),
+            );
+        }
+    }
+
+    fn store_sequence(&mut self, sequence: u32) {
+        self.sequence_word()
+            .store(sequence.to_le(), Ordering::Release);
+    }
+
+    fn sequence_is_atomic(&self) -> bool {
+        self.len >= SEQUENCE_OFFSET + 4
+            && (self.view.Value as usize + SEQUENCE_OFFSET)
+                .is_multiple_of(std::mem::align_of::<AtomicU32>())
     }
 }
 
@@ -338,6 +415,30 @@ mod tests {
             err.contains("Virtual Camera component"),
             "the error routes to the install step, got: {err}"
         );
+    }
+
+    /// S-19 (Gemini, 2026-12-01): a frame buffer under the camera's name that
+    /// another process made first is refused, never written into; once the
+    /// name is free, it is created.
+    #[test]
+    fn a_frame_buffer_someone_else_made_first_is_refused() {
+        let name = format!("{}-squatted-test", transport_name(std::process::id()));
+        let wide = HSTRING::from(name.as_str());
+        // SAFETY: the test's own mapping under its own name, closed below.
+        let squatter =
+            unsafe { CreateFileMappingW(HANDLE::default(), None, PAGE_READWRITE, 0, 4096, &wide) }
+                .expect("the squatter's mapping");
+        let err = match SharedFrames::create(&name, 4096) {
+            Ok(_) => panic!("the squatted name was taken"),
+            Err(err) => err,
+        };
+        assert!(err.contains("already held"), "{err}");
+        // SAFETY: the handle made above.
+        unsafe {
+            let _ = CloseHandle(squatter);
+        }
+        let frames = SharedFrames::create(&name, 4096).expect("free again");
+        assert!(frames.sequence_is_atomic());
     }
 
     #[test]

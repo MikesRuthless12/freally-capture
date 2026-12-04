@@ -26,10 +26,10 @@ use windows::Win32::Media::MediaFoundation::{
     MF_MT_MAJOR_TYPE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
 };
 
-use crate::reader::{frame_bytes, no_signal_slate, rgba_to_bgra, sane_geometry, TransportView};
+use crate::reader::{frame_bytes, no_signal_slate, rgba_to_bgra, sane_geometry};
 use crate::win::shmem::SharedRegion;
 use crate::win::{DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH};
-use fcap_stream::vcam::transport::{read_streaming_frame, FrameHeader};
+use fcap_stream::vcam::transport::{read_region_header, read_streaming_frame, FrameHeader};
 
 /// 100-ns units per second — Media Foundation's time base.
 const HNS_PER_SEC: i64 = 10_000_000;
@@ -62,10 +62,11 @@ fn make_media_type(width: u32, height: u32, fps: u32) -> windows::core::Result<I
 pub fn resolve_geometry(app_pid: u32) -> (u32, u32, u32) {
     // A quick, read-only peek at just the header (32 bytes) to size the stream.
     if let Ok(Some(region)) = SharedRegion::open(app_pid, std::mem::size_of::<FrameHeader>()) {
-        if let Some(view) = TransportView::parse(region.bytes()) {
+        // Copied out through the view, never read as a slice (S-19).
+        if let Some(header) = read_region_header(&region) {
             // Another process wrote this header: only a real camera size is
             // believed, or every buffer sized from it could be wrong (S-1).
-            if let Some((width, height)) = sane_geometry(view.header.width, view.header.height) {
+            if let Some((width, height)) = sane_geometry(header.width, header.height) {
                 return (width, height, DEFAULT_FPS);
             }
         }
@@ -244,7 +245,7 @@ impl VcamStream {
         ) {
             // Copied out whole, or not at all: the app may be writing the
             // next frame meanwhile (Gemini's review, B-32).
-            if let Some((_, rgba)) = read_streaming_frame(region.bytes()) {
+            if let Some((_, rgba)) = read_streaming_frame(&region) {
                 let mut buf = vec![0u8; frame_bytes];
                 if rgba_to_bgra(&rgba, &mut buf, self.width, self.height) {
                     converted = Some(buf);

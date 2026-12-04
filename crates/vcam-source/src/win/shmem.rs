@@ -10,7 +10,9 @@ use windows::Win32::System::Memory::{
     MapViewOfFile, OpenFileMappingW, UnmapViewOfFile, FILE_MAP_READ, MEMORY_MAPPED_VIEW_ADDRESS,
 };
 
-use fcap_stream::vcam::transport::transport_name;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use fcap_stream::vcam::transport::{transport_name, ReadRegion, SEQUENCE_OFFSET};
 
 /// A read-only view of the app's shared frame region.
 pub struct SharedRegion {
@@ -44,12 +46,45 @@ impl SharedRegion {
         }
         Ok(Some(Self { mapping, view, len }))
     }
+}
 
-    /// The mapped bytes, read-only — the source parses these with
-    /// [`crate::reader::TransportView`].
-    pub fn bytes(&self) -> &[u8] {
-        // SAFETY: `view` maps exactly `len` bytes, only ever read.
-        unsafe { std::slice::from_raw_parts(self.view.Value as *const u8, self.len) }
+/// The app's region as the reader's (Gemini's review, S-19): reached only
+/// through the raw view pointer, never as a `&[u8]`. The app rewrites it at
+/// any moment, and over a slice the compiler may take the seqlock's second
+/// sequence read for its first. The sequence word is loaded atomically.
+impl ReadRegion for SharedRegion {
+    fn len(&self) -> usize {
+        self.len
+    }
+
+    fn read_at(&self, offset: usize, out: &mut [u8]) {
+        let end = offset
+            .checked_add(out.len())
+            .expect("a range in the region");
+        assert!(end <= self.len, "a read past the app's frame region");
+        // SAFETY: `offset..end` is inside the `len` mapped bytes (asserted);
+        // `out` is this process's own memory, never the view.
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                (self.view.Value as *const u8).add(offset),
+                out.as_mut_ptr(),
+                out.len(),
+            );
+        }
+    }
+
+    fn load_sequence(&self) -> Option<u32> {
+        if self.len < SEQUENCE_OFFSET + 4 {
+            return None;
+        }
+        let word = (self.view.Value as *mut u8).wrapping_add(SEQUENCE_OFFSET);
+        if !(word as usize).is_multiple_of(std::mem::align_of::<AtomicU32>()) {
+            return None;
+        }
+        // SAFETY: inside the mapped bytes (checked), aligned (checked), and
+        // only ever accessed atomically by both processes.
+        let word = unsafe { AtomicU32::from_ptr(word.cast::<u32>()) };
+        Some(u32::from_le(word.load(Ordering::Acquire)))
     }
 }
 

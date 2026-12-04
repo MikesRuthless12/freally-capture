@@ -107,10 +107,124 @@ pub const PID_KEY: &str = r"Software\Freally\Capture\VirtualCamera";
 /// The `REG_DWORD` value under [`PID_KEY`] holding the app's pid.
 pub const PID_VALUE: &str = "pid";
 
-/// The double-buffered writer state, backed by any byte buffer (a real shared
-/// mapping in production; a `Vec` in tests). Kept generic over the backing
-/// store so the publish logic is exercised without an OS mapping.
-pub struct FrameWriter<B: AsMut<[u8]>> {
+/// The header's `sequence` field, at byte 24: the one word both processes
+/// race on, so the OS halves load and store it atomically.
+pub const SEQUENCE_OFFSET: usize = 24;
+
+/// Where the writer publishes (Gemini's review, S-19). The real region is
+/// shared with another process that reads it at any moment, so the OS half
+/// reaches it only through a raw pointer, never as a `&mut [u8]` (which would
+/// promise the compiler an exclusivity that is not there), and stores the
+/// sequence word atomically. A `Vec<u8>` or `&mut [u8]` stands in for it in
+/// tests. This crate stays free of `unsafe`: the pointer work is the OS
+/// crates' (`fcap-vcam-win`).
+pub trait WriteRegion {
+    /// The region's length in bytes.
+    fn len(&self) -> usize;
+    /// Whether the region is empty (never, for a real one).
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    /// Copy `bytes` into the region at `offset`. The writer only asks for a
+    /// range inside [`Self::len`].
+    fn write_at(&mut self, offset: usize, bytes: &[u8]);
+    /// Store the little-endian sequence word at [`SEQUENCE_OFFSET`], with
+    /// release ordering: everything written before it is visible with it.
+    fn store_sequence(&mut self, sequence: u32);
+    /// Whether the sequence word can be stored atomically (its address is
+    /// aligned for a `u32`). A region where it cannot is refused.
+    fn sequence_is_atomic(&self) -> bool {
+        true
+    }
+}
+
+impl WriteRegion for [u8] {
+    fn len(&self) -> usize {
+        <[u8]>::len(self)
+    }
+    fn write_at(&mut self, offset: usize, bytes: &[u8]) {
+        self[offset..offset + bytes.len()].copy_from_slice(bytes);
+    }
+    fn store_sequence(&mut self, sequence: u32) {
+        self.write_at(SEQUENCE_OFFSET, &sequence.to_le_bytes());
+    }
+}
+
+impl WriteRegion for Vec<u8> {
+    fn len(&self) -> usize {
+        <[u8]>::len(self)
+    }
+    fn write_at(&mut self, offset: usize, bytes: &[u8]) {
+        self.as_mut_slice().write_at(offset, bytes);
+    }
+    fn store_sequence(&mut self, sequence: u32) {
+        self.as_mut_slice().store_sequence(sequence);
+    }
+}
+
+impl<R: WriteRegion + ?Sized> WriteRegion for &mut R {
+    fn len(&self) -> usize {
+        (**self).len()
+    }
+    fn write_at(&mut self, offset: usize, bytes: &[u8]) {
+        (**self).write_at(offset, bytes);
+    }
+    fn store_sequence(&mut self, sequence: u32) {
+        (**self).store_sequence(sequence);
+    }
+    fn sequence_is_atomic(&self) -> bool {
+        (**self).sequence_is_atomic()
+    }
+}
+
+/// Where the reader reads (S-19): the other half of [`WriteRegion`]. The OS
+/// half copies out through a raw pointer and loads the sequence atomically;
+/// over a `&[u8]`, the compiler may take the sequence read after a copy for
+/// the one before it, and the seqlock would pass a torn frame.
+pub trait ReadRegion {
+    /// The region's length in bytes.
+    fn len(&self) -> usize;
+    /// Whether the region is empty.
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    /// Copy `out.len()` bytes from `offset` into `out`. The reader only asks
+    /// for a range inside [`Self::len`].
+    fn read_at(&self, offset: usize, out: &mut [u8]);
+    /// Load the little-endian sequence word at [`SEQUENCE_OFFSET`], with
+    /// acquire ordering. `None` when it cannot be loaded atomically.
+    fn load_sequence(&self) -> Option<u32>;
+}
+
+impl ReadRegion for [u8] {
+    fn len(&self) -> usize {
+        <[u8]>::len(self)
+    }
+    fn read_at(&self, offset: usize, out: &mut [u8]) {
+        out.copy_from_slice(&self[offset..offset + out.len()]);
+    }
+    fn load_sequence(&self) -> Option<u32> {
+        let bytes = self.get(SEQUENCE_OFFSET..SEQUENCE_OFFSET + 4)?;
+        Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    }
+}
+
+impl ReadRegion for Vec<u8> {
+    fn len(&self) -> usize {
+        <[u8]>::len(self)
+    }
+    fn read_at(&self, offset: usize, out: &mut [u8]) {
+        self.as_slice().read_at(offset, out);
+    }
+    fn load_sequence(&self) -> Option<u32> {
+        self.as_slice().load_sequence()
+    }
+}
+
+/// The double-buffered writer state, backed by a [`WriteRegion`] (a real
+/// shared mapping in production; a `Vec` in tests). Kept generic over the
+/// backing store so the publish logic is exercised without an OS mapping.
+pub struct FrameWriter<B: WriteRegion> {
     buffer: B,
     width: u32,
     height: u32,
@@ -120,15 +234,16 @@ pub struct FrameWriter<B: AsMut<[u8]>> {
     sequence: u32,
 }
 
-impl<B: AsMut<[u8]>> FrameWriter<B> {
-    /// Wrap `buffer` (which must be at least `header.total_bytes()`) and stamp
-    /// its header. Returns `None` if the buffer is too small.
+impl<B: WriteRegion> FrameWriter<B> {
+    /// Wrap `buffer` (which must be at least `header.total_bytes()`, with a
+    /// sequence word it can store atomically) and stamp its header. Returns
+    /// `None` if the buffer is too small or its sequence cannot be atomic.
     pub fn new(mut buffer: B, width: u32, height: u32) -> Option<Self> {
         let header = FrameHeader::new(width, height);
-        if buffer.as_mut().len() < header.total_bytes() {
+        if buffer.len() < header.total_bytes() || !buffer.sequence_is_atomic() {
             return None;
         }
-        write_header(buffer.as_mut(), &header);
+        write_header(&mut buffer, &header);
         Some(Self {
             buffer,
             width,
@@ -159,8 +274,7 @@ impl<B: AsMut<[u8]>> FrameWriter<B> {
         let slot = self.write_slot;
         let offset = FrameHeader::new(self.width, self.height).slot_offset(slot);
         let writing = self.begin_write();
-        let buf = self.buffer.as_mut();
-        buf[offset..offset + self.bytes_per_slot].copy_from_slice(rgba);
+        self.buffer.write_at(offset, rgba);
 
         // Publish: point the reader at the slot we just filled, then flip so
         // the NEXT frame lands in the other slot (never the one the reader was
@@ -170,7 +284,7 @@ impl<B: AsMut<[u8]>> FrameWriter<B> {
         header.ready_slot = slot;
         header.sequence = writing;
         header.flags = FLAG_STREAMING;
-        write_header(buf, &header);
+        write_header(&mut self.buffer, &header);
         self.end_write(writing);
         Ok(())
     }
@@ -178,16 +292,16 @@ impl<B: AsMut<[u8]>> FrameWriter<B> {
     /// Mark a write begun: the sequence goes odd before any byte changes.
     fn begin_write(&mut self) -> u32 {
         let writing = self.sequence.wrapping_add(1);
-        set_sequence(self.buffer.as_mut(), writing);
+        self.buffer.store_sequence(writing);
         fence(Ordering::Release);
         writing
     }
 
     /// Mark the write whole: even again, after every byte of it.
     fn end_write(&mut self, writing: u32) {
-        fence(Ordering::Release);
         self.sequence = writing.wrapping_add(1);
-        set_sequence(self.buffer.as_mut(), self.sequence);
+        // A release store: every byte of the frame is visible with it.
+        self.buffer.store_sequence(self.sequence);
     }
 
     /// Clear the streaming flag — the reader shows no signal, not a stale frame.
@@ -197,21 +311,19 @@ impl<B: AsMut<[u8]>> FrameWriter<B> {
         header.ready_slot = self.write_slot.wrapping_sub(1) % SLOTS;
         header.sequence = writing;
         header.flags = 0;
-        write_header(self.buffer.as_mut(), &header);
+        write_header(&mut self.buffer, &header);
         self.end_write(writing);
     }
 }
 
-fn set_sequence(buf: &mut [u8], sequence: u32) {
-    buf[24..28].copy_from_slice(&sequence.to_le_bytes());
-}
-
-fn write_header(buf: &mut [u8], header: &FrameHeader) {
-    // SAFETY-free: FrameHeader is `#[repr(C)]` POD; copy its bytes into the head
-    // of the buffer. `bytemuck` would do this, but the crate takes no new dep
-    // for one struct.
+/// Write every header field but the sequence, which only
+/// [`WriteRegion::store_sequence`] touches (S-19: never a plain write of the
+/// word the reader loads atomically).
+fn write_header<B: WriteRegion + ?Sized>(buf: &mut B, header: &FrameHeader) {
     let bytes = header_bytes(header);
-    buf[..bytes.len()].copy_from_slice(&bytes);
+    buf.write_at(0, &bytes[..SEQUENCE_OFFSET]);
+    buf.write_at(SEQUENCE_OFFSET + 4, &bytes[SEQUENCE_OFFSET + 4..]);
+    buf.store_sequence(header.sequence);
 }
 
 /// The header as its little-endian byte image (hand-serialised so the transport
@@ -260,34 +372,43 @@ const READ_ATTEMPTS: u32 = 8;
 /// A seqlock read (Gemini's review, B-32): the copy counts only if the
 /// sequence was even (no write under way) before it and unchanged after it.
 /// Otherwise the app was writing, and the copy may be torn: wait, try again.
-pub fn read_streaming_frame(buffer: &[u8]) -> Option<(FrameHeader, Vec<u8>)> {
+pub fn read_streaming_frame<R: ReadRegion + ?Sized>(region: &R) -> Option<(FrameHeader, Vec<u8>)> {
     for attempt in 0..READ_ATTEMPTS {
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_millis(1));
         }
-        let before = read_sequence(buffer)?;
+        let before = region.load_sequence()?;
         if before % 2 == 1 {
             continue;
         }
-        fence(Ordering::Acquire);
-        let header = read_header(buffer)?;
+        let header = read_region_header(region)?;
         if header.flags & FLAG_STREAMING == 0 {
             return None;
         }
         let offset = header.slot_offset(header.ready_slot);
         let end = offset.checked_add(header.bytes_per_slot as usize)?;
-        let rgba = buffer.get(offset..end)?.to_vec();
+        if end > region.len() {
+            return None;
+        }
+        let mut rgba = vec![0u8; end - offset];
+        region.read_at(offset, &mut rgba);
         fence(Ordering::Acquire);
-        if read_sequence(buffer)? == before && header.sequence == before {
+        if region.load_sequence()? == before && header.sequence == before {
             return Some((header, rgba));
         }
     }
     None
 }
 
-fn read_sequence(buffer: &[u8]) -> Option<u32> {
-    let bytes = buffer.get(24..28)?;
-    Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+/// The header at the head of `region`, copied out (S-19). `None` when the
+/// region is shorter than a header, or not this protocol's.
+pub fn read_region_header<R: ReadRegion + ?Sized>(region: &R) -> Option<FrameHeader> {
+    let mut bytes = [0u8; 32];
+    if region.len() < bytes.len() {
+        return None;
+    }
+    region.read_at(0, &mut bytes);
+    read_header(&bytes)
 }
 
 #[cfg(test)]
@@ -334,7 +455,7 @@ mod tests {
 
         // Read it back exactly as the OS source would: parse the header, then
         // read the slot it points at.
-        let buf: &mut [u8] = writer.buffer.as_mut();
+        let buf: &[u8] = &writer.buffer;
         let hdr = read_header(buf).expect("compatible header");
         // A seqlock: +2 a frame, even once it is whole (B-32).
         assert_eq!(hdr.sequence, 2);
@@ -352,13 +473,9 @@ mod tests {
         let a: Vec<u8> = vec![0xAAu8; (w * h * 4) as usize];
         let b: Vec<u8> = vec![0xBBu8; (w * h * 4) as usize];
         writer.publish(&a, w, h).unwrap();
-        let slot_a = read_header(AsMut::<[u8]>::as_mut(&mut writer.buffer))
-            .unwrap()
-            .ready_slot;
+        let slot_a = read_header(&writer.buffer).unwrap().ready_slot;
         writer.publish(&b, w, h).unwrap();
-        let slot_b = read_header(AsMut::<[u8]>::as_mut(&mut writer.buffer))
-            .unwrap()
-            .ready_slot;
+        let slot_b = read_header(&writer.buffer).unwrap().ready_slot;
 
         assert_ne!(
             slot_a, slot_b,
@@ -366,7 +483,7 @@ mod tests {
         );
         // Frame A's bytes are still intact in its slot while B is being read.
         let off_a = header.slot_offset(slot_a);
-        let buf: &mut [u8] = writer.buffer.as_mut();
+        let buf: &[u8] = &writer.buffer;
         assert!(buf[off_a..off_a + 4].iter().all(|&x| x == 0xAA));
     }
 
@@ -379,12 +496,7 @@ mod tests {
         assert!(writer.publish(&[0u8; 3], w, h).is_err(), "too few bytes");
         assert!(writer.publish(&[0u8; 16], 4, 1).is_err(), "wrong geometry");
         // A rejected publish must not have advanced the sequence.
-        assert_eq!(
-            read_header(AsMut::<[u8]>::as_mut(&mut writer.buffer))
-                .unwrap()
-                .sequence,
-            0
-        );
+        assert_eq!(read_header(&writer.buffer).unwrap().sequence, 0);
     }
 
     #[test]
@@ -396,7 +508,7 @@ mod tests {
             .publish(&vec![1u8; (w * h * 4) as usize], w, h)
             .unwrap();
         writer.mark_stopped();
-        let hdr = read_header(AsMut::<[u8]>::as_mut(&mut writer.buffer)).unwrap();
+        let hdr = read_header(&writer.buffer).unwrap();
         assert_eq!(
             hdr.flags & FLAG_STREAMING,
             0,
@@ -414,5 +526,76 @@ mod tests {
     fn a_buffer_too_small_is_refused() {
         let tiny: Vec<u8> = vec![0u8; 8];
         assert!(FrameWriter::new(tiny, 1920, 1080).is_none());
+    }
+
+    /// A region as the OS halves see it (S-19): bytes reached only through
+    /// the trait, and a record of how the sequence word was touched.
+    struct Probe {
+        bytes: Vec<u8>,
+        atomic: bool,
+        sequence_stores: Vec<u32>,
+        plain_writes_over_sequence: usize,
+    }
+
+    impl WriteRegion for Probe {
+        fn len(&self) -> usize {
+            self.bytes.len()
+        }
+        fn write_at(&mut self, offset: usize, bytes: &[u8]) {
+            if offset < SEQUENCE_OFFSET + 4 && offset + bytes.len() > SEQUENCE_OFFSET {
+                self.plain_writes_over_sequence += 1;
+            }
+            self.bytes.write_at(offset, bytes);
+        }
+        fn store_sequence(&mut self, sequence: u32) {
+            self.sequence_stores.push(sequence);
+            self.bytes.store_sequence(sequence);
+        }
+        fn sequence_is_atomic(&self) -> bool {
+            self.atomic
+        }
+    }
+
+    fn probe(w: u32, h: u32, atomic: bool) -> Probe {
+        Probe {
+            bytes: vec![0u8; FrameHeader::new(w, h).total_bytes()],
+            atomic,
+            sequence_stores: Vec::new(),
+            plain_writes_over_sequence: 0,
+        }
+    }
+
+    /// S-19 (Gemini, 2026-12-01): the sequence word, which the other process
+    /// loads at any moment, is only ever stored through `store_sequence`
+    /// (atomic in the OS half), never by a plain copy of the header.
+    #[test]
+    fn the_sequence_word_is_only_ever_stored_never_copied_over() {
+        let (w, h) = (2u32, 2u32);
+        let mut writer = FrameWriter::new(probe(w, h, true), w, h).unwrap();
+        writer.publish(&[7u8; 16], w, h).unwrap();
+        writer.mark_stopped();
+        assert_eq!(writer.buffer.plain_writes_over_sequence, 0);
+        assert_eq!(writer.buffer.sequence_stores, [0, 1, 1, 2, 3, 3, 4]);
+    }
+
+    /// S-19: a region whose sequence word cannot be atomic is refused.
+    #[test]
+    fn a_region_whose_sequence_cannot_be_atomic_is_refused() {
+        assert!(FrameWriter::new(probe(2, 2, false), 2, 2).is_none());
+    }
+
+    /// S-19: the reader takes the sequence and the bytes through the region's
+    /// own methods, and gets the frame the writer published.
+    #[test]
+    fn the_reader_reads_through_the_region_and_gets_the_frame() {
+        let (w, h) = (2u32, 2u32);
+        let mut writer = FrameWriter::new(probe(w, h, true), w, h).unwrap();
+        let frame: Vec<u8> = (0..16).collect();
+        writer.publish(&frame, w, h).unwrap();
+        let bytes: &[u8] = &writer.buffer.bytes;
+        let (header, rgba) = read_streaming_frame(bytes).expect("whole");
+        assert_eq!(rgba, frame);
+        assert_eq!(read_region_header(bytes), Some(header));
+        assert_eq!(read_region_header(&bytes[..31]), None);
     }
 }
