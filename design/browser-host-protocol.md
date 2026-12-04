@@ -47,7 +47,7 @@ freally-browser-host --url <http(s) URL> --width <u32> --height <u32> --fps <u32
 |---|---|
 | 0 | clean shutdown (stdin closed / SIGTERM) |
 | 2 | bad arguments |
-| 3 | CEF runtime missing/incompatible with this host build |
+| 3 | CEF runtime missing/incompatible with this host build, or no renderer sandbox available (S-18) |
 | 4 | CEF initialization failed |
 | 5 | navigation hard-failed (DNS/refused) after retries |
 
@@ -73,6 +73,22 @@ One line on stderr explains any non-zero exit (the app logs it verbatim).
 - Chromium CVEs apply from the day this ships: the component panel surfaces the CEF version and
   the fetcher must be re-pointed at a pinned, host-matched build (NOT blindly `index.json`
   latest) once the host exists — tracked in the Phase 10 DoD.
+
+- **⛔ Never without the renderer sandbox** (Gemini's review, S-18, 2026-12-04). This host loads
+  arbitrary web pages, so a renderer compromise must stay contained; it never sets `no_sandbox`.
+  - **Windows:** CEF 138+ ships no `cef_sandbox.lib`. The sandbox comes from CEF's own
+    `bootstrapc.exe` (in the SDK's `Release/`), shipped **renamed `freally-browser-host.exe`**,
+    beside **`freally-browser-host.dll`** (the crate's `cdylib`, built as `browser_host.dll`). The
+    bootstrap creates the sandbox and calls the DLL's `RunConsoleMain`; the DLL refuses a null
+    sandbox, and the cargo-built `freally-browser-host.exe` refuses to run the CEF backend at
+    all. CEF also recommends `icacls <dir> /grant *S-1-15-2-2:(OI)(CI)(RX)` on the install
+    folders for its LPAC processes; a local run (2026-12-04) rendered without it.
+  - **Linux:** the SUID `chrome-sandbox` helper beside the host (root-owned, mode 4755: an
+    install step with root), or unprivileged user namespaces. The host checks first and exits 3
+    with the reason when neither is there (AppArmor's userns restriction on Ubuntu 23.10+, for
+    one).
+  - **macOS:** the Seatbelt sandbox needs helper bundles this component does not build yet; the
+    host exits 3 there. The Browser source is unavailable on macOS until it does.
 
 ## Host build (CI, follow-up)
 

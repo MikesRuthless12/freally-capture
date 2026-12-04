@@ -50,7 +50,6 @@ mod cef {
         // with "cannot find -llibcef" / "library 'libcef' not found".
         let release = root.join("Release");
         let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-        println!("cargo:rustc-check-cfg=cfg(cef_sandbox)");
         match target_os.as_str() {
             "macos" => {
                 println!("cargo:rustc-link-search=framework={}", release.display());
@@ -66,52 +65,14 @@ mod cef {
             }
         }
 
-        // The Windows renderer sandbox. `cef_sandbox_info_create` lives in
-        // cef_sandbox.lib, a STATIC library CEF builds against the static CRT
-        // (/MT) — which is why the component workflow builds this crate with
-        // `-C target-feature=+crt-static`. libcef itself is a DLL with its own
-        // CRT and is unaffected either way.
-        //
-        // It is linked ONLY when the distribution actually ships it. Not every
-        // CEF dist does, and a hard dependency turns a missing optional
-        // hardening library into a build failure (`LNK1181: cannot open input
-        // file 'cef_sandbox.lib'`). When it is absent the backend compiles
-        // without the sandbox and says so loudly, rather than not building.
-        let sandbox_lib = release.join("cef_sandbox.lib");
-        if target_os == "windows" {
-            if sandbox_lib.is_file() {
-                println!("cargo:rustc-cfg=cef_sandbox");
-                println!("cargo:rustc-link-lib=static=cef_sandbox");
-                // cef_sandbox.lib's own dependencies.
-                for lib in [
-                    "Advapi32",
-                    "dbghelp",
-                    "Delayimp",
-                    "ntdll",
-                    "OleAut32",
-                    "PowrProf",
-                    "Propsys",
-                    "psapi",
-                    "SetupAPI",
-                    "Shell32",
-                    "Shlwapi",
-                    "Userenv",
-                    "version",
-                    "wbemuuid",
-                    "WindowsApp",
-                    "winmm",
-                ] {
-                    println!("cargo:rustc-link-lib=dylib={lib}");
-                }
-            } else {
-                println!(
-                    "cargo:warning=cef_sandbox.lib is not in {} — building the browser host \
-                     WITHOUT the Chromium renderer sandbox. Pages will render, but a renderer \
-                     compromise is not contained.",
-                    release.display()
-                );
-            }
-        }
+        // ⛔ No `cef_sandbox.lib` (Gemini's review, S-18). CEF 138+ no longer
+        // ships it: on Windows the renderer sandbox comes from CEF's
+        // `bootstrapc.exe`, which the component ships renamed
+        // `freally-browser-host.exe` and which loads this crate's DLL
+        // (`browser_host.dll`, shipped as `freally-browser-host.dll`) through
+        // `RunConsoleMain`. The old path linked the library only when the SDK
+        // had it and otherwise built an unsandboxed host with a warning, which
+        // with this SDK line was every time.
 
         println!("cargo:rerun-if-env-changed=CEF_ROOT");
         println!("cargo:rerun-if-changed=cef_bindings.h");

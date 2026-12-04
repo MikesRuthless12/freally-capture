@@ -7,6 +7,18 @@ publish = false
 description = "CAP-N77 browser host: renders an http(s) URL offscreen via the on-demand CEF runtime and streams RGBA frames over stdout (design/browser-host-protocol.md)."
 build = "build.rs"
 
+# The host as a library: the executable below, and on Windows the DLL that CEF's
+# sandbox bootstrap (bootstrapc.exe, shipped renamed freally-browser-host.exe)
+# loads as freally-browser-host.dll (Gemini's review, S-18). Its own name keeps
+# its .pdb from colliding with the executable's.
+[lib]
+name = "browser_host"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
+# The bindgen-generated CEF bindings carry the headers' C examples in their docs,
+# which rustdoc would compile as Rust doctests. The crate has none of its own.
+doctest = false
+
 [[bin]]
 name = "freally-browser-host"
 path = "src/main.rs"

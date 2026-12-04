@@ -197,4 +197,9 @@ jobs:
           #   shared object file
           # Point the loader at both the SDK and the copy beside the binary.
           export LD_LIBRARY_PATH="$CEF_ROOT/Release:$PWD/target/release:${LD_LIBRARY_PATH:-}"
+          # The host never renders without the renderer sandbox (Gemini's
+          # review, S-18): give it CEF's SUID helper, as an install would.
+          cp "$CEF_ROOT"/Release/chrome-sandbox target/release/
+          sudo chown root:root target/release/chrome-sandbox
+          sudo chmod 4755 target/release/chrome-sandbox
           xvfb-run -a node scripts/cef-smoke.mjs

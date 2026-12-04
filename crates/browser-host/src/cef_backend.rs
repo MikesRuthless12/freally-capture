@@ -24,7 +24,6 @@
 
 use std::fs::File;
 use std::io::{Read, Write};
-use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::OnceLock;
 
@@ -535,24 +534,15 @@ include!(concat!(env!("OUT_DIR"), "/cef_api_version.rs"));
 /// `run` (CEF wants the same app for execute_process and initialize).
 static mut APP: *mut App = std::ptr::null_mut();
 
-/// The Windows sandbox handle, created once in `run_subprocess_if_any` and
-/// handed to BOTH `cef_execute_process` and `cef_initialize` — CEF requires the
-/// same pointer for both, and every relaunched subprocess goes through
-/// `cef_execute_process`, so it must be created before anything else.
-///
-/// Null unless the SDK actually shipped cef_sandbox.lib and build.rs linked it
-/// (`cfg(cef_sandbox)`). Linux would additionally need a SUID `chrome-sandbox`
-/// helper the component does not ship, so it stays unsandboxed and says so.
-#[cfg(cef_sandbox)]
-static mut SANDBOX: *mut std::os::raw::c_void = std::ptr::null_mut();
-
 /// MUST run before the host parses its own `--url`/`--width` args: CEF relaunches
 /// this same executable for its GPU/renderer/utility subprocesses with `--type=`
 /// arguments our parser would reject. `cef_execute_process` handles those
 /// invocations and returns `>= 0` for a subprocess (we exit with that code);
 /// it returns `-1` in the main browser process, where `None` lets `main`
-/// continue to parse the real arguments.
-pub fn run_subprocess_if_any() -> Option<ExitCode> {
+/// continue to parse the real arguments. `sandbox` is the Windows bootstrap's
+/// sandbox (null elsewhere); CEF requires the same one here and in
+/// `cef_initialize` (S-18).
+pub fn run_subprocess_if_any(sandbox: *mut std::os::raw::c_void) -> Option<u8> {
     // The version handshake — the very first CEF call in the process.
     // SAFETY: documented entry point; returns a static string.
     unsafe {
@@ -563,27 +553,21 @@ pub fn run_subprocess_if_any() -> Option<ExitCode> {
     // SAFETY: single write before any other access; the process is single-threaded here.
     unsafe { APP = app };
 
-    // Create the sandbox handle before execute_process: every relaunched
-    // subprocess re-enters here, and CEF requires the same pointer for both
-    // execute_process and initialize.
-    #[cfg(cef_sandbox)]
-    // SAFETY: documented factory; the handle lives for the process and is
-    // destroyed in `run` after cef_shutdown.
-    unsafe {
-        SANDBOX = cef_sandbox_info_create();
-    }
-    #[cfg(cef_sandbox)]
-    let sandbox = unsafe { SANDBOX };
-    #[cfg(not(cef_sandbox))]
-    let sandbox = std::ptr::null_mut();
-
     // SAFETY: execute_process with our app; subprocesses run their loop inside.
     let code = unsafe { cef_execute_process(&main_args, app as *mut _cef_app_t, sandbox) };
-    (code >= 0).then(|| ExitCode::from(code as u8))
+    (code >= 0).then_some(code as u8)
 }
 
 /// Run the OSR host (the main browser process only). Returns the exit code.
-pub fn run(args: Args) -> ExitCode {
+pub fn run(args: Args, sandbox: *mut std::os::raw::c_void) -> u8 {
+    // Never without the renderer sandbox (S-18). Linux: the SUID helper or
+    // unprivileged user namespaces, or no render at all.
+    #[cfg(target_os = "linux")]
+    if let Some(problem) = linux_sandbox_problem() {
+        eprintln!("freally-browser-host: no renderer sandbox is available ({problem}); refusing to render");
+        return 3;
+    }
+
     OUT_W.store(args.width, Ordering::Relaxed);
     OUT_H.store(args.height, Ordering::Relaxed);
     OUT_FPS.store(args.fps, Ordering::Relaxed);
@@ -593,19 +577,18 @@ pub fn run(args: Args) -> ExitCode {
     // SAFETY: APP was set there before main parsed args.
     let app = unsafe { APP };
 
-    // Settings: windowless, no sandbox (the component runs unsandboxed like the
-    // ffmpeg bridge), external message pump off (we drive do_message_loop_work).
+    // Settings: windowless, sandboxed, external message pump off (we drive
+    // do_message_loop_work).
     // background_color must be set BEFORE cef_initialize — it is a global default
     // the transparent/opaque page inherits.
     let mut settings: _cef_settings_t = unsafe { std::mem::zeroed() };
     settings.size = std::mem::size_of::<_cef_settings_t>();
-    // The renderer sandbox is what stops a hostile page from becoming code
+    // ⛔ The renderer sandbox is what stops a hostile page from becoming code
     // execution as the user, and this host loads arbitrary http(s) URLs — one
-    // of which can arrive from an imported scene collection. Windows gets the
-    // real sandbox via cef_sandbox.lib. Linux/macOS stay unsandboxed for now
-    // (Linux needs a SUID `chrome-sandbox` helper the component does not ship),
-    // which is stated honestly rather than silently.
-    settings.no_sandbox = if cfg!(cef_sandbox) { 0 } else { 1 };
+    // of which can arrive from an imported scene collection. It is never
+    // switched off (S-18): on Windows the bootstrap's sandbox is passed in, on
+    // Linux the check above passed, and macOS never gets this far (lib.rs).
+    settings.no_sandbox = 0;
     settings.windowless_rendering_enabled = 1;
     settings.multi_threaded_message_loop = 0;
     settings.background_color = if args.transparent {
@@ -640,15 +623,10 @@ pub fn run(args: Args) -> ExitCode {
 
     // The same sandbox handle execute_process was given — CEF requires both to
     // match.
-    #[cfg(cef_sandbox)]
-    let sandbox = unsafe { SANDBOX };
-    #[cfg(not(cef_sandbox))]
-    let sandbox = std::ptr::null_mut();
-
     // SAFETY: initialise CEF with our app; libcef is linked by build.rs.
     if unsafe { cef_initialize(&main_args, &settings, app as *mut _cef_app_t, sandbox) } == 0 {
         eprintln!("freally-browser-host: cef_initialize failed");
-        return ExitCode::from(4);
+        return 4;
     }
 
     // Window info: windowless rendering. `size` MUST be set — CEF validates it
@@ -683,7 +661,7 @@ pub fn run(args: Args) -> ExitCode {
     if browser.is_null() {
         eprintln!("freally-browser-host: could not create the OSR browser");
         unsafe { cef_shutdown() };
-        return ExitCode::from(5);
+        return 5;
     }
 
     // Watch stdin: EOF (the app closed our stdin) → clean shutdown.
@@ -711,16 +689,43 @@ pub fn run(args: Args) -> ExitCode {
     unsafe {
         cef_shutdown();
     }
-    // The sandbox handle must outlive cef_shutdown, so it is released last.
-    #[cfg(cef_sandbox)]
-    // SAFETY: pairs with the cef_sandbox_info_create in run_subprocess_if_any.
-    unsafe {
-        if !SANDBOX.is_null() {
-            cef_sandbox_info_destroy(SANDBOX);
-            SANDBOX = std::ptr::null_mut();
+    0
+}
+
+/// Why no renderer sandbox can run on this Linux system, or `None` when one
+/// can (S-18): the SUID `chrome-sandbox` helper beside the executable (where
+/// Chromium looks), or else unprivileged user namespaces, which some kernels
+/// and AppArmor policies switch off.
+#[cfg(target_os = "linux")]
+fn linux_sandbox_problem() -> Option<String> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let helper = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("chrome-sandbox")));
+    if let Some(meta) = helper.and_then(|path| std::fs::metadata(path).ok()) {
+        if meta.uid() == 0 && meta.permissions().mode() & 0o4000 != 0 {
+            return None;
         }
     }
-    ExitCode::from(0)
+    let read = |path: &str| {
+        std::fs::read_to_string(path)
+            .ok()
+            .map(|text| text.trim().to_string())
+    };
+    if read("/proc/sys/kernel/unprivileged_userns_clone").as_deref() == Some("0") {
+        return Some("unprivileged user namespaces are switched off".into());
+    }
+    if read("/proc/sys/user/max_user_namespaces").as_deref() == Some("0") {
+        return Some("user namespaces are switched off".into());
+    }
+    if read("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").as_deref() == Some("1") {
+        return Some(
+            "AppArmor restricts unprivileged user namespaces, and no SUID chrome-sandbox \
+             helper is installed"
+                .into(),
+        );
+    }
+    None
 }
 
 // The two Win32 calls this backend needs, declared by hand rather than pulling
