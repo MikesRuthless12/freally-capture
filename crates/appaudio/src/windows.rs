@@ -27,7 +27,7 @@ use std::thread::JoinHandle;
 
 use windows::core::{implement, Interface, PCWSTR};
 use windows::Win32::Foundation::{
-    CloseHandle, HANDLE, MAX_PATH, RPC_E_CHANGED_MODE, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    CloseHandle, ERROR_NOT_FOUND, HANDLE, MAX_PATH, RPC_E_CHANGED_MODE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows::Win32::Media::Audio::{
     eConsole, eRender, ActivateAudioInterfaceAsync, AudioSessionStateActive,
@@ -150,9 +150,14 @@ pub fn list_audio_apps() -> Result<Vec<AudioApp>, AppAudioError> {
     unsafe {
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(backend)?;
-        let device = enumerator
-            .GetDefaultAudioEndpoint(eRender, eConsole)
-            .map_err(backend)?;
+        let device = match enumerator.GetDefaultAudioEndpoint(eRender, eConsole) {
+            Ok(device) => device,
+            // No audio output at all (a server, a VM with no sound device):
+            // nothing can be playing, so no app is listed. It failed the
+            // whole listing (found on GitHub's Windows runners, 2026-12-04).
+            Err(e) if e.code() == ERROR_NOT_FOUND.to_hresult() => return Ok(Vec::new()),
+            Err(e) => return Err(backend(e)),
+        };
         let manager: IAudioSessionManager2 = device.Activate(CLSCTX_ALL, None).map_err(backend)?;
         let sessions: IAudioSessionEnumerator = manager.GetSessionEnumerator().map_err(backend)?;
         let count = sessions.GetCount().map_err(backend)?;

@@ -743,7 +743,11 @@ mod tests {
     /// backslashes kept the name.
     #[test]
     fn scrub_redacts_every_spelling_of_the_home_and_the_name() {
+        // A Windows home's spellings. On Linux and macOS a backslash is not a
+        // separator, so the account name is taken from a home of their own
+        // form (the test assumed Windows: found on GitHub's runners, 2026-12-04).
         let home = r"C:\Users\Mike";
+        #[cfg(windows)]
         assert_eq!(
             scrub_with(
                 r"at C:/USERS/MIKE/x, c:\users\mike\y and C:\\Users\\Mike\\z",
@@ -751,6 +755,7 @@ mod tests {
             ),
             r"at <home>/x, <home>\y and <home>\\z"
         );
+        let home = if cfg!(windows) { home } else { "/home/Mike" };
         assert_eq!(scrub_with("signed in as MIKE", home), "signed in as <user>");
         assert_eq!(scrub_with("no names here", home), "no names here");
     }

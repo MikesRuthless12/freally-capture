@@ -147,6 +147,13 @@ const media = {
 };
 
 beforeEach(() => {
+  // No host id or invite carried over: the host restores a still-valid
+  // invite and id from storage (a relaunch keeps its links), so one test's
+  // 30-minute invite outlived the next test's 5-minute one, and whether the
+  // expiry test passed depended on the order the tests ran in (it failed on
+  // GitHub's Linux runner, 2026-12-04).
+  window.localStorage.removeItem("remote.hostPeerId");
+  window.localStorage.removeItem("remote.hostInvite");
   h.peers.length = 0;
   itemCount = 0;
   processorArgs = [];
