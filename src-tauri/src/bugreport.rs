@@ -55,11 +55,10 @@ use serde::Serialize;
 /// the shared inbox is instantly attributable to the right Havoc app.
 const APP_NAME: &str = "Freally Capture";
 /// The project's issue tracker (a pre-filled URL the user submits — no token).
-/// ⛔ The fleet's public inbox while this app's repository is private (the owner,
-/// 2026-12-03): nobody else can file an issue in a private repository. The day it
-/// goes public, this becomes its own `…/issues/new` again.
-pub const ISSUES: &str = "https://github.com/MikesRuthless12/freally-bugs/issues";
-const GITHUB_NEW_ISSUE: &str = "https://github.com/MikesRuthless12/freally-bugs/issues/new";
+/// ⛔ Where anyone can file (the owner, 2026-12-03): the fleet's inbox while this
+/// repository was private; its own issues since it went public, 2026-12-04.
+pub const ISSUES: &str = "https://github.com/MikesRuthless12/freally-capture/issues";
+const GITHUB_NEW_ISSUE: &str = "https://github.com/MikesRuthless12/freally-capture/issues/new";
 /// Where an emailed report goes (the user's own mail client sends it).
 const REPORT_EMAIL: &str = "freallyproducts@gmail.com";
 /// Gmail's web compose window. Plain https — no API key, no token, and nothing
@@ -708,20 +707,19 @@ pub fn arm_test_crash(args: &[String]) {
 mod tests {
     use super::*;
 
-    /// ⛔ The owner, 2026-12-03: this app's repository is private, so nobody but its
-    /// owner can file an issue there (a 404 for everyone else). A report goes to the
-    /// fleet's public inbox, `freally-bugs`, until the repository goes public; the
-    /// app's name leads the title, so the inbox tells the apps apart.
+    /// ⛔ The owner, 2026-12-03: a report goes where anyone can file it. While this
+    /// repository was private that was the fleet's inbox, `freally-bugs`; it has
+    /// been public since 2026-12-04, so a report goes to Capture's own issues.
     #[test]
     fn a_report_goes_to_an_inbox_anyone_can_file_in() {
         let gh = github_url("t", "b");
         assert!(
-            gh.starts_with("https://github.com/MikesRuthless12/freally-bugs/issues/new?"),
+            gh.starts_with("https://github.com/MikesRuthless12/freally-capture/issues/new?"),
             "{gh}"
         );
         assert_eq!(
             crate::buildinfo::build_info().issues,
-            "https://github.com/MikesRuthless12/freally-bugs/issues",
+            "https://github.com/MikesRuthless12/freally-capture/issues",
             "About's issues link"
         );
     }
