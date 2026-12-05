@@ -11,6 +11,8 @@
  * to the stylesheet does not need touching here.
  */
 
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
 /** Mirrors `ThemeMode` in `src-tauri/src/settings.rs`. */
 export type ThemeMode = "dark" | "light" | "custom";
 
@@ -168,6 +170,31 @@ export function applyTheme(
     else root.style.setProperty(name, value);
   }
   root.dataset.theme = resolved.mode;
+  tellTitleBar(captionTheme(resolved));
+}
+
+/**
+ * ⛔⛔ The title bar follows the theme (the owner, 2026-11-17 and 2026-12-04: the
+ * bar changes colour with the app and carries its name as plain text). Capture
+ * keeps the system's bar, which draws "Freally Capture"; this tells it light or
+ * dark. A custom palette counts as light when its ground is.
+ */
+export function captionTheme(theme: Theme): "light" | "dark" {
+  if (theme.mode === "light") return "light";
+  const p = theme.mode === "custom" ? theme.palette : undefined;
+  return p && isFullPalette(p) && luminance(p.bg) > 0.5 ? "light" : "dark";
+}
+
+/** Outside the app's own window (a browser test, the dev server) there is no
+ * title bar to tell: nothing happens, and nothing throws. */
+function tellTitleBar(theme: "light" | "dark"): void {
+  try {
+    void getCurrentWindow()
+      .setTheme(theme)
+      .catch(() => {});
+  } catch {
+    // no Tauri window here
+  }
 }
 
 function documentRoot(): HTMLElement | null {
