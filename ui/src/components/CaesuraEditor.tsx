@@ -220,9 +220,19 @@ export function CaesuraEditor({
       placeholderRef.current.style.display = str.length ? "none" : "block";
   };
 
+  // Every text this editor sent, oldest first, until the engine's echo of it
+  // comes back. Found 2026-12-05 by Teleprompt's app leg, in the same editor:
+  // `value` is the engine's broadcast, one per keystroke, and a quick typist is
+  // ahead of it; an echo of an older keystroke redrew the editor to that older
+  // text and the letters typed since were lost. Such an echo never redraws.
+  const sent = useRef<string[]>([]);
+  const seenValue = useRef<string | null>(null);
+
   const emit = (root: HTMLDivElement) => {
     const raw = serialize(root);
     updateEmpty(raw);
+    sent.current.push(raw);
+    if (sent.current.length > 256) sent.current.shift();
     onChange(raw);
   };
 
@@ -268,15 +278,25 @@ export function CaesuraEditor({
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    if (serialize(root) === value) {
-      updateEmpty(value);
+    // The engine's echo of a text this editor sent: everything sent up to it
+    // has come back. An echo of an OLDER text than the one shown is the typist
+    // being ahead of the engine, never a change: what is shown stays.
+    const shown = serialize(root);
+    const fresh = value !== seenValue.current;
+    seenValue.current = value;
+    const echoed = fresh ? sent.current.indexOf(value) : -1;
+    if (echoed !== -1) sent.current.splice(0, echoed + 1);
+    else if (fresh) sent.current = [];
+    const script = fresh && echoed === -1 ? value : shown;
+    if (shown === script) {
+      updateEmpty(script);
       return;
     }
     const focused = document.activeElement === root;
     const caret = focused ? (selectionOffsets(root)?.start ?? null) : null;
-    render(root, value, caesuraSecsRef.current);
+    render(root, script, caesuraSecsRef.current);
     if (focused && caret !== null) setCaret(root, caret);
-    updateEmpty(value);
+    updateEmpty(script);
   }, [value]);
 
   // Default-pause change: refresh bare-chip labels in place (no structural change,
