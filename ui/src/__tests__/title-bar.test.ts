@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * the window too (Tauri's `setTheme`), and a test pins it.
  */
 
-const setTheme = vi.fn(async (_theme: string | null) => {});
+const setTheme = vi.fn<(theme: string | null) => Promise<void>>(async () => {});
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ setTheme }),
 }));
