@@ -139,4 +139,10 @@ platforms (Twitch, YouTube, Kick, etc.) **require** these "wire" codecs for inge
 
 (A from-scratch H.264 encoder would **not** avoid these patents — they cover the format's techniques,
 not the code — so an owned wire encoder is revisited only once the relevant patents fully expire.)
+## In the repository, never in the app
+
+| Component | Where | License |
+|---|---|---|
+| The `frontend-design` skill, by Anthropic | `.claude/skills/frontend-design/` (guidance for Claude Code while building; never compiled or shipped) | Apache License 2.0, its text beside it in [`LICENSE.txt`](.claude/skills/frontend-design/LICENSE.txt) |
+
 Keep this file current with every bundled/downloaded/driven component before any release.
