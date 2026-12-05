@@ -14,7 +14,7 @@ a fix's commit says what broke, why, and how it was fixed.
 
 ### fix: a scene's Backdrop, Move and Remove buttons reach the keyboard
 
-`5a4eea3`, 2026-12-05
+`d2871dc`, 2026-12-05
 
 What broke: found 2026-12-05 by Capture's new app leg. The buttons were
 `hidden group-hover:flex`: shown only while the mouse was over the scene's
@@ -31,7 +31,7 @@ finds its Remove shown.
 
 ### fix: typing quickly in the teleprompter's script editor no longer drops letters
 
-`56ae975`, 2026-12-05
+`44b4025`, 2026-12-05
 
 What broke: found 2026-12-05 by Freally Teleprompt's new app leg, in the same
 editor Capture's teleprompter panel carries: "Good evening, and welcome to the
@@ -52,15 +52,15 @@ the editor showed "G" after "Goo" was typed).
 
 ### Lint: the title-bar test's setTheme mock typed instead of an unused parameter
 
-`167dd3d`, 2026-12-05
+`a4f9210`, 2026-12-05
 
 ### Format: rustfmt over main.rs (the intro's splash wiring)
 
-`aa378ab`, 2026-12-05
+`131158e`, 2026-12-05
 
 ### Idle: the studio's pollers run only while the window can be seen (Gemini's review, O-3)
 
-`3f35245`, 2026-12-05
+`7702a56`, 2026-12-05
 
 The preview's native-preview check (1 s), its region report (every 150 ms), the virtual camera's
 status (2 s), the recorder (1 s), the settings' addresses (2 s), the backdrop playhead (500 ms) and
@@ -73,14 +73,14 @@ helper and every panel (watched failing first); the UI suite is 276 green.
 
 ### Format: prettier leaves the synced intro kit alone
 
-`db7ddb8`, 2026-12-05
+`69dcaf3`, 2026-12-05
 
 prettier --check failed on the intro kit's files, which are synced byte for byte from Freally
 Bugs/intro-kit and must never be reformatted in an app (Teleprompt's hosted CI caught it first).
 
 ### Three failures seen only on GitHub's runners: no audio device, a Windows-only home in a test, and a test that depended on order (2026-12-04)
 
-`0a33a35`, 2026-12-04
+`7a5b22d`, 2026-12-04
 
 What broke on the first hosted run (Capture public, 2026-12-04):
 - Windows: list_audio_apps failed with "Element not found" on a machine
@@ -104,7 +104,7 @@ macOS and no-audio paths are proven by the next hosted run.
 
 ### Browser source host: the Chromium renderer never runs without its sandbox: CEF's bootstrap on Windows, a checked sandbox on Linux, a refusal on macOS (Gemini's review, S-18)
 
-`115900e`, 2026-12-04
+`21eb999`, 2026-12-04
 
 What broke: build.rs linked cef_sandbox.lib only when the SDK had it and
 otherwise built the host unsandboxed with a warning; CEF 138+ ships no
@@ -118,11 +118,11 @@ it on a PC, so no user was exposed.
 Why: CEF moved the Windows sandbox to a bootstrap executable that loads
 the client as a DLL, and the host was still a plain executable.
 
-(the rest: `git show 115900e`)
+(the rest: `git show 21eb999`)
 
 ### Browser source host: every subresource load and redirect is gated, and no popup opens (Gemini's review, S-3)
 
-`57af9a7`, 2026-12-04
+`6750488`, 2026-12-04
 
 What broke: the CEF host gated only top-level navigation
 (on_before_browse). It had no resource-request handler and no life-span
@@ -141,11 +141,11 @@ process-lived resource-request handler cancels any load it refuses
 about:blank (on_resource_redirect). A life-span handler refuses every
 popup (on_before_popup returns 1). Each refusal is logged on stderr.
 
-(the rest: `git show 57af9a7`)
+(the rest: `git show 6750488`)
 
 ### CEF runtime download: HTTPS only with no redirects, capped index, download and unpack, plain file names, and the archive checked entry by entry (Gemini's review, S-17)
 
-`3fac02a`, 2026-12-04
+`503056d`, 2026-12-04
 
 What broke: the Browser source's CEF runtime downloader read the CDN's
 index.json with no size limit, put the index's `name` into the download
@@ -167,11 +167,11 @@ under one top-level cef_binary* folder; files, folders and symlinks that
 stay inside it (link_stays_inside) only; no hard links, devices or pipes;
 4 GiB unpacked at most; and unpack_in refusing to write outside.
 
-(the rest: `git show 3fac02a`)
+(the rest: `git show 503056d`)
 
 ### Native preview: the render thread's handle owns its target, the overlay takes a borrowed window handle, and Linux's Xlib calls are serialized (Gemini's review, S-5)
 
-`8dc6b51`, 2026-12-04
+`44d3744`, 2026-12-04
 
 What broke (unsound safe APIs in fcap-preview):
 - CompositionHandle held raw pointers (the DComp visual, the
@@ -185,11 +185,11 @@ What broke (unsound safe APIs in fcap-preview):
   (calling it after GTK started deadlocks), yet the UI thread moved the
   child window while the render thread presented on that connection.
 
-(the rest: `git show 8dc6b51`)
+(the rest: `git show 44d3744`)
 
 ### App audio and cursor: the activation event is shared and closed by its last holder, samples are read aligned or copied, the capture wait is bounded, and bitmap sizes are checked (Gemini's review, S-21)
 
-`fd7b972`, 2026-12-04
+`9d17042`, 2026-12-04
 
 What broke:
 - Per-app audio capture activates asynchronously; the completion handler
@@ -211,11 +211,11 @@ looks at `stop` again on every timeout. bgra_len() checks each side is
 1..=4096 and multiplies with checked_mul before any buffer is sized
 (cursor colour and monochrome paths, the DIB fill, the key badge).
 
-(the rest: `git show fd7b972`)
+(the rest: `git show 9d17042`)
 
 ### Game capture hook: the vtable slot is swapped atomically on a page never made newly executable, an unload waits for presents in flight, and a squatted control block is refused (Gemini's review, S-20)
 
-`9f7d92e`, 2026-12-04
+`4ed0319`, 2026-12-04
 
 What broke, three ways:
 - To patch `Present` the hook made the vtable's page
@@ -233,11 +233,11 @@ What broke, three ways:
 Why: the protection was hard-coded; the slot was a raw pointer write; the
 detach path had nothing to wait on; ERROR_ALREADY_EXISTS was not checked.
 
-(the rest: `git show 9f7d92e`)
+(the rest: `git show 4ed0319`)
 
 ### Virtual camera: the shared frame buffer is reached only through pointers, its sequence atomically, and a buffer someone else made first is refused (Gemini's review, S-19)
 
-`165810b`, 2026-12-04
+`9dd0bc0`, 2026-12-04
 
 What broke: the app and the frame server (another process) share the
 camera's frames through a named mapping, and both sides took it as a Rust
@@ -253,27 +253,27 @@ Why: the transport was written generic over `AsMut<[u8]>` so it could be
 tested over a Vec, and the OS halves handed it slices of the mapping.
 ERROR_ALREADY_EXISTS was never checked.
 
-(the rest: `git show 165810b`)
+(the rest: `git show 9dd0bc0`)
 
 ### Packs: an imported pack's network sources arrive held until the person presses Retry (Gemini's review, S-27)
 
-`9b03594`, 2026-12-04
+`d89c718`, 2026-12-04
 
 What broke: opening a .fcappack started its network sources at once. A
 Browser source could load http://127.0.0.1:<port> or the cloud metadata
 address (169.254.169.254) from this machine, a Freally Link dialled a
 host the pack named, and a LAN ingest listened on every interface. The
 pack's author chose all of it; the person importing it was never asked.
-(c54077e had already stopped packs carrying passphrases and Link keys.)
+(6c9be76 had already stopped packs carrying passphrases and Link keys.)
 
 Why: a pack is a shared document, but its sources were trusted like the
 person's own: every source in a collection starts as soon as it loads.
 
-(the rest: `git show 9b03594`)
+(the rest: `git show d89c718`)
 
 ### Remote guests: the host admits only a caller with the invite's key, and a ban retires the invite (Gemini's review, S-28)
 
-`ce97d94`, 2026-12-04
+`c87d418`, 2026-12-04
 
 What broke: the host let in any PeerJS caller that knew its session id.
 An invite carried only that id and an expiry the guest checked; the host
@@ -286,11 +286,11 @@ Why: the invite codec was written as a proof of concept with no secret
 ("nothing here is a security boundary on its own"), and the host's
 connection and call handlers only checked the ban list.
 
-(the rest: `git show ce97d94`)
+(the rest: `git show c87d418`)
 
 ### Report a bug: issues go where anyone can file them, and a picture of the window waits on the clipboard (the owner, 2026-12-03)
 
-`d50d5d4`, 2026-12-03
+`7116ced`, 2026-12-03
 
 The owner, 2026-12-03: reports with no server, the GitHub issue and the email
 the same, "the same image on both"; picture copied automatically when the person
@@ -308,11 +308,11 @@ presses Report.
 - bugreport-picture-ready in all 18 locales; the e2e mock answers the command.
 - docs/legal-review.md: the feature's row.
 
-(the rest: `git show d50d5d4`)
+(the rest: `git show 7116ced`)
 
 ### Join page: the app link offered only for a good invite (Gemini's review, S-45)
 
-`fb63ef1`, 2026-12-02
+`dc79628`, 2026-12-02
 
 The guest's join page filled in and showed the freally:// "open in the
 app" link for any token in the address, before the invite was read, so
@@ -329,7 +329,7 @@ before the next site publish, as noted before.
 
 ### Bug reports: the home folder and the account name redacted in every spelling and case (Gemini's review, S-44)
 
-`872de07`, 2026-12-02
+`f6c429e`, 2026-12-02
 
 scrub redacted the home folder only as the OS spells it, in its exact
 case, and the account name only in its exact case. Windows paths turn
@@ -346,7 +346,7 @@ alone. 255 tests pass; clippy -D warnings clean. Reviewed by Claude
 
 ### CSP and no-referrer for the LAN panel and the guest join page, and a fuller app CSP (Gemini's review, S-43)
 
-`4498b10`, 2026-12-02
+`8d14d45`, 2026-12-02
 
 - The LAN web panel is opened by a link that carries its password
   (`?k=`), and it was served with no Content-Security-Policy and no
@@ -365,11 +365,11 @@ alone. 255 tests pass; clippy -D warnings clean. Reviewed by Claude
 - The app's own CSP (tauri.conf.json) gains object-src 'none',
   base-uri 'none' and frame-ancestors 'none'. The UI uses no frames.
 
-(the rest: `git show 4498b10`)
+(the rest: `git show 8d14d45`)
 
 ### Secrets on screen: the LAN ingest and web panel links and QR codes stay hidden until Show (Gemini's review, S-41)
 
-`52bccac`, 2026-12-02
+`1bee02c`, 2026-12-02
 
 The SRT passphrase field (LAN ingest) and the web panel password are
 masked, so a live Display Capture never shows them. Yet the connect link
@@ -391,11 +391,11 @@ Adjusted from Gemini's suggestion of a separate "Reveal link & QR"
 toggle: one control for the secret and everything that carries it is
 simpler, and needs no new strings.
 
-(the rest: `git show 52bccac`)
+(the rest: `git show 1bee02c`)
 
 ### Remote guests: control messages are checked field by field, never cast (Gemini's review, S-40)
 
-`53ba345`, 2026-12-02
+`0b3063b`, 2026-12-02
 
 Host and guest exchange control messages over PeerJS (mute gates, the
 centre request, cues, the green room, goodbye). The desktop app cast
@@ -414,11 +414,11 @@ that was not a boolean.
   typeof check and the banner never hid. The same finite clamp now
   applies there.
 
-(the rest: `git show 53ba345`)
+(the rest: `git show 0b3063b`)
 
 ### Slideshow: its slides share a decoded budget, and the slide past it is named (Gemini's review, S-39, part 3)
 
-`6d917ff`, 2026-12-02
+`65703e4`, 2026-12-02
 
 The slideshow decodes every slide up front (so a broken path fails
 loudly before the show). Each image was capped on its own, at 16,384 px
@@ -428,8 +428,8 @@ shown. decode_slides() now holds them to MAX_SLIDESHOW_BYTES (1 GiB of
 decoded pixels, about sixty 4K slides), and refuses the slide that
 would pass it, naming it.
 
-S-39 is done with this: part 1 (b5b36fd) bounded text and font files and
-the font cache; part 2 (dfd9ba8) the .cube LUTs.
+S-39 is done with this: part 1 (22ea0d7) bounded text and font files and
+the font cache; part 2 (db64bec) the .cube LUTs.
 
 Test (watched failing first: three slides decoded past a 150-byte
 budget): two 64-byte slides fit in 150, the third is refused by name;
@@ -439,7 +439,7 @@ push.
 
 ### LUT filters: a .cube is bounded as it is read and parsed, and its numbers must be finite (Gemini's review, S-39, part 2)
 
-`dfd9ba8`, 2026-12-02
+`db64bec`, 2026-12-02
 
 - parse_cube kept every data row before comparing the count with
   LUT_3D_SIZE, so a file could grow the list without limit. A row past
@@ -462,7 +462,7 @@ security review) before this push.
 
 ### Text sources: bounded text, bounded font files, and one cached copy per face (Gemini's review, S-39, part 1)
 
-`b5b36fd`, 2026-12-02
+`22ea0d7`, 2026-12-02
 
 Text, timers, titles and the other face generators take their style from
 scenes, and a scene can come from an imported .fcappack. Three costs had
@@ -480,11 +480,11 @@ no bound:
   is now resolved to its face first and the face is the key. The cache
   holds at most 32 fonts and starts again past that.
 
-(the rest: `git show b5b36fd`)
+(the rest: `git show 22ea0d7`)
 
 ### Work files and caches move out of the shared temp folder into the app's own, owner-only (Gemini's review, S-38)
 
-`77aa585`, 2026-12-02
+`4107bad`, 2026-12-02
 
 Three kinds of file lived in the shared temp folder under guessable
 names:
@@ -510,11 +510,11 @@ Not changed: Gemini also noted the playlist folder is left behind if the
 app dies abnormally; that is tidiness, not security, and stays as it
 was.
 
-(the rest: `git show 77aa585`)
+(the rest: `git show 4107bad`)
 
 ### Twitch chat over TLS; the notices give webpki-roots its true licence (Gemini's review, S-37, part 2)
 
-`2c91ddf`, 2026-12-02
+`e839e86`, 2026-12-02
 
 Twitch chat arrived over plain IRC (:6667). The feed is public, but in
 plain text anyone on the path could write lines into a chat overlay
@@ -533,11 +533,11 @@ Twitch and reads up to the 001 welcome, sending only a guest nick and
 joining no channel. Run by hand once, it passed. fcap-sources: 160
 passing, 1 ignored; clippy -D warnings clean.
 
-(the rest: `git show 2c91ddf`)
+(the rest: `git show e839e86`)
 
 ### Sources: ffmpeg's stderr tail in fixed memory, a bounded Twitch line buffer, and only a channel slug in Kick's API path (Gemini's review, S-37, part 1)
 
-`a8e9062`, 2026-12-02
+`b6b9cc3`, 2026-12-02
 
 - LAN ingest read ffmpeg's whole stderr into one string for the
   session, though only its last three lines were wanted. A sender
@@ -560,11 +560,11 @@ Part 2, next: Twitch chat still arrives over plain IRC (:6667), where
 anyone on the path could inject lines into an on-stream overlay. It
 moves to TLS (:6697) on its own commit.
 
-(the rest: `git show a8e9062`)
+(the rest: `git show b6b9cc3`)
 
 ### SRT: a key cannot add options to the publish URL, and a target's Debug hides its ingest's secrets (Gemini's review, S-36)
 
-`3bcd98c`, 2026-12-02
+`0f1850a`, 2026-12-02
 
 - The SRT key became the `streamid` query value as typed. A key holding
   `&` added options of its own (`&passphrase=…`, `&latency=…`), and `#`,
@@ -588,7 +588,7 @@ fcap-stream 47 passing; clippy -D warnings clean. Reviewed by Claude
 
 ### Settings files are owner-only on Linux and macOS (Gemini's review, S-35)
 
-`73841d2`, 2026-12-02
+`95ae008`, 2026-12-02
 
 settings.json holds stream keys, the web panel and remote-control
 passwords and the Freally Link key in plain text. write_atomic created
@@ -610,7 +610,7 @@ Claude (simplify, code review, security review) before this push.
 
 ### Quick Actions are checked before they are saved, and aux_window_close closes only aux windows (Gemini's review, S-34)
 
-`e8c2871`, 2026-12-02
+`fe901bf`, 2026-12-02
 
 - aux_window_close closed any window by label, the main window included.
   It now refuses anything is_valid_label does not accept (projector-…
@@ -630,11 +630,11 @@ Checked against the editor: every command it can save (its presets,
 setProgramScene, runMacro) is on the allowlist, and its colour input
 always gives #rrggbb.
 
-(the rest: `git show e8c2871`)
+(the rest: `git show fe901bf`)
 
 ### Preview frames: a release build no longer lets the dev server's origin read them (Gemini's review, S-33)
 
-`8cfd292`, 2026-12-02
+`64771e9`, 2026-12-02
 
 The preview:// protocol's CORS allowlist held three origins in every
 build: the two production webviews and `http://localhost:1420`, the
@@ -655,7 +655,7 @@ tests: 10 passing; clippy -D warnings clean in debug and in release
 
 ### LAN servers: the web panel serves at most 16 clients, and neither password check reveals a length (Gemini's review, S-32)
 
-`924e24f`, 2026-12-02
+`d9202fe`, 2026-12-02
 
 - The web panel's accept loop gave every connection a thread of its
   own, without limit, so a flood of connections from the LAN could
@@ -673,11 +673,11 @@ Not changed: Link already serves one receiver at a time and holds that
 slot behind the pairing check with JOIN_TIMEOUT, so a wrong-key peer
 cannot hold it longer than that.
 
-(the rest: `git show 924e24f`)
+(the rest: `git show d9202fe`)
 
 ### Concat lists: a file name with a line break is refused, never written as directives (Gemini's review, S-31)
 
-`97c0cb5`, 2026-12-02
+`fa5a6db`, 2026-12-02
 
 The playlist's ffconcat script (decode.rs) and the replay buffer's
 concat list (remux.rs) put each path into a single-quoted `file` line,
@@ -691,11 +691,11 @@ refuses a path holding \n, \r or NUL with a plain error. The replay list
 is built in full before its file is created, so a refused name leaves
 no half-written list behind.
 
-(the rest: `git show 97c0cb5`)
+(the rest: `git show fa5a6db`)
 
 ### Streaming: the rehearsal sink is truly loopback, and a WHIP token is never sent in the clear or with a line break (Gemini's review, S-30)
 
-`05b19fd`, 2026-12-02
+`7603eb8`, 2026-12-02
 
 - The rehearsal lane's loopback-only rule was a prefix check,
   `starts_with("tcp://127.0.0.1:")`. ffmpeg reads `127.0.0.1:1234@` as
@@ -716,11 +716,11 @@ no half-written list behind.
 The publish checks moved, unchanged otherwise, from spawn_rtmp into
 check_publish(plan), so they can be tested without starting ffmpeg.
 
-(the rest: `git show 05b19fd`)
+(the rest: `git show 7603eb8`)
 
 ### Linux screen capture: frames cut by the chunk, alpha by the row, and a dead stream ends the capture (Gemini's review, B-28)
 
-`5e35a83`, 2026-12-02
+`25a3c2e`, 2026-12-02
 
 The PipeWire (Wayland portal) capture path:
 
@@ -741,11 +741,11 @@ The PipeWire (Wayland portal) capture path:
 cut_frame lives in its own module (crates/capture/src/chunk.rs), so it is tested
 on every platform.
 
-(the rest: `git show 5e35a83`)
+(the rest: `git show 25a3c2e`)
 
 ### Game Capture: no hook in 32-bit games, a loaded hook is believed, D3D12 is given up on at once, consent on every path (Gemini's review, B-27)
 
-`31e5565`, 2026-12-02
+`4eeda55`, 2026-12-02
 
 - The 64-bit hook DLL was injected into 32-bit (WoW64) games. The remote thread
   then started at our 64-bit LoadLibraryW address and crashed the game.
@@ -765,11 +765,11 @@ on every platform.
   (the game named, and what the pid runs now) is asked on every path before
   anything else.
 
-(the rest: `git show 31e5565`)
+(the rest: `git show 4eeda55`)
 
 ### Per-app audio: start() reports a capture that cannot start, and COM accepts an STA thread (Gemini's review, B-30)
 
-`73f86e7`, 2026-12-02
+`47f1333`, 2026-12-02
 
 - ProcessCapture::start returned Ok as soon as its thread was spawned, before
   WASAPI process-loopback activation had even run. An activation, Initialize
@@ -786,11 +786,11 @@ on every platform.
   initialises COM as STA on whichever one runs it. ComGuard now uses the thread's
   apartment as it is and does not tear it down.
 
-(the rest: `git show 73f86e7`)
+(the rest: `git show 47f1333`)
 
 ### Virtual camera: a restart stops the old device, a failed start removes the new one (Gemini's review, B-24)
 
-`c563c8a`, 2026-12-02
+`ef97dfc`, 2026-12-02
 
 - start() called while a camera was already running overwrote its handle. The
   old IMFVirtualCamera was dropped without Stop/Remove, so a zombie device
@@ -806,7 +806,7 @@ review, security review) before this push.
 
 ### Virtual camera: frames cross processes under a seqlock (Gemini's review, B-32)
 
-`0cd7235`, 2026-12-02
+`c2882bc`, 2026-12-02
 
 The app writes program frames into shared memory, and the virtual camera's
 source DLL (inside Windows' Frame Server) copies them out. Header and pixels
@@ -826,19 +826,19 @@ out a slice into the live region; it is a header peek for the geometry.
 The protocol version goes to 2, so an app and a source DLL from different builds
 refuse each other ("no signal") rather than misread each other.
 
-(the rest: `git show 0cd7235`)
+(the rest: `git show c2882bc`)
 
 ### Remote guests: the green room holds screens, and no race leaks media or items (Gemini's review, B-41)
 
-`ea14194`, 2026-12-02
+`c70d3a1`, 2026-12-02
 
 The remote-guest session (ui/src/remote/spike.ts), host and guest sides:
 
-(the rest: `git show ea14194`)
+(the rest: `git show c70d3a1`)
 
 ### Guest join: a malformed link no longer kills the page, and an ended session keeps its message (Gemini's review, B-42)
 
-`2466368`, 2026-12-02
+`919811f`, 2026-12-02
 
 - decodeURIComponent was unguarded in the join page's parseToken and the app's
   parseInviteInput. A link with a malformed escape (`#token=%ZZ`) threw a
@@ -852,11 +852,11 @@ The remote-guest session (ui/src/remote/spike.ts), host and guest sides:
 - teardown() left the cue countdown running and the cue and green-room banners
   up after a session ended. It now clears the timer and hides both.
 
-(the rest: `git show 2466368`)
+(the rest: `git show 919811f`)
 
 ### Hotkeys: chords sharing a follower key, chord layers, and the Transition key's pair rule (Gemini's review, B-39)
 
-`963988f`, 2026-12-02
+`620d1fc`, 2026-12-02
 
 - The chord follower table was keyed by the follower key alone. Two chords
   ending on the same key (Ctrl+K then A, Ctrl+J then A) overwrote one another,
@@ -881,7 +881,7 @@ this push.
 
 ### Vertical-only streams count as live for Go Live, the tally, automation and MIDI (Gemini's review, B-33)
 
-`f59ff88`, 2026-12-02
+`237791c`, 2026-12-02
 
 Four places asked the stream bridge wants_frames(), which is true only while the
 main canvas is being streamed, when they meant "is a stream live at all". A
@@ -900,7 +900,7 @@ review, security review) before this push.
 
 ### CEF runtime: one of another major no longer counts as installed (Gemini's review, B-12)
 
-`6a0a2c9`, 2026-12-02
+`d0d73bc`, 2026-12-02
 
 installed() accepted any verified marker. After an app update moved
 PINNED_CEF_MAJOR, the old libcef still counted as installed: it was loaded and
@@ -919,7 +919,7 @@ code review, security review) before this push.
 
 ### Recording sinks: stderr held as a bounded tail, and an ffmpeg never left orphaned (Gemini's review, B-21)
 
-`e2e1114`, 2026-12-02
+`98d3860`, 2026-12-02
 
 - The recording, alpha-export and replay sinks read ffmpeg's whole stderr into
   memory and cut it to its last 4 KiB only when ffmpeg ended. Hours of warnings
@@ -941,7 +941,7 @@ security review) before this push.
 
 ### Reverse playback: every ffmpeg pass is checked, and nothing is left behind (Gemini's review, B-20)
 
-`1f58bd1`, 2026-12-02
+`7e77e2f`, 2026-12-02
 
 reverse_wire_file renders a reversed copy of a clip in three ffmpeg passes:
 split, reverse each segment, and join.
@@ -958,11 +958,11 @@ split, reverse each segment, and join.
   now writes in the work folder and is renamed into place only when whole (both
   callers keep the work folder and dst in the temp folder, one volume).
 
-(the rest: `git show 1f58bd1`)
+(the rest: `git show 7e77e2f`)
 
 ### Rundown: a cue runs its scene, then every step, in order (Gemini's review, B-36)
 
-`8f15c3a`, 2026-12-02
+`1183508`, 2026-12-02
 
 Firing a rundown cue spawned one thread for its scene cut and one per action, so
 they ran in no particular order: an action could land before the scene it was
@@ -981,7 +981,7 @@ Claude (simplify, code review, security review) before this push.
 
 ### MIDI: commands run in the order they came, on one thread (Gemini's review, B-35)
 
-`00f887a`, 2026-12-02
+`132ffba`, 2026-12-02
 
 Every inbound MIDI message that maps to a command spawned its own OS thread to
 dispatch it. A fader sweep sends dozens of control changes a second, so its
@@ -996,7 +996,7 @@ review, security review) before this push.
 
 ### Post-record pipeline: no lost wakeup, and a panicking job no longer wedges it (Gemini's review, B-34)
 
-`57bfd48`, 2026-12-02
+`69f90e1`, 2026-12-02
 
 The pipeline runs one drain worker: a push queues its files and starts a worker
 only if `running` was clear.
@@ -1021,7 +1021,7 @@ before this push.
 
 ### LAN panel teleprompter scrolls at the reading pace (Gemini's review, B-10, part)
 
-`95f9592`, 2026-12-02
+`e17149f`, 2026-12-02
 
 The desktop teleprompter's offset and speed are in characters (a reading pace,
 12 characters a second by default). The LAN panel's /teleprompter view
@@ -1039,7 +1039,7 @@ Reviewed by Claude (simplify, code review, security review) before this push.
 
 ### Backup restore on a fresh machine is no longer refused (Gemini's review, B-11)
 
-`3277791`, 2026-12-02
+`e7f017d`, 2026-12-02
 
 A .fcapbackup strips its secrets, among them the LAN panel's and the remote
 control's passwords and the browser docks' URLs, and a restore grafts this
@@ -1058,7 +1058,7 @@ this push.
 
 ### LAN web panel: an encoded key matches, and a split request is read whole (Gemini's review, B-9)
 
-`b35995c`, 2026-12-02
+`b4e5955`, 2026-12-02
 
 - The panel's key rides its link (and QR code) URL-encoded, but the server
   compared the raw query text with the password, so a password holding a space,
@@ -1077,7 +1077,7 @@ Claude (simplify, code review, security review) before this push.
 
 ### Export: an absurd audio jump in a .frec is refused, not allocated (Gemini's review, B-19)
 
-`a35ab22`, 2026-12-02
+`cb279fd`, 2026-12-02
 
 FfmpegSink::write_audio pads a gap in the audio (a block dropped upstream) with
 silence so the stream ffmpeg reads stays aligned. On export the position comes
@@ -1098,7 +1098,7 @@ review) before this push.
 
 ### Media source: seeking or changing track while paused no longer hangs (Gemini's review, B-13)
 
-`c6842f7`, 2026-12-02
+`b31473d`, 2026-12-02
 
 Each media stretch runs an audio pump that, while paused, sleeps instead of
 reading its pipe, and leaves that loop only on the studio's stop. A stretch that
@@ -1114,7 +1114,7 @@ Claude (simplify, code review, security review) before this push.
 
 ### LTC decoder: a dropout no longer stops it locking again (Gemini's review, B-17)
 
-`75db31a`, 2026-12-02
+`c80dfe2`, 2026-12-02
 
 The LTC decoder measures runs between sign changes and adapts its half-period
 estimate toward what it sees. Silence is one long run with no sign change. Taken
@@ -1134,7 +1134,7 @@ before this push.
 
 ### HDR tone map: the brightest highlight draws white, not black (Gemini's review, B-29)
 
-`c63c540`, 2026-12-02
+`0b15749`, 2026-12-02
 
 An FP16 scRGB capture marks a highlight brighter than a half can hold as +inf.
 half_to_f32 passed infinity on, and every operator then computed inf / (1 + inf)
@@ -1150,7 +1150,7 @@ security review) before this push.
 
 ### Native preview: the overlay never writes past its fixed buffers (Gemini's review, B-14, part)
 
-`859a62c`, 2026-12-02
+`d3a4060`, 2026-12-02
 
 The overlay's vertex buffers are fixed (96 line vertices, 64 triangle vertices),
 and writing more than they hold panics inside wgpu's write_buffer. Through the app
@@ -1167,7 +1167,7 @@ this push.
 
 ### Split timer: an absurd .lss time or a narrow face no longer panics (Gemini's review, B-18)
 
-`43338e4`, 2026-12-02
+`c521094`, 2026-12-02
 
 A .lss file is untrusted. Its RealTime values were turned into milliseconds with
 plain u64 arithmetic, so an absurd hours or days field overflowed: a panic in a
@@ -1189,7 +1189,7 @@ before this push.
 
 ### Teleprompter, telestrator, keyer opacity: a number from the window is finite (Gemini's review, B-40)
 
-`76c3520`, 2026-12-02
+`6e96be9`, 2026-12-02
 
 f32::clamp passes NaN through, so a NaN from the webview became the teleprompter's
 speed, font size, countdown, pause or scroll position, a telestrator stroke's
@@ -1211,7 +1211,7 @@ before this push.
 
 ### Session report: its folder is made before it is written (Gemini's review, B-38)
 
-`7ba2fb4`, 2026-12-02
+`5a31c6a`, 2026-12-02
 
 write_session_report wrote the .md and .html straight into the report folder: the
 first recording's folder, else the recordings folder. A session that recorded
@@ -1225,7 +1225,7 @@ report tests 21 of 21; clippy -D warnings clean; rustfmt clean. Reviewed by Clau
 
 ### Session report and AV-sync calibration: no panics on a restarted counter, a narrow frame or a NaN (Gemini's review, B-37, B-38)
 
-`5959ea7`, 2026-12-02
+`7500ae5`, 2026-12-02
 
 - The session report's dropped-frame count was the last sample's counter minus
   the first's. A counter that restarted mid-session (a capture source re-opened)
@@ -1244,7 +1244,7 @@ Reviewed by Claude (simplify, code review, security review) before this push.
 
 ### Audio filters: every control finite before it reaches the mixer (Gemini's review, B-16)
 
-`e3fa872`, 2026-12-02
+`5083c5d`, 2026-12-02
 
 A NaN or infinite audio-filter control (a hand-edited scene file, or the webview)
 went to the mixer thread as it came. The filters clamp each control into range,
@@ -1264,7 +1264,7 @@ Reviewed by Claude (simplify, code review, security review) before this push.
 
 ### Scene: a source only a downstream keyer uses is kept (Gemini's review, B-15)
 
-`bae11ab`, 2026-12-02
+`a10961d`, 2026-12-02
 
 Collection::gc_sources kept the sources scene items reference and dropped the
 rest. A downstream keyer's source counts as in use everywhere else
@@ -1281,7 +1281,7 @@ this push.
 
 ### Capture: three of Gemini's critical bugs (2026-12-02)
 
-`c89f214`, 2026-12-02
+`cad5a20`, 2026-12-02
 
 - B-1: arming the replay buffer deadlocked its status thread. In
   `state.lock_inner().is_some() && app.emit(.., &state.status())`, the guard from
@@ -1301,11 +1301,11 @@ windows already have their capabilities, teleprompter-projector.json and
 aux-window-close.json); B-8 (-DWIN32 on other OSes: the CEF workflow's last macOS
 build and smoke passed with it).
 
-(the rest: `git show c89f214`)
+(the rest: `git show cad5a20`)
 
 ### Every form of a stream key is scrubbed from ffmpeg's output (Gemini's review, S-15)
 
-`4324aef`, 2026-12-02
+`8f2dc47`, 2026-12-02
 
 The stream sink scrubbed each publish URL from ffmpeg's stderr (which reaches the
 visible error and bug reports) only as configured. ffmpeg can also print the stream
@@ -1319,7 +1319,7 @@ Claude (simplify, code review, security review) before this push.
 
 ### Security fixes from Gemini's review: network paths, runaway scripts, pack shaders (2026-12-02)
 
-`caf574e`, 2026-12-02
+`65f1939`, 2026-12-02
 
 - S-11 (partly): an Image or Slideshow path is never read from the network. Their
   shared loader read any path it was given, and a collection (an imported pack's
@@ -1337,11 +1337,11 @@ Claude (simplify, code review, security review) before this push.
   NaN blur radius cannot arrive, as JSON cannot spell NaN and an overflowing number
   reads as infinity, which clamp handles.
 
-(the rest: `git show caf574e`)
+(the rest: `git show 65f1939`)
 
 ### More security fixes from Gemini's review, each checked in the code first (2026-12-01 night)
 
-`c54077e`, 2026-12-01
+`6c9be76`, 2026-12-01
 
 - S-22, S-23: a remote guest's frame and a plugin's frame are refused past 16,384 px a
   side. 2^31 by 2^31 wrapped to 0 bytes after `* 4` in a release build, so an empty
@@ -1360,11 +1360,11 @@ Claude (simplify, code review, security review) before this push.
   file's name.
 - S-16: a pack inflates within 4 GiB in all and 64 MiB per JSON entry; a …
 
-(the rest: `git show c54077e`)
+(the rest: `git show 6c9be76`)
 
 ### Security fixes from Gemini's review, each checked in the code first (2026-12-01 night)
 
-`8d84b98`, 2026-12-01
+`2167a07`, 2026-12-01
 
 Critical:
 - S-8: the chat link check refuses a backslash, whitespace or a control character
@@ -1384,17 +1384,17 @@ Critical:
 - S-6: writing through the consumer's read-only control mapping is refused, not an
   access violation from …
 
-(the rest: `git show 8d84b98`)
+(the rest: `git show 2167a07`)
 
 ### Oscillate is now Freally Wavelyne: every mention renamed, the shared kits re-synced from Freally Bugs, the docs site rebuilt with its translations re-keyed (owner, 2026-12-01)
 
-`941e717`, 2026-12-01
+`b8e0bce`, 2026-12-01
 
 ## 2026-11
 
 ### The contact is freallyproducts@gmail.com everywhere: EULA, LICENSE, PRIVACY, README, bug reports
 
-`c874f64`, 2026-11-30
+`fa989ea`, 2026-11-30
 
 Finishes the owner's rule of 2026-10-06 (131995d did Cargo.toml, SECURITY.md and the e2e mock):
 the last six tracked files carried his personal address.
@@ -1414,7 +1414,7 @@ installer builds); the next ci:local runs them. [skip ci]
 
 ### fix(ci): stage icudtl.dat for the Linux smoke; widen the SDK inventory (#51)
 
-`f07344e`, 2026-08-19
+`e6f885f`, 2026-08-19
 
 The loader path worked — libcef.so now loads and the host starts. It then died
 one step further on:
@@ -1435,11 +1435,11 @@ directory is now listed so a future failure shows what was actually there.
 
 The inventory also now covers Resources/ and locates icudtl.dat explicitly.
 
-(the rest: `git show f07344e`)
+(the rest: `git show e6f885f`)
 
 ### fix(ci): give the Linux smoke a loader path; inventory the staged SDK (#50)
 
-`8aee367`, 2026-08-19
+`ec2ef86`, 2026-08-19
 
 Windows and macOS now build the CEF backend — the first time either has ever
 done so. Ubuntu got further still, all the way to the render smoke, and died at
@@ -1461,7 +1461,7 @@ on the record either way.
 
 ### fix(browser-host): link CEF per platform; make the sandbox optional (#49)
 
-`08d7eb3`, 2026-08-19
+`277fd9e`, 2026-08-19
 
 The lints cleared, so all three OSes reached the LINKER — and every one failed
 there, for two different reasons.
@@ -1478,11 +1478,11 @@ there, for two different reasons.
 
    Now matched per target, with macOS linking the framework.
 
-(the rest: `git show 08d7eb3`)
+(the rest: `git show 277fd9e`)
 
 ### fix(browser-host): clear the three clippy lints in the CEF backend (#48)
 
-`ae1f66a`, 2026-08-19
+`b25b7ee`, 2026-08-19
 
 The `Send + Sync` fix let the backend get all the way through type-checking on
 all three OSes, so `-D warnings` now has real lints to report rather than
@@ -1502,7 +1502,7 @@ subjected to, because nothing had compiled it until now.
 
 ### fix(browser-host): make the POSIX argv storage Send + Sync (#47)
 
-`03aea77`, 2026-08-19
+`9668613`, 2026-08-19
 
 The cross-platform `main_args()` landed, and the CEF workflow got far enough to
 compile it on all three OSes for the first time — which immediately found the
@@ -1523,11 +1523,11 @@ only read afterwards — there is no aliasing and nothing to race on.
 Also move the `main_args` doc comment back onto `main_args`; extracting the
 struct had orphaned it above `Argv`.
 
-(the rest: `git show 03aea77`)
+(the rest: `git show 9668613`)
 
 ### fix(browser-host): make the CEF backend build off Windows; unbreak the CI legs (#46)
 
-`ab63aad`, 2026-08-19
+`517128f`, 2026-08-19
 
 * fix(browser-host): make the CEF backend build off Windows; unbreak the CI legs
 
@@ -1546,11 +1546,11 @@ ubuntu now reports `libclang found in: /usr/lib/llvm-18/lib`, confirming that
    it outlives every CEF call that reads it. `GetModuleHandleW` is gated to
    Windows along with it.
 
-(the rest: `git show ab63aad`)
+(the rest: `git show 517128f`)
 
 ### fix(ci): locate libclang by verifying the directory, not guessing it (#45)
 
-`05b743b`, 2026-08-19
+`520d725`, 2026-08-19
 
 The previous fix stopped exporting LIBCLANG_PATH empty and resolved it to
 `$LLVM_PATH/lib`, which the job log confirms it did:
@@ -1574,11 +1574,11 @@ contains a matching file — checked with the right pattern per platform
 variable genuinely unset and emit a warning listing everywhere it looked, rather
 than exporting a path that will fail the same way.
 
-(the rest: `git show 05b743b`)
+(the rest: `git show 520d725`)
 
 ### fix(ci): stop exporting LIBCLANG_PATH empty, which broke every CEF backend job (#44)
 
-`951f8e6`, 2026-08-19
+`3d2fcf5`, 2026-08-19
 
 * fix(ci): stop exporting LIBCLANG_PATH empty, which broke every CEF backend job
 
@@ -1606,7 +1606,7 @@ and leave it genuinely unset when there is nothing to point it at.
 
 ### fix(wix): MSI minor must be ≤ 255 — 0.600.0 uses wix 0.251.0, not 0.260.0
 
-`753cc55`, 2026-07-16
+`f8eaf84`, 2026-07-16
 
 The documented `wix = 200 + app-minor÷10` mapping breaks from 0.600.0 on: it
 yields 260 (and 270/280/290 for 0.700–0.900), all over Windows Installer's
@@ -1622,7 +1622,7 @@ MSI's internal version changes; the app/NSIS/updater/About all say 0.600.0.
 
 ### fix(wix): drop redundant desktop-shortcut fragment — Tauri already ships it (#33)
 
-`a7b7b81`, 2026-07-15
+`b043507`, 2026-07-15
 
 The v0.500.0 Windows MSI build kept failing at WiX `light`: inspecting Tauri's
 generated main.wxs shows it ALREADY declares `<Directory Id="DesktopFolder">`
@@ -1637,7 +1637,7 @@ now bundles cleanly.
 
 ### fix(wix): use DirectoryRef for TARGETDIR in the desktop-shortcut fragment (#32)
 
-`b32c0ad`, 2026-07-15
+`b0f65b0`, 2026-07-15
 
 candle compiled desktop-shortcut.wxs fine, but light failed linking the MSI
 (the v0.500.0 release build's Windows job): the fragment redeclared
@@ -1647,7 +1647,7 @@ with `<DirectoryRef>` instead. Windows MSI-only; no code or test change.
 
 ### 0.310.0 — Compositor & FX depth (Phase 3, part 1) + fixes (#28)
 
-`9c54fec`, 2026-07-14
+`e8301ff`, 2026-07-14
 
 * 0.310.0 — Compositor & FX depth (Phase 3, part 1) + fixes
 
@@ -1668,11 +1668,11 @@ Also:
 - Real per-OS GitHub download counter on the docs site
 - 18-locale i18n for every new string
 
-(the rest: `git show 9c54fec`)
+(the rest: `git show e8301ff`)
 
 ### fix(preview): one-click guide clearing + wider guide grab lane (#26)
 
-`951c2a9`, 2026-07-14
+`c852c22`, 2026-07-14
 
 Removing an alignment guide meant dragging a 1-px line off the canvas —
 precision work where a miss starts an ITEM drag instead, whose magenta
@@ -1686,7 +1686,7 @@ Fixed section (this + the desktop shortcut).
 
 ### fix(release): the NSIS installer never created a Desktop shortcut
 
-`d9c8643`, 2026-07-14
+`3d108a8`, 2026-07-14
 
 Tauri's NSIS template creates only the Start-Menu entry and its config
 schema has no desktop-shortcut option, so no install of Freally Capture
@@ -1698,7 +1698,7 @@ and removes it on uninstall.
 
 ### fix(release): give the Windows MSI a ProductVersion inside WiX's limits
 
-`1b797e5`, 2026-07-14
+`3c19fda`, 2026-07-14
 
 Windows Installer caps the MSI minor version at 255; the 0.300.0 rung is
 the first to exceed it, so the MSI bundler refused to build ("app version
@@ -1712,7 +1712,7 @@ recorded in the CHANGELOG's packaging note.
 
 ### fix(test): stop the recorder error test racing its own thread (#19)
 
-`ac5572e`, 2026-07-10
+`747d2d6`, 2026-07-10
 
 `clippy + test (macos-latest)` failed on #18 — a pull request that changes three
 HTML files and no Rust. The failing test used a sleep as a synchronization
@@ -1732,11 +1732,11 @@ within a tick or two, so the test got faster, not slower; the deadline is hit
 only when the recorder is genuinely broken, where a slow failure beats a flaky
 one.
 
-(the rest: `git show ac5572e`)
+(the rest: `git show 747d2d6`)
 
 ### 0.95.1 — crash reporting, EULA persistence, trapped modals & updater polish (#15)
 
-`f8f543d`, 2026-07-09
+`083fd10`, 2026-07-09
 
 * fix: crash loop, EULA persistence, trapped modals, dropdown dismissal
 
@@ -1754,11 +1754,11 @@ Fixed:
   `cfg!(panic = "abort")` so a debug worker-thread panic, which is survivable,
   never offers a bogus restart.
 
-(the rest: `git show f8f543d`)
+(the rest: `git show 083fd10`)
 
 ### fix(release): point latest.json at the format users actually install (#13)
 
-`3bfaa6d`, 2026-07-08
+`ea01981`, 2026-07-08
 
 `find "$BUNDLE" -name '*.sig' | head -1` picked an arbitrary signed artifact.
 The bundler signs every format it built — on Linux the AppImage, .deb AND .rpm;
@@ -1776,7 +1776,7 @@ the job instead of silently publishing the wrong installer.
 
 ### fix(release): unblock the macOS release build (empty Apple certificate) (#12)
 
-`c7294c7`, 2026-07-08
+`37214e6`, 2026-07-08
 
 * fix(release): don't codesign macOS with an empty Apple certificate
 
@@ -1802,11 +1802,11 @@ signing with no further workflow change.
 
 * fix(release): preserve identity-only signing and pair the cert password
 
-(the rest: `git show c7294c7`)
+(the rest: `git show 37214e6`)
 
 ### fix(studio): dialogs over the native preview, VU meter sweep, no-overlap adds, file-browse pickers, real device names
 
-`d8a6b4d`, 2026-07-06
+`cdc8b91`, 2026-07-06
 
 Live-testing turned up a batch of UI/UX bugs; fixes below. All validated:
 UI typecheck/lint/72 vitest, workspace clippy + Rust tests, cargo-deny/audit
@@ -1830,11 +1830,11 @@ clean, production build launches and renders.
   item still fills the canvas; audio-only sources are never seated. Two unit
   tests.
 
-(the rest: `git show d8a6b4d`)
+(the rest: `git show cdc8b91`)
 
 ### fix(capture): only draw the window-capture cursor over the topmost window (occlusion)
 
-`32d441e`, 2026-07-06
+`8ff0827`, 2026-07-06
 
 Found by Mike comparing OBS vs Freally window capture: our owned cursor
 was drawn anywhere inside the captured window's bounding rectangle — even
@@ -1852,4 +1852,4 @@ while the captured *content* is unchanged (WGC still delivers the whole
 window, occluded regions included). Display capture is unaffected (a
 display shows everything).
 
-(the rest: `git show 32d441e`)
+(the rest: `git show 8ff0827`)
