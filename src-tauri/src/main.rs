@@ -66,6 +66,7 @@ mod studio;
 mod teleprompter;
 mod telestrator;
 mod theme;
+mod splash;
 mod timers;
 mod tts;
 mod vcam;
@@ -260,6 +261,8 @@ fn main() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            splash::splash_finished,
+            splash::splash_seen,
             commands::health,
             shutdown::quit_confirmed,
             shutdown::quit_guard_cancel,
@@ -652,6 +655,12 @@ fn main() {
                 app.handle()
                     .state::<salvage::SalvageState>()
                     .set_pending(found);
+            }
+            // ⛔ THE FREALLY INTRO (the owner, 2026-12-04): on the first run only, the intro's
+            // window plays and the main window (hidden by tauri.conf.json until now) appears when
+            // it ends; every later start shows the main window at once.
+            if !splash::open(app.handle()) {
+                splash::show_main(app.handle());
             }
             println!("init: setup complete");
             Ok(())
