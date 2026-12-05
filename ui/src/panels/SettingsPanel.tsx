@@ -6,6 +6,7 @@ import type { LinkSettings, OscSettings, Settings, WebPanelSettings } from "../a
 import { PickerShell } from "../components/PickerShell";
 import { useT } from "../i18n/t";
 import { DEFAULT_LINK, DEFAULT_OSC } from "../lib/settingsDraft";
+import { visibleInterval } from "../lib/visibleInterval";
 
 const inputClass =
   "rounded-md border border-white/10 bg-havoc-panel px-2 py-1.5 text-xs text-havoc-text outline-none focus:border-havoc-accent/60";
@@ -66,10 +67,10 @@ export function LanServicesSections({
         .catch(() => undefined);
     };
     load();
-    const timer = window.setInterval(load, 2000);
+    const stopPolling = visibleInterval(load, 2000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stopPolling();
     };
   }, []);
 

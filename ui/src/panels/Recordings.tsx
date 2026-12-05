@@ -30,6 +30,7 @@ import { PickerShell } from "../components/PickerShell";
 import { TrimDialog } from "../components/TrimDialog";
 import { useT } from "../i18n/t";
 import { formatBytes } from "../lib/format";
+import { visibleInterval } from "../lib/visibleInterval";
 
 function formatWhen(ms: number): string {
   return ms > 0 ? new Date(ms).toLocaleString() : "";
@@ -480,10 +481,10 @@ function AudioRecPanel({
         .then((s) => alive && setStatus(s))
         .catch(() => undefined);
     poll();
-    const id = setInterval(poll, 1000);
+    const stopPolling = visibleInterval(poll, 1000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPolling();
     };
   }, []);
 

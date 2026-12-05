@@ -109,6 +109,7 @@ import {
 } from "../remote/devices";
 import { joinTargetFromInput, parseInviteInput, webJoinLink } from "../remote/invite";
 import { onCef } from "../api/events";
+import { visibleInterval } from "../lib/visibleInterval";
 
 type SourcesRailProps = {
   collection: Collection | null;
@@ -1335,8 +1336,7 @@ function CapturePicker({
     // Re-scan while the picker is open so a window you restore (e.g. from the
     // system tray) shows up within a couple seconds without reopening — the ↻
     // button in the header does the same on demand.
-    const timer = window.setInterval(refresh, 2000);
-    return () => window.clearInterval(timer);
+    return visibleInterval(refresh, 2000);
   }, [refresh]);
 
   const title =
@@ -1467,7 +1467,7 @@ function WindowThumbTile({
   useEffect(() => {
     let cancelled = false;
     let inFlight = false;
-    let interval: number | undefined;
+    let stopPolling = () => {};
     const tick = () => {
       if (inFlight) return;
       inFlight = true;
@@ -1489,12 +1489,12 @@ function WindowThumbTile({
     const startDelay = Math.min(index * 250, 1500);
     const kickoff = window.setTimeout(() => {
       tick();
-      interval = window.setInterval(tick, 3000);
+      stopPolling = visibleInterval(tick, 3000);
     }, startDelay);
     return () => {
       cancelled = true;
       window.clearTimeout(kickoff);
-      if (interval !== undefined) window.clearInterval(interval);
+      stopPolling();
     };
   }, [entry.id, index]);
 
@@ -1949,10 +1949,10 @@ function GameCapturePicker({
         })
         .catch(() => undefined);
     refresh();
-    const timer = window.setInterval(refresh, 2000);
+    const stopPolling = visibleInterval(refresh, 2000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stopPolling();
     };
   }, [accepted]);
 

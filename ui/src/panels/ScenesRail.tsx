@@ -22,6 +22,7 @@ import type { BackdropSplit, Collection, Scene, SceneId } from "../api/types";
 import { EmptyHint, Panel } from "../components/Panel";
 import { PickerShell } from "../components/PickerShell";
 import { useT } from "../i18n/t";
+import { visibleInterval } from "../lib/visibleInterval";
 
 type ScenesRailProps = {
   collection: Collection | null;
@@ -306,8 +307,7 @@ function BackdropDialog({
       studioMediaTransport(sourceId).then(setTransport).catch(fail("backdrop transport"));
     };
     tick();
-    const timer = setInterval(tick, 500);
-    return () => clearInterval(timer);
+    return visibleInterval(tick, 500);
     // As above: keyed on the source ID so an unrelated studio event does not
     // tear down and rebuild the interval.
     // eslint-disable-next-line react-hooks/exhaustive-deps

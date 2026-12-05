@@ -73,6 +73,7 @@ import {
   localToCanvas,
   type Vec2,
 } from "../lib/transform";
+import { visibleInterval } from "../lib/visibleInterval";
 
 type PreviewPanelProps = {
   collection: Collection | null;
@@ -251,17 +252,19 @@ export function PreviewPanel({
         .then((on) => alive && setNativeActive(on))
         .catch(() => alive && setNativeActive(false));
     void poll();
-    const timer = setInterval(poll, 1000);
+    const stopPolling = visibleInterval(poll, 1000);
     return () => {
       alive = false;
-      clearInterval(timer);
+      stopPolling();
     };
   }, []);
 
   // While native, keep the child window positioned over the letterboxed
   // program area (physical px, window-client relative) and shown only when
   // there's a live scene to paint (so the empty/starting HTML hints aren't
-  // hidden behind it). A light interval catches layout drift as docks resize.
+  // hidden behind it). A ResizeObserver and the window's resize follow layout
+  // as docks resize; a once-a-second check, only while visible, catches a move
+  // with no resize (it was a 150 ms timer for ever: Gemini's review, O-3).
   useEffect(() => {
     if (!nativeActive) return;
     const report = () => {
@@ -281,12 +284,20 @@ export function PreviewPanel({
       }
     };
     report();
-    const timer = setInterval(report, 150);
+    const container = containerRef.current;
+    const observer = new ResizeObserver(report);
+    if (container) observer.observe(container);
+    window.addEventListener("resize", report);
+    const stopPolling = visibleInterval(report, 1000);
     // Only stop the interval here — do NOT hide the region. This effect re-runs
     // on every `box` change (a resize spawns a new box object each tick), and
     // hiding on each re-run flashes the native preview blank. The hide lives in
     // the deactivate/unmount effect below, which only fires when nativeActive flips.
-    return () => clearInterval(timer);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", report);
+      stopPolling();
+    };
   }, [nativeActive, box, running, emptyScene, modalOpen]);
 
   // Hide the native overlay when it stops being viable or the panel unmounts,

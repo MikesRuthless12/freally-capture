@@ -46,6 +46,7 @@ import { SettingsOutput } from "./SettingsOutput";
 import { SettingsReplay } from "./SettingsReplay";
 import { SettingsStream } from "./SettingsStream";
 import { WorkspaceDialog } from "./WorkspaceDialog";
+import { visibleInterval } from "../lib/visibleInterval";
 
 const buttonBase =
   "w-full rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
@@ -109,18 +110,25 @@ export function ControlsDock({
 
   // CAP-N76: the camera is owned by the studio thread, so its running state can
   // change without us asking (a canvas resize restarts it, a push failure stops
-  // it). Poll rather than read once, on the same cadence as the other bridges.
+  // it). Poll rather than read once, on the same cadence as the other bridges,
+  // only while the window can be seen, and not at all once the camera is known
+  // unavailable on this machine (Gemini's review, O-3).
   useEffect(() => {
     let alive = true;
+    let stopPolling = () => {};
     const read = () =>
       virtualCameraStatus()
-        .then((next) => alive && setVcam(next))
+        .then((next) => {
+          if (!alive) return;
+          setVcam(next);
+          if (next.available === false) stopPolling();
+        })
         .catch(() => undefined);
+    stopPolling = visibleInterval(read, 2000);
     void read();
-    const timer = window.setInterval(read, 2000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      stopPolling();
     };
   }, []);
 
