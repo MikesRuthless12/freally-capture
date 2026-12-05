@@ -1,5 +1,11 @@
 # Freally Capture — handoff
 
+## ⛔ NO INSTALLER FOR ANYONE BUT THE OWNER — 2026-12-05 (from the Havoc Software session, his word)
+
+The owner, 2026-12-05: *"i don't want downloads for any of the installers anywhere (not even in the github), if you are a developer and want to build it yourself for all my projects for right now, then that is fine, but no installers for me for right now to download or application .exe files anywhere for anyone but me"*. Checked that day: no published release (the 28 drafts are visible only to him), no installer in any live Actions artifact (only `ui-panel-gallery` PNGs).
+- ⚠ **`.github/workflows/release.yml` would break this:** on a `v*.*.*` tag it uploads the installers as Actions artifacts (`bundles-*`, `updater-*`) to pass them between jobs, and on a public repository **anyone signed in to GitHub can download an artifact** (how the 16 v1.2.1 installers were exposed on 2026-12-02). Before any release run: each build job uploads straight to the **draft** release (`gh release upload`, no artifact), or the installers are built on his PC. No session pushes a release tag on its own.
+- **When downloads come back** (his plan): his update page on freallyproducts.com, pointing to this repository's GitHub Releases, for Windows, macOS and Linux, 64-bit only; only when he says.
+
 ## ▶▶▶ NEXT SESSION, FIRST — 2026-12-05, overnight (from the Havoc Software session)
 
 Read `Havoc Software\HANDOFF.md` › *HANDOFF 2026-12-05, overnight* first. This app's part:
