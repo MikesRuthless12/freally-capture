@@ -8,9 +8,75 @@ Gathered from the history by Freally Bugs' `fixes/harvest.py` (the owner, 2026-1
 cause and everything as a part of my changelogs"*). It is run again after each fix;
 a fix's commit says what broke, why, and how it was fixed.
 
-86 fixes, the newest on 2026-12-04.
+92 fixes, the newest on 2026-12-05.
 
 ## 2026-12
+
+### fix: a scene's Backdrop, Move and Remove buttons reach the keyboard
+
+`5a4eea3`, 2026-12-05
+
+What broke: found 2026-12-05 by Capture's new app leg. The buttons were
+`hidden group-hover:flex`: shown only while the mouse was over the scene's
+row, so a keyboard user (the owner's accessibility rule, 2026-12-04: the whole
+app works from the keyboard alone) could never move or remove a scene.
+
+Fix: they show when the row holds the focus too (`group-focus-within:flex`):
+a scene focused shows its buttons, and Tab walks into them.
+
+Test: ui/src/__tests__/keyboard-reach.test.ts (watched failing first, on both
+rows): no control anywhere in the interface is revealed on hover without being
+revealed on focus. The app leg's @scenes.add-rename-remove focuses a scene and
+finds its Remove shown.
+
+### fix: typing quickly in the teleprompter's script editor no longer drops letters
+
+`56ae975`, 2026-12-05
+
+What broke: found 2026-12-05 by Freally Teleprompt's new app leg, in the same
+editor Capture's teleprompter panel carries: "Good evening, and welcome to the
+leg's own script." typed at speed kept "Goodevei,a loettelgs w scit.".
+
+Cause: the editor's `value` is the engine's broadcast of the script, sent back
+after every keystroke (`teleprompterSetScript`). A typist ahead of the engine
+receives the echo of an older keystroke after newer letters are in the editor;
+the editor took it for a new script, redrew itself to the older text, and the
+newer letters were gone.
+
+Fix: the editor keeps every text it sent until its echo comes back; an echo of
+its own older text, or a value already seen, never redraws over what is shown.
+A script from anywhere else still replaces it at once.
+
+Test: ui/src/__tests__/caesura-editor-echo.test.tsx (watched failing first:
+the editor showed "G" after "Goo" was typed).
+
+### Lint: the title-bar test's setTheme mock typed instead of an unused parameter
+
+`167dd3d`, 2026-12-05
+
+### Format: rustfmt over main.rs (the intro's splash wiring)
+
+`aa378ab`, 2026-12-05
+
+### Idle: the studio's pollers run only while the window can be seen (Gemini's review, O-3)
+
+`3f35245`, 2026-12-05
+
+The preview's native-preview check (1 s), its region report (every 150 ms), the virtual camera's
+status (2 s), the recorder (1 s), the settings' addresses (2 s), the backdrop playhead (500 ms) and
+the source pickers (2 s, 3 s) all polled the backend for as long as their panels were mounted,
+hidden or minimized. They now go through ui/src/lib/visibleInterval.ts: stopped while the page is
+hidden, one read at once and resumed when it is shown. The preview's region follows layout through a
+ResizeObserver and the window's resize, with a once-a-second check only while visible; the virtual
+camera stops being polled once it is known unavailable. ui/src/lib/__tests__/still.test.ts pins the
+helper and every panel (watched failing first); the UI suite is 276 green.
+
+### Format: prettier leaves the synced intro kit alone
+
+`db7ddb8`, 2026-12-05
+
+prettier --check failed on the intro kit's files, which are synced byte for byte from Freally
+Bugs/intro-kit and must never be reformatted in an app (Teleprompt's hosted CI caught it first).
 
 ### Three failures seen only on GitHub's runners: no audio device, a Windows-only home in a test, and a test that depended on order (2026-12-04)
 
