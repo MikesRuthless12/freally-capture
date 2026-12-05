@@ -1,21 +1,58 @@
 {
   "about": "Every feature of Freally Capture, each with its app-leg spec (a test titled @<id>) or the reason the leg can't reach it yet. Built 2026-12-05 (the owner: build Capture's app leg); a hole is a task, never a pass.",
   "features": [
-    { "id": "app.start", "spec": "01-start.spec.ts" },
-    { "id": "app.portable", "spec": "01-start.spec.ts" },
-    { "id": "app.title-bar", "spec": "01-start.spec.ts" },
-    { "id": "app.intro-first-run", "spec": "01-start.spec.ts" },
-    { "id": "app.eula", "spec": "01-start.spec.ts" },
-    { "id": "app.menus", "spec": "02-chrome.spec.ts" },
-    { "id": "app.settings", "spec": "02-chrome.spec.ts" },
-    { "id": "app.theme", "spec": "02-chrome.spec.ts" },
-    { "id": "app.still-while-idle", "spec": "03-still.spec.ts" },
-    { "id": "scenes.add-rename-remove", "spec": "04-scenes.spec.ts" },
+    {
+      "id": "app.start",
+      "spec": "01-start.spec.ts"
+    },
+    {
+      "id": "app.portable",
+      "spec": "01-start.spec.ts"
+    },
+    {
+      "id": "app.title-bar",
+      "spec": "01-start.spec.ts"
+    },
+    {
+      "id": "app.intro-first-run",
+      "spec": "01-start.spec.ts"
+    },
+    {
+      "id": "app.eula",
+      "spec": "01-start.spec.ts"
+    },
+    {
+      "id": "app.menus",
+      "spec": "02-chrome.spec.ts"
+    },
+    {
+      "id": "app.settings",
+      "spec": "02-chrome.spec.ts"
+    },
+    {
+      "id": "app.theme",
+      "spec": "02-chrome.spec.ts"
+    },
+    {
+      "id": "app.accessibility",
+      "spec": "05-accessibility.spec.ts"
+    },
+    {
+      "id": "app.still-while-idle",
+      "spec": "03-still.spec.ts"
+    },
+    {
+      "id": "scenes.add-rename-remove",
+      "spec": "04-scenes.spec.ts"
+    },
     {
       "id": "sources.add",
       "hole": "adding a source opens the OS's own pickers (display, window, camera) or a file dialog; the leg needs a test door to add a colour or text source without one"
     },
-    { "id": "filters-and-transitions", "hole": "needs a source in a scene first (sources.add)" },
+    {
+      "id": "filters-and-transitions",
+      "hole": "needs a source in a scene first (sources.add)"
+    },
     {
       "id": "studio-mode",
       "hole": "needs two scenes with sources to show a preview/program difference (sources.add)"
@@ -32,12 +69,18 @@
       "id": "audio-console",
       "hole": "the mixer needs an audio device; the leg runs on whatever this PC has, so its spec waits for a dummy device"
     },
-    { "id": "instant-replay", "hole": "needs a running output (recording)" },
+    {
+      "id": "instant-replay",
+      "hole": "needs a running output (recording)"
+    },
     {
       "id": "remote-guests",
       "hole": "a guest joins from a second browser over WebRTC; the leg drives one window"
     },
-    { "id": "broadcast-safety", "hole": "the safety checks fire on a live output (streaming)" },
+    {
+      "id": "broadcast-safety",
+      "hole": "the safety checks fire on a live output (streaming)"
+    },
     {
       "id": "automation-and-control",
       "hole": "hotkeys, MIDI, OSC and the remote API need their devices or ports; the leg's spec waits for test doors"
@@ -46,8 +89,14 @@
       "id": "virtual-camera",
       "hole": "registers a camera with the OS; the leg never installs anything"
     },
-    { "id": "browser-source", "hole": "needs the CEF runtime, which the default build leaves out" },
-    { "id": "game-capture", "hole": "hooks a running game; the leg starts no other program" },
+    {
+      "id": "browser-source",
+      "hole": "needs the CEF runtime, which the default build leaves out"
+    },
+    {
+      "id": "game-capture",
+      "hole": "hooks a running game; the leg starts no other program"
+    },
     {
       "id": "report-button",
       "hole": "opens the person's browser on the report page; the leg's spec waits for a door that records the address instead"
