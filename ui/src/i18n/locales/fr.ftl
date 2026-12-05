@@ -2821,3 +2821,20 @@ sources-browser-component-error = Le composant Browser Runtime n’a pas pu êtr
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = Ce panneau s'est arrêté
 panel-error-hint = L'enregistrement et la diffusion continuent. Fermez puis rouvrez.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = Les couleurs porteuses de sens sont repeintes selon le mode choisi ; chaque sens est aussi donné par un mot ou un signe.
+settings-color-vision = Vision des couleurs
+settings-color-vision-none = Standard
+settings-color-vision-red-green = Rouge-vert
+settings-color-vision-blue-yellow = Bleu-jaune
+settings-color-vision-mono = Monochrome
+settings-contrast = Contraste
+settings-contrast-system = Comme le système
+settings-contrast-normal = Normal
+settings-contrast-high = Élevé
+settings-motion = Mouvement
+settings-motion-system = Comme le système
+settings-motion-on = Réduit
+settings-motion-off = Complet
+settings-text-size = Taille du texte

@@ -104,6 +104,12 @@ export type AccessibilitySettings = {
   meterLow: string;
   meterMid: string;
   meterHigh: string;
+  /** The UI kit's colour-vision ids (`ui-kit/a11y.js`). */
+  colorVision: "none" | "red-green" | "blue-yellow" | "mono";
+  contrast: "system" | "normal" | "high";
+  reduceMotion: "system" | "on" | "off";
+  /** The whole interface's size, 100 to 200 (%). */
+  textSize: number;
 };
 
 /** The persisted user settings (`settings.json` in the OS config dir). */

@@ -2820,3 +2820,20 @@ sources-browser-component-error = Komponen Browser Runtime tidak dapat dipasang:
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = Panel ini berhenti
 panel-error-hint = Perekaman dan streaming tidak terpengaruh. Tutup lalu buka lagi.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = Warna yang membawa makna diwarnai ulang untuk mode yang Anda pilih; setiap makna juga punya kata atau tanda.
+settings-color-vision = Penglihatan warna
+settings-color-vision-none = Standar
+settings-color-vision-red-green = Merah-hijau
+settings-color-vision-blue-yellow = Biru-kuning
+settings-color-vision-mono = Monokrom
+settings-contrast = Kontras
+settings-contrast-system = Ikuti sistem
+settings-contrast-normal = Normal
+settings-contrast-high = Tinggi
+settings-motion = Gerakan
+settings-motion-system = Ikuti sistem
+settings-motion-on = Dikurangi
+settings-motion-off = Penuh
+settings-text-size = Ukuran teks

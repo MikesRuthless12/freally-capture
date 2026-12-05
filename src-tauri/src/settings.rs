@@ -264,7 +264,22 @@ pub struct AccessibilitySettings {
     pub meter_low: String,
     pub meter_mid: String,
     pub meter_high: String,
+    /// Settings ▸ Accessibility (the owner, 2026-12-04): the colour-vision mode
+    /// (`none`, `red-green`, `blue-yellow`, `mono`), the UI kit's ids
+    /// (`ui-kit/a11y.js`), which repaints every colour that carries a meaning.
+    pub color_vision: String,
+    /// `system` follows the OS's increased-contrast setting; `normal`; `high`.
+    pub contrast: String,
+    /// `system` follows the OS's reduced-motion setting; `on` reduces; `off` doesn't.
+    pub reduce_motion: String,
+    /// The whole interface's size, 100 to 200 (%).
+    pub text_size: u16,
 }
+
+/// The UI kit's ids (`ui-kit/a11y.js`), which applies them.
+const COLOR_VISIONS: [&str; 4] = ["none", "red-green", "blue-yellow", "mono"];
+const CONTRASTS: [&str; 3] = ["system", "normal", "high"];
+const MOTIONS: [&str; 3] = ["system", "on", "off"];
 
 impl Default for AccessibilitySettings {
     fn default() -> Self {
@@ -274,6 +289,10 @@ impl Default for AccessibilitySettings {
             meter_low: "#22c55e".to_owned(),
             meter_mid: "#eab308".to_owned(),
             meter_high: "#ef4444".to_owned(),
+            color_vision: "none".to_owned(),
+            contrast: "system".to_owned(),
+            reduce_motion: "system".to_owned(),
+            text_size: 100,
         }
     }
 }
@@ -288,6 +307,15 @@ impl AccessibilitySettings {
             if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
                 return Err("meter colours must be #rrggbb".to_owned());
             }
+        }
+        if !COLOR_VISIONS.contains(&self.color_vision.as_str())
+            || !CONTRASTS.contains(&self.contrast.as_str())
+            || !MOTIONS.contains(&self.reduce_motion.as_str())
+        {
+            return Err("an accessibility choice the app does not know".to_owned());
+        }
+        if !(100..=200).contains(&self.text_size) {
+            return Err("text size must be 100 to 200 %".to_owned());
         }
         Ok(())
     }
@@ -2301,6 +2329,10 @@ mod tests {
                 meter_low: "#0072b2".to_owned(),
                 meter_mid: "#e69f00".to_owned(),
                 meter_high: "#d55e00".to_owned(),
+                color_vision: "blue-yellow".to_owned(),
+                contrast: "high".to_owned(),
+                reduce_motion: "on".to_owned(),
+                text_size: 150,
             },
             recording: RecordingSettings {
                 container: Container::Mkv,
@@ -2932,6 +2964,54 @@ mod tests {
             settings.validate().is_ok(),
             "a sanitized struct validates and can be saved"
         );
+    }
+
+    /// Settings ▸ Accessibility (the owner, 2026-12-04; 2026-12-05): a new file,
+    /// and an older one without the fields, follows the OS with no colour remap
+    /// at 100 %; only the UI kit's ids and 100-200 % are accepted.
+    #[test]
+    fn accessibility_follows_the_os_by_default_and_takes_only_the_kits_choices() {
+        let fresh = AccessibilitySettings::default();
+        assert_eq!(fresh.color_vision, "none");
+        assert_eq!(fresh.contrast, "system");
+        assert_eq!(fresh.reduce_motion, "system");
+        assert_eq!(fresh.text_size, 100);
+        let older: AccessibilitySettings =
+            serde_json::from_str(r##"{"meterPreset":"colorblind"}"##).expect("an older file reads");
+        assert_eq!(older.color_vision, "none");
+        assert_eq!(older.text_size, 100);
+        for vision in ["none", "red-green", "blue-yellow", "mono"] {
+            let ok = AccessibilitySettings {
+                color_vision: vision.to_owned(),
+                ..fresh.clone()
+            };
+            assert!(ok.validate().is_ok(), "{vision} refused");
+        }
+        let bad = [
+            AccessibilitySettings {
+                color_vision: "sepia".to_owned(),
+                ..fresh.clone()
+            },
+            AccessibilitySettings {
+                contrast: "max".to_owned(),
+                ..fresh.clone()
+            },
+            AccessibilitySettings {
+                reduce_motion: "maybe".to_owned(),
+                ..fresh.clone()
+            },
+            AccessibilitySettings {
+                text_size: 99,
+                ..fresh.clone()
+            },
+            AccessibilitySettings {
+                text_size: 201,
+                ..fresh.clone()
+            },
+        ];
+        for settings in bad {
+            assert!(settings.validate().is_err(), "should refuse {settings:?}");
+        }
     }
 
     #[test]

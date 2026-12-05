@@ -8,6 +8,10 @@ import { TeleprompterProjector } from "./panels/Teleprompter";
 import { MultiviewWindow } from "./panels/MultiviewWindow";
 import { initLocale } from "./i18n/t";
 import "./styles/global.css";
+// Settings ▸ Accessibility: the UI kit's colour-vision, contrast, motion and forced-colours layer.
+import "./ui-kit/a11y.css";
+// Capture's own meaning colours in each mode, and its high-contrast room.
+import "./styles/a11y.css";
 
 const root = document.getElementById("root");
 if (!root) {

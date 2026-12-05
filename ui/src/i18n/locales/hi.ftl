@@ -2785,3 +2785,20 @@ sources-browser-component-error = Browser Runtime घटक इंस्टॉ�
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = यह पैनल रुक गया
 panel-error-hint = रिकॉर्डिंग और स्ट्रीमिंग प्रभावित नहीं हैं। इसे बंद करके फिर खोलें।
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = अर्थ बताने वाले रंग आपके चुने मोड के लिए दोबारा रंगे जाते हैं; हर अर्थ के साथ एक शब्द या चिह्न भी होता है।
+settings-color-vision = रंग दृष्टि
+settings-color-vision-none = मानक
+settings-color-vision-red-green = लाल-हरा
+settings-color-vision-blue-yellow = नीला-पीला
+settings-color-vision-mono = एकरंगी
+settings-contrast = कंट्रास्ट
+settings-contrast-system = सिस्टम के अनुसार
+settings-contrast-normal = सामान्य
+settings-contrast-high = उच्च
+settings-motion = गति
+settings-motion-system = सिस्टम के अनुसार
+settings-motion-on = कम
+settings-motion-off = पूरी
+settings-text-size = टेक्स्ट का आकार

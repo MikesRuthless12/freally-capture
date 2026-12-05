@@ -2785,3 +2785,20 @@ sources-browser-component-error = Не удалось установить ко�
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = Эта панель остановлена
 panel-error-hint = Запись и трансляция не затронуты. Закройте и откройте снова.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = Цвета, несущие смысл, перекрашиваются для выбранного режима; у каждого смысла есть также слово или знак.
+settings-color-vision = Цветовое зрение
+settings-color-vision-none = Стандартное
+settings-color-vision-red-green = Красно-зелёное
+settings-color-vision-blue-yellow = Сине-жёлтое
+settings-color-vision-mono = Монохромное
+settings-contrast = Контраст
+settings-contrast-system = Как в системе
+settings-contrast-normal = Обычный
+settings-contrast-high = Высокий
+settings-motion = Анимация
+settings-motion-system = Как в системе
+settings-motion-on = Уменьшенная
+settings-motion-off = Полная
+settings-text-size = Размер текста

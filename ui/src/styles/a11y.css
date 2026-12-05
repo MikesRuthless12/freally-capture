@@ -1,0 +1,95 @@
+/**
+ * Freally Capture's colours that carry a meaning, in each colour-vision mode,
+ * and its high-contrast room (Settings ▸ Accessibility, 2026-12-05). The
+ * attributes are written by `lib/accessibility.ts` from the UI kit's logic;
+ * reduced motion and Windows' forced colours come from `ui-kit/a11y.css`.
+ *
+ * Capture paints meaning with Tailwind's palette: red for live, recording, stop
+ * and errors; green for preview, connected and good; amber for warnings. Tailwind
+ * 4 reads each shade from a variable, so a mode repaints the families at their
+ * source, every text, fill and border with them, from the Okabe–Ito set. The
+ * mixer's meters have their own colour-blind preset (Settings ▸ Accessibility).
+ * Meaning never rests on colour alone: LIVE, REC, errors and warnings are words.
+ */
+
+/* ── Red-green (protanopia, deuteranopia): sky blue for good, vermilion for
+      live and errors, yellow for warnings ──────────────────────────────────── */
+:root[data-color-vision="red-green"] {
+  --color-emerald-200: #b5e0f7;
+  --color-emerald-300: #8ecdf0;
+  --color-emerald-400: #56b4e9;
+  --color-emerald-500: #2f8fc4;
+  --color-green-200: #b5e0f7;
+  --color-green-300: #8ecdf0;
+  --color-green-400: #56b4e9;
+  --color-green-500: #2f8fc4;
+  --color-red-200: #ffc9a8;
+  --color-red-300: #ffa36b;
+  --color-red-400: #f5843d;
+  --color-red-500: #d55e00;
+  --color-amber-200: #f7efa0;
+  --color-amber-300: #f0e442;
+  --color-amber-400: #e2d530;
+  --color-amber-500: #c9bc1f;
+}
+
+/* ── Blue-yellow (tritanopia): bluish green for good, vermilion for live and
+      errors, reddish purple for warnings ──────────────────────────────────── */
+:root[data-color-vision="blue-yellow"] {
+  --color-emerald-200: #9be8d3;
+  --color-emerald-300: #5fd6b6;
+  --color-emerald-400: #2ec4a0;
+  --color-emerald-500: #009e73;
+  --color-green-200: #9be8d3;
+  --color-green-300: #5fd6b6;
+  --color-green-400: #2ec4a0;
+  --color-green-500: #009e73;
+  --color-red-200: #ffc2a8;
+  --color-red-300: #ff9d73;
+  --color-red-400: #ff7a45;
+  --color-red-500: #d55e00;
+  --color-amber-200: #f5c6e0;
+  --color-amber-300: #eba6cd;
+  --color-amber-400: #e48bbd;
+  --color-amber-500: #cc79a7;
+}
+
+/* ── Monochrome-safe: luminance steps; the words and marks do the rest ─────── */
+:root[data-color-vision="mono"] {
+  --color-emerald-200: #e0e0e0;
+  --color-emerald-300: #d4d4d4;
+  --color-emerald-400: #c8c8c8;
+  --color-emerald-500: #a8a8a8;
+  --color-green-200: #e0e0e0;
+  --color-green-300: #d4d4d4;
+  --color-green-400: #c8c8c8;
+  --color-green-500: #a8a8a8;
+  --color-red-200: #ffffff;
+  --color-red-300: #ffffff;
+  --color-red-400: #f2f2f2;
+  --color-red-500: #e6e6e6;
+  --color-amber-200: #b8b8b8;
+  --color-amber-300: #adadad;
+  --color-amber-400: #a0a0a0;
+  --color-amber-500: #8c8c8c;
+}
+
+/* ── High contrast: black ground, white text and lines (white and black in the
+      light theme). The theme writes its colours on <html> itself, so these win
+      with !important. ───────────────────────────────────────────────────────── */
+:root[data-contrast="high"] {
+  --color-havoc-bg: #000000 !important;
+  --color-havoc-panel: #000000 !important;
+  --color-havoc-text: #ffffff !important;
+  --color-havoc-muted: #ffffff !important;
+}
+:root[data-contrast="high"][data-theme="light"] {
+  --color-havoc-bg: #ffffff !important;
+  --color-havoc-panel: #ffffff !important;
+  --color-havoc-text: #000000 !important;
+  --color-havoc-muted: #000000 !important;
+}
+:root[data-contrast="high"] .border-white\/10,
+:root[data-contrast="high"] .border-white\/5 {
+  border-color: var(--color-havoc-text) !important;
+}

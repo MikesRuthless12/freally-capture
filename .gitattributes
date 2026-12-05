@@ -41,3 +41,6 @@ LICENSE     text eol=lf
 
 # Treat the docs site as web content
 docs/**     linguist-documentation
+
+# The UI kit is synced byte for byte from Freally Bugs/ui-kit; git never rewrites a byte of it.
+ui/src/ui-kit/** -text

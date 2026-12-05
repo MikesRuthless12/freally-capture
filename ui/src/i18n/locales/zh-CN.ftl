@@ -2804,3 +2804,20 @@ sources-browser-component-error = 无法安装 Browser Runtime 组件：{ $messa
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = 此面板已停止
 panel-error-hint = 录制和直播不受影响。请关闭后重新打开。
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = 带有含义的颜色会按你选择的模式重新着色；每种含义也都配有文字或标记。
+settings-color-vision = 色觉
+settings-color-vision-none = 标准
+settings-color-vision-red-green = 红绿
+settings-color-vision-blue-yellow = 蓝黄
+settings-color-vision-mono = 单色
+settings-contrast = 对比度
+settings-contrast-system = 跟随系统
+settings-contrast-normal = 正常
+settings-contrast-high = 高
+settings-motion = 动效
+settings-motion-system = 跟随系统
+settings-motion-on = 减少
+settings-motion-off = 完整
+settings-text-size = 文字大小

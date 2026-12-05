@@ -53,6 +53,10 @@ const settings = (mode: ThemeMode): Settings => ({
     meterLow: "#22c55e",
     meterMid: "#eab308",
     meterHigh: "#ef4444",
+    colorVision: "none",
+    contrast: "system",
+    reduceMotion: "system",
+    textSize: 100,
   },
   completedOnboarding: true,
   recording: {
@@ -223,6 +227,30 @@ describe("SettingsDialog", () => {
     expect(setCalls[0].showStatsDock).toBe(false);
     expect(onSettingsSaved).toHaveBeenCalled();
     expect(onClose, "Apply must not close the dialog").not.toHaveBeenCalled();
+  });
+
+  /** Settings ▸ Accessibility (2026-12-05): the kit's four choices, kept by
+   * Apply like every other; an older file without them reads the defaults. */
+  it("keeps colour vision, contrast and text size only through Apply", async () => {
+    await open("dark");
+    await show("Accessibility");
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Colour vision"), { target: { value: "red-green" } });
+      fireEvent.change(screen.getByLabelText("Contrast"), { target: { value: "high" } });
+      fireEvent.change(screen.getByLabelText("Text size"), { target: { value: "150" } });
+    });
+    expect(setCalls).toHaveLength(0);
+    await act(async () => {
+      screen.getByRole("button", { name: "Apply" }).click();
+    });
+    await waitFor(() => expect(setCalls).toHaveLength(1));
+    expect(setCalls[0].accessibility).toMatchObject({
+      colorVision: "red-green",
+      contrast: "high",
+      reduceMotion: "system",
+      textSize: 150,
+      meterPreset: "default",
+    });
   });
 
   it("OK applies the draft and closes", async () => {

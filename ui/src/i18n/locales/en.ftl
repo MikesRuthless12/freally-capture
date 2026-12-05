@@ -2821,3 +2821,20 @@ sources-browser-component-error = The Browser Runtime component could not be ins
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = This panel stopped
 panel-error-hint = Recording and streaming are unaffected. Close and reopen it.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = Colours that carry a meaning are repainted for the mode you choose; every meaning also has a word or a mark.
+settings-color-vision = Colour vision
+settings-color-vision-none = Standard
+settings-color-vision-red-green = Red-green
+settings-color-vision-blue-yellow = Blue-yellow
+settings-color-vision-mono = Monochrome
+settings-contrast = Contrast
+settings-contrast-system = Follow the system
+settings-contrast-normal = Normal
+settings-contrast-high = High
+settings-motion = Motion
+settings-motion-system = Follow the system
+settings-motion-on = Reduced
+settings-motion-off = Full
+settings-text-size = Text size

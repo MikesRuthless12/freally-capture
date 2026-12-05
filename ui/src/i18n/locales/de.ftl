@@ -2798,3 +2798,20 @@ sources-browser-component-error = Die Browser-Runtime-Komponente konnte nicht in
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = Dieses Panel wurde gestoppt
 panel-error-hint = Aufnahme und Streaming laufen weiter. Schließen und erneut öffnen.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = Farben mit Bedeutung werden für den gewählten Modus neu eingefärbt; jede Bedeutung hat zusätzlich ein Wort oder ein Zeichen.
+settings-color-vision = Farbsehen
+settings-color-vision-none = Standard
+settings-color-vision-red-green = Rot-Grün
+settings-color-vision-blue-yellow = Blau-Gelb
+settings-color-vision-mono = Monochrom
+settings-contrast = Kontrast
+settings-contrast-system = Wie das System
+settings-contrast-normal = Normal
+settings-contrast-high = Hoch
+settings-motion = Bewegung
+settings-motion-system = Wie das System
+settings-motion-on = Reduziert
+settings-motion-off = Voll
+settings-text-size = Textgröße

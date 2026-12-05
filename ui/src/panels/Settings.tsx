@@ -15,6 +15,7 @@ import { initLocale, setLocale, useT } from "../i18n/t";
 import { DEFAULT_METER_COLORS, meterGradient, resolveMeterColors } from "../lib/meters";
 import { DEFAULT_LINK, DEFAULT_OSC, normalizeHotkeys } from "../lib/settingsDraft";
 import { applyTheme } from "../theme/theme";
+import { TEXT_SCALES } from "../ui-kit/a11y.js";
 import { HotkeySettingsBody } from "./SettingsHotkeys";
 import { OutputSettingsBody } from "./SettingsOutput";
 import { LanServicesSections } from "./SettingsPanel";
@@ -71,6 +72,10 @@ const DEFAULT_ACCESSIBILITY: AccessibilitySettings = {
   meterLow: DEFAULT_METER_COLORS.low,
   meterMid: DEFAULT_METER_COLORS.mid,
   meterHigh: DEFAULT_METER_COLORS.high,
+  colorVision: "none",
+  contrast: "system",
+  reduceMotion: "system",
+  textSize: 100,
 };
 
 /** Mirrors `WebPanelSettings::default()` (DEFAULT_PANEL_PORT) in webpanel.rs. */
@@ -86,7 +91,7 @@ const DEFAULT_WEB_PANEL: WebPanelSettings = {
 function withDefaults(settings: Settings): Settings {
   return {
     ...settings,
-    accessibility: settings.accessibility ?? DEFAULT_ACCESSIBILITY,
+    accessibility: { ...DEFAULT_ACCESSIBILITY, ...settings.accessibility },
     webPanel: settings.webPanel ?? DEFAULT_WEB_PANEL,
     osc: settings.osc ?? DEFAULT_OSC,
     link: settings.link ?? DEFAULT_LINK,
@@ -656,63 +661,126 @@ function AccessibilityPane({
 }) {
   const t = useT();
   const colors = resolveMeterColors(accessibility);
+  const choice = <K extends "colorVision" | "contrast" | "reduceMotion">(
+    key: K,
+    label: string,
+    options: Array<[AccessibilitySettings[K], string]>,
+  ) => (
+    <label className="flex items-center justify-between gap-3">
+      <span className="text-havoc-muted">{t(label)}</span>
+      <select
+        value={accessibility[key]}
+        onChange={(event) =>
+          onChange({ ...accessibility, [key]: event.target.value as AccessibilitySettings[K] })
+        }
+        className="rounded-md border border-white/10 bg-havoc-panel px-2 py-1 text-xs text-havoc-text"
+      >
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {t(text)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   return (
-    <Section title={t("settings-meter-section")}>
-      <p className="m-0 text-[10px] leading-snug text-havoc-muted">{t("settings-meter-note")}</p>
-      <div
-        role="radiogroup"
-        aria-label={t("settings-meter-preset")}
-        className="flex flex-wrap items-center gap-2"
-      >
-        {(["default", "colorblind", "custom"] as MeterPreset[]).map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            role="radio"
-            aria-checked={accessibility.meterPreset === preset}
-            onClick={() => onChange({ ...accessibility, meterPreset: preset })}
-            className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
-              accessibility.meterPreset === preset
-                ? "border-havoc-accent/60 bg-havoc-accent/15 text-havoc-text"
-                : "border-white/10 text-havoc-muted hover:border-havoc-accent/50 hover:text-havoc-text"
-            }`}
+    <div className="flex flex-col gap-4">
+      {/* Settings ▸ Accessibility (the owner, 2026-12-04): applied once kept, by
+        App, from the UI kit's logic (lib/accessibility.ts). */}
+      <Section title={t("settings-cat-accessibility")}>
+        <p className="m-0 text-[10px] leading-snug text-havoc-muted">
+          {t("settings-accessibility-hint")}
+        </p>
+        {choice("colorVision", "settings-color-vision", [
+          ["none", "settings-color-vision-none"],
+          ["red-green", "settings-color-vision-red-green"],
+          ["blue-yellow", "settings-color-vision-blue-yellow"],
+          ["mono", "settings-color-vision-mono"],
+        ])}
+        {choice("contrast", "settings-contrast", [
+          ["system", "settings-contrast-system"],
+          ["normal", "settings-contrast-normal"],
+          ["high", "settings-contrast-high"],
+        ])}
+        {choice("reduceMotion", "settings-motion", [
+          ["system", "settings-motion-system"],
+          ["on", "settings-motion-on"],
+          ["off", "settings-motion-off"],
+        ])}
+        <label className="flex items-center justify-between gap-3">
+          <span className="text-havoc-muted">{t("settings-text-size")}</span>
+          <select
+            value={String(accessibility.textSize)}
+            onChange={(event) =>
+              onChange({ ...accessibility, textSize: Number(event.target.value) })
+            }
+            className="rounded-md border border-white/10 bg-havoc-panel px-2 py-1 text-xs text-havoc-text"
           >
-            {t(`settings-meter-preset-${preset}`)}
-          </button>
-        ))}
-      </div>
-      {/* Only Custom reads these, so only Custom may set them (the accent-swatch rule). */}
-      <div className="flex flex-wrap items-center gap-4">
-        {(
-          [
-            ["meterLow", "settings-meter-low"],
-            ["meterMid", "settings-meter-mid"],
-            ["meterHigh", "settings-meter-high"],
-          ] as Array<["meterLow" | "meterMid" | "meterHigh", string]>
-        ).map(([key, label]) => (
-          <label key={key} className="flex items-center gap-2 text-[11px] text-havoc-muted">
-            {t(label)}
-            <input
-              type="color"
-              value={accessibility[key]}
-              onChange={(event) => onChange({ ...accessibility, [key]: event.target.value })}
-              disabled={accessibility.meterPreset !== "custom"}
-              aria-label={t(label)}
-              className="h-6 w-10 cursor-pointer rounded border border-white/10 bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40"
-            />
-          </label>
-        ))}
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-[10px] text-havoc-muted">{t("settings-meter-preview")}</span>
+            {TEXT_SCALES.map((scale) => (
+              <option key={scale} value={String(Math.round(scale * 100))}>
+                {`${Math.round(scale * 100)} %`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </Section>
+      <Section title={t("settings-meter-section")}>
+        <p className="m-0 text-[10px] leading-snug text-havoc-muted">{t("settings-meter-note")}</p>
         <div
-          aria-hidden
-          className="h-2 w-full max-w-72 rounded-sm"
-          style={{ background: meterGradient("to right", colors) }}
-        />
-      </div>
-    </Section>
+          role="radiogroup"
+          aria-label={t("settings-meter-preset")}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {(["default", "colorblind", "custom"] as MeterPreset[]).map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              role="radio"
+              aria-checked={accessibility.meterPreset === preset}
+              onClick={() => onChange({ ...accessibility, meterPreset: preset })}
+              className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
+                accessibility.meterPreset === preset
+                  ? "border-havoc-accent/60 bg-havoc-accent/15 text-havoc-text"
+                  : "border-white/10 text-havoc-muted hover:border-havoc-accent/50 hover:text-havoc-text"
+              }`}
+            >
+              {t(`settings-meter-preset-${preset}`)}
+            </button>
+          ))}
+        </div>
+        {/* Only Custom reads these, so only Custom may set them (the accent-swatch rule). */}
+        <div className="flex flex-wrap items-center gap-4">
+          {(
+            [
+              ["meterLow", "settings-meter-low"],
+              ["meterMid", "settings-meter-mid"],
+              ["meterHigh", "settings-meter-high"],
+            ] as Array<["meterLow" | "meterMid" | "meterHigh", string]>
+          ).map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2 text-[11px] text-havoc-muted">
+              {t(label)}
+              <input
+                type="color"
+                value={accessibility[key]}
+                onChange={(event) => onChange({ ...accessibility, [key]: event.target.value })}
+                disabled={accessibility.meterPreset !== "custom"}
+                aria-label={t(label)}
+                className="h-6 w-10 cursor-pointer rounded border border-white/10 bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40"
+              />
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-[10px] text-havoc-muted">{t("settings-meter-preview")}</span>
+          <div
+            aria-hidden
+            className="h-2 w-full max-w-72 rounded-sm"
+            style={{ background: meterGradient("to right", colors) }}
+          />
+        </div>
+      </Section>
+    </div>
   );
 }
 

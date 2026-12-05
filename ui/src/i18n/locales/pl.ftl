@@ -2798,3 +2798,20 @@ sources-browser-component-error = Nie udało się zainstalować komponentu Brows
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = Ten panel został zatrzymany
 panel-error-hint = Nagrywanie i transmisja działają dalej. Zamknij i otwórz ponownie.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = Kolory niosące znaczenie są przemalowywane dla wybranego trybu; każde znaczenie ma też słowo lub znak.
+settings-color-vision = Widzenie barw
+settings-color-vision-none = Standardowe
+settings-color-vision-red-green = Czerwono-zielone
+settings-color-vision-blue-yellow = Niebiesko-żółte
+settings-color-vision-mono = Monochromatyczne
+settings-contrast = Kontrast
+settings-contrast-system = Jak w systemie
+settings-contrast-normal = Normalny
+settings-contrast-high = Wysoki
+settings-motion = Ruch
+settings-motion-system = Jak w systemie
+settings-motion-on = Ograniczony
+settings-motion-off = Pełny
+settings-text-size = Rozmiar tekstu

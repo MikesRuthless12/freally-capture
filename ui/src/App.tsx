@@ -100,6 +100,7 @@ import { QuitGuardDialog } from "./panels/QuitGuardDialog";
 import { SalvageDialog } from "./panels/SalvageDialog";
 import { SourceHealthDialog } from "./panels/SourceHealthDialog";
 import { VerticalCanvasDialog } from "./panels/VerticalCanvasDialog";
+import { applyAccessibilitySettings } from "./lib/accessibility";
 
 type OpenDialog =
   | { kind: "filters"; itemId: ItemId }
@@ -129,6 +130,9 @@ export default function App() {
   // current version is accepted, the studio does not render.
   const [eula, setEula] = useState<EulaStatus | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  // Settings ▸ Accessibility: the kept choices on the window whenever they
+  // change (loaded, Apply or OK, a backup restored); a draft never shows.
+  useEffect(() => applyAccessibilitySettings(settings?.accessibility), [settings?.accessibility]);
   // The stats dock renders only after settings settle (loaded or failed), so
   // a persisted "off" never flashes visible on launch.
   const [settingsSettled, setSettingsSettled] = useState(false);

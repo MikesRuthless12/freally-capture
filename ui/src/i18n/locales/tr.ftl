@@ -2821,3 +2821,20 @@ sources-browser-component-error = Browser Runtime bileşeni kurulamadı: { $mess
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = Bu panel durdu
 panel-error-hint = Kayıt ve yayın etkilenmez. Kapatıp yeniden açın.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = Anlam taşıyan renkler seçtiğiniz moda göre yeniden boyanır; her anlamın ayrıca bir sözcüğü ya da işareti vardır.
+settings-color-vision = Renk görme
+settings-color-vision-none = Standart
+settings-color-vision-red-green = Kırmızı-yeşil
+settings-color-vision-blue-yellow = Mavi-sarı
+settings-color-vision-mono = Tek renkli
+settings-contrast = Kontrast
+settings-contrast-system = Sistemi izle
+settings-contrast-normal = Normal
+settings-contrast-high = Yüksek
+settings-motion = Hareket
+settings-motion-system = Sistemi izle
+settings-motion-on = Azaltılmış
+settings-motion-off = Tam
+settings-text-size = Metin boyutu

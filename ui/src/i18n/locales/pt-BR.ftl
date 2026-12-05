@@ -2785,3 +2785,20 @@ sources-browser-component-error = Não foi possível instalar o componente Brows
 # Shown when a dialog or dock hits a render error (ErrorBoundary).
 panel-error-title = Este painel parou
 panel-error-hint = Gravação e transmissão não são afetadas. Feche e abra novamente.
+
+# Settings ▸ Accessibility (2026-12-05)
+settings-accessibility-hint = As cores que têm um significado são repintadas para o modo escolhido; todo significado também tem uma palavra ou um sinal.
+settings-color-vision = Visão de cores
+settings-color-vision-none = Padrão
+settings-color-vision-red-green = Vermelho-verde
+settings-color-vision-blue-yellow = Azul-amarelo
+settings-color-vision-mono = Monocromático
+settings-contrast = Contraste
+settings-contrast-system = Seguir o sistema
+settings-contrast-normal = Normal
+settings-contrast-high = Alto
+settings-motion = Movimento
+settings-motion-system = Seguir o sistema
+settings-motion-on = Reduzido
+settings-motion-off = Completo
+settings-text-size = Tamanho do texto
