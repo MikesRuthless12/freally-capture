@@ -132,6 +132,9 @@ if (!rustOnly && hasUi) {
     { name: "site: check", cmd: "npm run site:check", cwd: repoRoot },
     { name: "site: no downloads", cmd: "npm run check:downloads", cwd: repoRoot },
     { name: "site: test", cmd: "npm run test:site", cwd: repoRoot },
+    // The app leg's coverage list is whole (every feature: a spec, or why not), and its gate's test.
+    { name: "app leg: coverage list", cmd: "node scripts/check-app-coverage.mjs --list", cwd: repoRoot },
+    { name: "app leg: coverage gate test", cmd: "node --test scripts/check-app-coverage.test.mjs", cwd: repoRoot },
   );
   // build runs `tsc --noEmit` first, so there's no separate typecheck (as in CI).
   uiSeqSteps.push(

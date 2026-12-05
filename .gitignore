@@ -110,3 +110,6 @@ V1.2.0-HANDOFF.md
 /fuzz/artifacts/
 /fuzz/coverage/
 /fuzz/Cargo.lock
+
+# The app leg's Playwright output (scripts/e2e-app.mjs)
+ui/e2e/.output-app/

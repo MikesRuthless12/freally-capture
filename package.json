@@ -23,7 +23,9 @@
     "site:check": "node docs/kit/build.mjs --check && node scripts/build-join-i18n.mjs --check",
     "check:downloads": "node scripts/check-no-downloads.mjs",
     "test:site": "node --test scripts/site.test.mjs",
-    "ci:local": "node scripts/ci-local.mjs"
+    "ci:local": "node scripts/ci-local.mjs",
+    "test:e2e:app": "node scripts/e2e-app.mjs",
+    "check:app-coverage": "node scripts/check-app-coverage.mjs --list"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"
