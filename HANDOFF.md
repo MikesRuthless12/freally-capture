@@ -1,5 +1,12 @@
 # Freally Capture — handoff
 
+## ▶▶▶ NEXT SESSION, FIRST — 2026-12-05, overnight (from the Havoc Software session)
+
+Read `Havoc Software\HANDOFF.md` › *HANDOFF 2026-12-05, overnight* first. This app's part:
+
+- **Done:** still while idle in the interface (`visibleInterval`, every poll paused while hidden; `@app.still-while-idle` on the release app); **THE RELEASE APP, END TO END** started (`1d70000`, `1cb73de`: `npm run test:e2e:app`, 10/10 on the release app, 11 specs and 15 holes each with its reason); **Settings ▸ Accessibility** (`105a6d7`: the kit's four choices beside the meter colours; `ui/src/styles/a11y.css` repaints red, green and amber at their Tailwind source per mode; high contrast over the theme's inline colours); fixed: dropped letters in the teleprompter editor (`56ae975`), a scene's Move/Backdrop/Remove unreachable by keyboard (`5a4eea3`, and a test that nothing is shown to the mouse only). Hosted CI 11/11.
+- **Next:** the Rust idle items below (O-15, O-1, O-9, O-11) with their CDP proofs; the leg's holes; the cursor kit (none here yet); the accessibility sweep (axe, keyboard-only runs, Narrator/NVDA rows); `ci:local` was not run tonight if no slot freed (the fleet handoff says).
+
 ## ▶▶▶ NEXT SESSION, FIRST — 2026-12-04, toward midnight (from the Havoc Software session): three new fleet rules
 
 The owner set three fleet rules tonight; each is in the global CLAUDE.md with his words. Each is a task here, in this order, after the work in hand:
