@@ -148,7 +148,7 @@ export function ScenesRail({ collection, previewScene, recentScenes = [] }: Scen
                     </button>
                   )}
                   <span
-                    className={`shrink-0 items-center gap-0.5 ${hasBackdrop ? "flex" : "hidden group-hover:flex"}`}
+                    className={`shrink-0 items-center gap-0.5 ${hasBackdrop ? "flex" : "hidden group-hover:flex group-focus-within:flex"}`}
                   >
                     <button
                       type="button"
@@ -164,7 +164,7 @@ export function ScenesRail({ collection, previewScene, recentScenes = [] }: Scen
                       🖼
                     </button>
                   </span>
-                  <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
+                  <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex group-focus-within:flex">
                     <button
                       type="button"
                       disabled={index === 0}
