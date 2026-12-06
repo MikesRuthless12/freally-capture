@@ -24,7 +24,12 @@ The owner, 2026-12-05 (in Freally Wavelyne's chat): *"i also need to do it for "
 - ⚠ **Sunhouse's US 10,283,101 B2** (in force to 2035-09-25) claims an audio event classified by comparing its features with stored ones. The owner read it strictly: no drum piece, chord or key is named from audio. Check every classifier against it.
 - ⚠ **Microsoft's US 9,171,386** (to 2034) matters if the app renders sub-pixel text on the GPU itself; a browser engine's own text rendering is the engine's.
 
-**⛔ For every future task, the same check, as part of the task** (his words above): before a task is done, what it adds copies no one's exact work (code, text, art, sounds, data, names). It practises no live patent: the technique is searched and the result written in the register. It uses no one's trademark except as a factual mention. The task's *Verify* says so.
+**⛔ Before any new task list is started, every item on it is checked first** (the owner, the same night: *"i want to do the checks before it starts the entire task list when you first create a task-list of new items because code is done by roadmap tasks, which are built by my build-prompts-guide tasks"*). When a session first makes a task list of new items (from the roadmap, whose tasks come from the build-prompts-guide), it checks every item before beginning any:
+- what the item will add copies no one's exact work (code, text, art, sounds, data, names);
+- its technique practises no live patent: searched and read, the result in the register;
+- another's trademark appears only as a factual mention.
+
+An item a live patent reads on is redesigned in the plan, or dropped, before code. Each task's *Verify* still names its check (the global rule *Nothing of anyone else's › Checked before every task list*).
 
 ## ⛔ NO INSTALLER FOR ANYONE BUT THE OWNER — 2026-12-05 (from the Havoc Software session, his word)
 
